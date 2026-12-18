@@ -9,9 +9,9 @@ import {
 } from "../src/wardrobe.js";
 import { bald, defaultScalp, hairRack, normalizeHair } from "../src/hair.js";
 import { selectPiece } from "../src/pieces.js";
-import { sculptStarter } from "../src/catalog.js";
+import { sculptStarter, validate } from "../src/catalog.js";
 import { validateTraits } from "../src/traits.js";
-import { compose, imageAt } from "../src/compose.js";
+import { compose, editableParts, imageAt } from "../src/compose.js";
 import { readAvatar } from "../src/avatar.js";
 import { stream } from "../src/fit.js";
 
@@ -282,5 +282,39 @@ test("PS2 portrait fades across the forehead on both starters", async () => {
       for (let c = 0; c < 3; c++)
         assert.ok(Math.abs(data[k + c] - data[k + c - stride]) < 16, id);
     }
+  }
+});
+
+test("eyebrow color preserves alpha, follows hair on request and survives VRM export", async () => {
+  const p = sculptStarter("Yvette-Proto");
+  delete p.browColor; // Pre-picker projects use the original texture.
+  assert.throws(() => validate({ ...p, browColor: "red" }, lib), /swatch/);
+  const render = async (recipe) => {
+    const model = readAvatar(await compose(recipe, lib, load));
+    assert.ok(editableParts(model.doc).brows);
+    const index = model.doc.materials.findIndex((m) => /_FaceBrow_/.test(m.name));
+    return decode(imageAt(model, index)).data;
+  };
+  function checkColor(data, expected) {
+    const peak = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3] > 140)
+        for (let j = 0; j < 3; j++) peak[j] = Math.max(peak[j], data[i + j]);
+    assert.deepEqual(peak, expected);
+  }
+  const original = await render(p);
+  const custom = await render({ ...p, browColor: "#ef6655" });
+  checkColor(custom, [239, 102, 85]);
+  const alpha = (data) => data.filter((_, i) => i % 4 === 3);
+  assert.deepEqual(alpha(custom), alpha(original));
+  assert.deepEqual(await render({ ...p, browColor: "" }), original);
+  checkColor(
+    await render({ ...p, build: "Chibi", brow: 151, browColor: "#ef6655" }),
+    [239, 102, 85],
+  );
+  const linked = { ...sculptStarter("Rimor"), build: "PS2", brow: 110, browColor: "hair" };
+  for (const hair of ["Red", "Black"]) {
+    const hex = lib.hair.find((h) => h.label === hair).color;
+    checkColor(await render({ ...linked, hair }), hex.match(/\w\w/g).map((v) => parseInt(v, 16)));
   }
 });
