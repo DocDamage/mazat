@@ -50,10 +50,22 @@ npm run dev
 
 Open the URL printed by Vite. Run `npm test` for the test suite, `npm run build` to generate and validate the site and desktop package inputs, and `npm run preview` to review the result. Run `python tools/package_studio.py` after building to create a complete desktop ZIP. Cloudflare Pages hosts the site and editor. GitHub Actions publishes the desktop release and redirects the old website. See [website maintenance](site/README.md) for the release process.
 
-## Community and licensing
+## Community
 
-Forks are welcome. Pull requests are disabled. To report a reproducible bug, have your agent follow [the reporting instructions](CONTRIBUTING.md) and check existing issues first.
+Forks are welcome. Pull requests are disabled.
 
-Mazat code, documentation and generated robot samples use the [MIT license](LICENSE). The asset library, motion clips, artwork, logos, third-party software and imported characters have separate terms. See [credits and notices](https://mazat.maravilla.fun/docs/license/).
+To report a bug, have your agent follow the [reporting instructions](CONTRIBUTING.md) and check existing issues first.
 
-Copyright © 2026 [Maravilla Labs LLC](https://maravilla.fun).
+## License
+
+Mazat is free and open source under the [MIT License](LICENSE).
+
+**You can use characters created with Mazat in personal and commercial projects**, including games, films, animations, videos and other creative works. Maravilla Labs requires no royalties, attribution or additional purchases to use your exported characters.
+
+You are welcome to fork Mazat, modify the editor, extend its asset library and build your own character creation tools.
+
+Third-party assets featured in the Canopy Walk demo are subject to their respective licenses. Assets you import yourself remain subject to their original terms.
+
+See [credits and notices](https://mazat.maravilla.fun/docs/license/).
+
+Copyright © 2026 Maravilla Labs LLC.
