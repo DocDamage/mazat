@@ -9,11 +9,12 @@ import {
 } from "../src/wardrobe.js";
 import { bald, defaultScalp, hairRack, normalizeHair } from "../src/hair.js";
 import { selectPiece } from "../src/pieces.js";
-import { sculptStarter, validate } from "../src/catalog.js";
+import { brows, sculptStarter, validate } from "../src/catalog.js";
 import { validateTraits } from "../src/traits.js";
 import { compose, editableParts, imageAt } from "../src/compose.js";
 import { readAvatar } from "../src/avatar.js";
-import { stream } from "../src/fit.js";
+import { fitBrows, stream } from "../src/fit.js";
+import { loadRig } from "../src/rig.js";
 
 const load = async (name) =>
   new Uint8Array(
@@ -297,9 +298,14 @@ test("eyebrow color preserves alpha, follows hair on request and survives VRM ex
   };
   function checkColor(data, expected) {
     const peak = [0, 0, 0];
+    const low = [255, 255, 255];
     for (let i = 0; i < data.length; i += 4)
       if (data[i + 3] > 140)
-        for (let j = 0; j < 3; j++) peak[j] = Math.max(peak[j], data[i + j]);
+        for (let j = 0; j < 3; j++) {
+          peak[j] = Math.max(peak[j], data[i + j]);
+          low[j] = Math.min(low[j], data[i + j]);
+        }
+    assert.deepEqual(low, expected, "Baked dark strokes leaked into tint");
     assert.deepEqual(peak, expected);
   }
   const original = await render(p);
@@ -309,12 +315,55 @@ test("eyebrow color preserves alpha, follows hair on request and survives VRM ex
   assert.deepEqual(alpha(custom), alpha(original));
   assert.deepEqual(await render({ ...p, browColor: "" }), original);
   checkColor(
-    await render({ ...p, build: "Chibi", brow: 151, browColor: "#ef6655" }),
+    await render({ ...p, build: "Chibi", brow: 153, browColor: "#ef6655" }),
     [239, 102, 85],
   );
   const linked = { ...sculptStarter("Rimor"), build: "PS2", brow: 110, browColor: "hair" };
   for (const hair of ["Red", "Black"]) {
     const hex = lib.hair.find((h) => h.label === hair).color;
     checkColor(await render({ ...linked, hair }), hex.match(/\w\w/g).map((v) => parseInt(v, 16)));
+  }
+});
+
+test("all library brow textures fit inside each rig's brow triangles", async () => {
+  const masks = new Map();
+  for (const style of brows) {
+    const { data, width, height } = decode(await load("features/brow-" + style + ".png"));
+    const visible = [];
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3]) visible.push(i / 4);
+    masks.set(style, { visible, width, height });
+  }
+  for (const rig of Object.keys(lib.rigs)) {
+    const model = await loadRig(lib, load, rig, "Face");
+    const face = model.doc.meshes[model.doc.nodes.find((n) => n.name === "Face").mesh];
+    const q = face.primitives.find((p) =>
+      /_FaceBrow_/.test(model.doc.materials[p.material].name),
+    );
+    const original = model.binary.slice();
+    const count = model.doc.accessors[q.indices].count;
+    for (const [style, { visible, width, height }] of masks) {
+      model.binary.set(original);
+      model.doc.accessors[q.indices].count = count;
+      fitBrows(model, style);
+      const uv = stream(model, q.attributes.TEXCOORD_0);
+      const idx = stream(model, q.indices);
+      const covered = new Uint8Array(width * height);
+      const point = (i) => [uv[i * 2] * width, uv[i * 2 + 1] * height];
+      const edge = ([a, b], [c, d], x, y) =>
+        (c - a) * (y - b) - (x - a) * (d - b);
+      for (let j = 0; j < idx.length; j += 3) {
+        const [a, b, c] = Array.from(idx.subarray(j, j + 3), point);
+        const left = Math.min(a[0], b[0], c[0]);
+        const top = Math.min(a[1], b[1], c[1]);
+        for (let y = Math.floor(top) + 0.5; y < Math.max(a[1], b[1], c[1]); y++)
+          for (let x = Math.floor(left) + 0.5; x < Math.max(a[0], b[0], c[0]); x++) {
+            const s = edge(a, b, x, y), t = edge(b, c, x, y), u = edge(c, a, x, y);
+            if (s * t >= 0 && t * u >= 0 && u * s >= 0)
+              covered[Math.floor(y) * width + Math.floor(x)] = 1;
+          }
+      }
+      assert.ok(visible.every((i) => covered[i]), rig + " crops brow " + style);
+    }
   }
 });

@@ -19,7 +19,7 @@ import {
   materialRole,
 } from "./avatar.js";
 import { celFabric, solarFabric } from "./cel.js";
-import { assemble, shape, refineFace, stream } from "./fit.js";
+import { assemble, shape, refineFace, fitBrows, stream } from "./fit.js";
 import { loadRig, preparedBase } from "./rig.js";
 import { fitWaist } from "./layers.js";
 import { pieces, dress } from "./pieces.js";
@@ -315,16 +315,22 @@ function dye(png, hex, key, mode) {
   if (depth !== 8 || channels < 3)
     throw Error("Choose an RGB or RGBA PNG for recoloring.");
   const rgb = hex.match(/\w\w/g).map((c) => parseInt(c, 16));
-  // Normalize dark native brows and gray preset brows to the same swatch.
-  const normalize = mode === "cloth" || mode === "brow";
-  const level = normalize ? midtoneLevel(data, channels) : 1;
+  const fabric = mode === "cloth";
+  const level = fabric ? midtoneLevel(data, channels) : 1;
   for (let i = 0; i < data.length; i += channels) {
+    // The brow shape and fine hairs live in alpha. Source RGB also has
+    // baked black ink, which would show through bright swatches.
+    if (mode === "brow") {
+      data[i] = rgb[0];
+      data[i + 1] = rgb[1];
+      data[i + 2] = rgb[2];
+      continue;
+    }
     const light = Math.max(data[i], data[i + 1], data[i + 2]) / 255;
     const chroma = light - Math.min(data[i], data[i + 1], data[i + 2]) / 255;
-    if (normalize) {
+    if (fabric) {
       const value = Math.min(1, (light + 0.018) / (level + 0.018));
-      const lift =
-        mode === "brow" ? 0 : Math.min(0.72, Math.max(0, light - level) * 0.8);
+      const lift = Math.min(0.72, Math.max(0, light - level) * 0.8);
       for (let k = 0; k < 3; k++)
         data[i + k] = Math.round(rgb[k] * value + (255 - rgb[k]) * lift);
       continue;
@@ -581,7 +587,10 @@ export async function compose(p, lib, load, beforeSculpt) {
       mode = "cloth";
     }
     if (/_FaceBrow_/.test(name)) {
-      if (p.brow) image = await load("features/brow-" + p.brow + ".png");
+      if (p.brow && !custom) {
+        image = await load("features/brow-" + p.brow + ".png");
+        if (!imported) fitBrows(model, p.brow);
+      }
       const browColor = p.browColor === "hair" ? color?.color : p.browColor;
       if (browColor) {
         paint = browColor;
