@@ -173,6 +173,14 @@ Report before and after counts, file sizes, output paths, comparison renders and
   ],
   license: [
     "License & credits",
-    `<p>Mazat code, documentation and the three generated command-line robot samples are available under MIT. The character library, motion clips, third-party resources, imported models, artwork and trademarks have separate terms. Check each model’s terms before distributing your game.</p><p>Canopy Walk uses the procedural park from GameFeelings Test. The original radio, reference materials and animation packs are excluded.</p><p><a id="notices">Third-party notices</a></p><pre id="legal"></pre>`,
+    `<p>Mazat is free and open source under the <a href="https://github.com/maravillalabs/mazat/blob/main/LICENSE">MIT License</a>.</p>
+    <p><strong>You can use characters created with Mazat in personal and commercial projects</strong>, including games, films, animations, videos and other creative works. Maravilla Labs requires no royalties, attribution or additional purchases to use your exported characters.</p>
+    <p>You are welcome to fork Mazat, modify the editor, extend its asset library and build your own character creation tools.</p>
+    <p>Third-party assets featured in the Canopy Walk demo are subject to their respective licenses. Assets you import yourself remain subject to their original terms.</p>
+    <p>See <a id="notices">credits and notices</a>.</p>
+    <p>Copyright © 2026 Maravilla Labs LLC.</p>
+    <h2>Credits</h2>
+    <p>Canopy Walk uses the procedural park from GameFeelings Test. The original radio, reference materials and animation packs are excluded.</p>
+    <pre id="legal"></pre>`,
   ],
 };
