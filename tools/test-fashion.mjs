@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
+import { dirname } from "node:path";
 import cuts from "../src/fashion/cuts.json" with { type: "json" };
 import { fashionControls, setFashion, shapeGarment, validateFashion } from "../src/fashion/fit.js";
 import { fashionStyles, garmentText, matches } from "../src/fashion/search.js";
@@ -11,6 +12,7 @@ import { sculptStarter } from "../src/catalog.js";
 import { compose } from "../src/compose.js";
 import { readAvatar } from "../src/avatar.js";
 import { stream } from "../src/fit.js";
+import { createCharacter } from "./create.mjs";
 
 const load = async (name) =>
   new Uint8Array(await readFile(new URL("../public/library/" + name, import.meta.url)));
@@ -78,6 +80,34 @@ test("hem and flare reach the exported VRM on both rigs", async () => {
     assert.ok(stock.low - edited.low > 0.1, starter + " hem");
     assert.ok(edited.wide - stock.wide > 0.02, starter + " flare");
   }
+});
+
+test("hem and flare reach the PS2 build on both rigs", async () => {
+  for (const starter of ["Yvette-Proto", "Rimor"]) {
+    const p = { ...wearing(starter), build: "PS2" };
+    const stock = cloth(await compose(p, lib, load));
+    setFashion(p, skirt, "hemLength", 100);
+    setFashion(p, skirt, "flare", 100);
+    const edited = cloth(await compose(p, lib, load));
+    assert.ok(stock.low - edited.low > 0.1, starter + " hem");
+    assert.ok(edited.wide - stock.wide > 0.02, starter + " flare");
+  }
+});
+
+test("the CLI saves garment edits and builds the same VRM as the editor", async () => {
+  const fashion = { version: 1, edits: { [skirt]: { hemLength: 60, flare: 30 } } };
+  const out = await createCharacter({ body: "Female", wear: { Bottoms: skirt }, fashion }, "fashion-test");
+  try {
+    const saved = JSON.parse(await readFile(out.project, "utf8"));
+    assert.deepEqual(saved.fashion, fashion);
+    assert.deepEqual(new Uint8Array(await readFile(out.vrm)), await compose(saved, lib, load));
+  } finally {
+    await rm(dirname(out.project), { recursive: true, force: true });
+  }
+  await assert.rejects(
+    createCharacter({ body: "Female", wear: { Bottoms: "Bottoms-001" }, fashion }, "fashion-test"),
+    /not in wear/,
+  );
 });
 
 test("neutral settings and Chibi keep the stock garment", async () => {
