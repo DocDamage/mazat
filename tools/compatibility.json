@@ -561,7 +561,11 @@
       "Bottoms-Pleated",
       "Bottoms-Preset_F",
       "Bottoms-Preset_M",
-      "Bottoms-f6797dde0a6e89cd"
+      "Bottoms-cargo-shorts",
+      "Bottoms-f6797dde0a6e89cd",
+      "Bottoms-midi-skirt",
+      "Bottoms-wide-cargo",
+      "Bottoms-wrap-sarong"
     ],
     "InnerBottom": [
       "InnerBottom-001",
@@ -638,7 +642,12 @@
       "Onepiece-Initial_1001",
       "Onepiece-Initial_1002",
       "Onepiece-a5920488d270de9b",
+      "Onepiece-asymmetric-monokini",
+      "Onepiece-bandeau-bikini",
       "Onepiece-eb7b5e36d415d409",
+      "Onepiece-halter-bikini",
+      "Onepiece-halter-monokini",
+      "Onepiece-resort-halter-dress",
       "Tops-209fe551dbc15c9f",
       "Tops-219ea1cd6b688e39",
       "Tops-26c1db2e2c035ca5",
@@ -661,7 +670,8 @@
       "Outerwear-Initial_012",
       "Outerwear-Initial_013",
       "Outerwear-Initial_014",
-      "Outerwear-Initial_015"
+      "Outerwear-Initial_015",
+      "Outerwear-raincoat"
     ],
     "Shoes": [
       "Shoes-001",
@@ -887,8 +897,16 @@
       "Tops-Initial_1003",
       "Tops-Pleated",
       "Tops-a853f872f136a357",
+      "Tops-camp-shirt",
+      "Tops-crop-box-tee",
+      "Tops-crop-hoodie",
+      "Tops-deep-v-plunge",
+      "Tops-deep-v-wrap",
       "Tops-e287794606997548",
-      "Tops-fc7132b292ca6c9f"
+      "Tops-fc7132b292ca6c9f",
+      "Tops-halter-top",
+      "Tops-hoodie",
+      "Tops-structured-halter"
     ],
     "AccessoryWaist": [
       "Bottoms-22a6cd27d7ab2c9b",

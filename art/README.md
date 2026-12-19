@@ -95,3 +95,44 @@ How the wings work:
 - Folded, Open, Flap and Glide are keyed in Blender at 30 fps as loops and stored as quaternions per
   animated bone. The editor previews them in the Motion tab, and every exported VRM carries them as
   glTF clips named "Wings Folded" and so on, with the chosen rest pose's clip first.
+
+## Garments
+
+Mazat's own garments are made from the stock body itself. Each one is a short file in
+`fashion/garments/` named after its catalog id: its slot, its names (the garment, then one per part
+when it has several) and default tints, a `build()` that shapes the parts and a paint function per
+part. The shared pieces are in `fashion/kit.mjs`: the bodies and their landmarks, `topShell` and
+`pantsShell` for cutting tops and trousers from the skin, necklines, and extra parts such as
+`campCollar`, `tubeSkirt`, `band` and `loweredHood`.
+
+One command builds garments and does every step after:
+
+```powershell
+node art/fashion/make.mjs Tops-hoodie Bottoms-midi-skirt
+```
+
+It builds the named garments (all of them when none are named) into `public/library/`, adds their
+names to `src/wardrobe.json` and their tints to `src/wardrobe.js`, measures the fit-slider ranges in
+`src/fashion/cuts.json`, records the new ids for releases, renders thumbnails and preview sheets in
+Blender, updates the library lock and runs the fashion tests. Sheets go to
+`exports/garment-previews/<id>/`: each body at rest and the female starter walking. `--no-render`
+and `--no-test` skip those steps. Blender needs the VRM format add-on and is found on PATH or in
+`BLENDER`. To try a change in the editor, run `npm run site:prepare` and reload.
+
+`fashion/build_garments.mjs --only <id>` rebuilds without the other steps, and `--preview <folder>`
+writes there instead of the library, with the built shapes in `shapes.json`.
+
+How the garments are built:
+
+- Astrid and Rimor share the skin's triangles and UVs, so each garment is cut once and placed on both
+  rigs vertex for vertex. Its skin weights come from the body vertices it was cut from.
+- `inflate` lifts the cloth along the body's normals and lets it rise toward its neighbours more
+  readily than it sinks, so it bridges hollows. `hang` drops the torso straight down from the
+  widest point above it, so a top falls from the bust instead of following the waist.
+  `smoothSleeves` turns sleeves into tubes around the arm. A short Taubin pass clears the leftover
+  noise without shrinking the cloth.
+- Skirts are tubes that never narrow on the way down, skinned from the hips into the thighs.
+- Rows carry `scripted: true`, so the editor does not add the volume it gives stock skirts and
+  shorts. Outerwear sits well clear of tops, because layering only moves tops outside bottoms.
+- Maps are painted a light neutral, so tints and dye zones (primary, secondary and accent) set the
+  colors.
