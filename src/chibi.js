@@ -1,3 +1,4 @@
+import { topJoint } from "./wings.js";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { bell, bounds, stream, syncBounds } from "./fit.js";
 
@@ -142,7 +143,7 @@ function retarget(model, map) {
     );
     const old = parent.clone().multiply(local);
     const [x, y, z] = old.elements.slice(12, 15);
-    if (!wing && !head && /^Wing_[LR]_Root$/.test(n.name ?? "")) {
+    if (!wing && !head && topJoint.test(n.name ?? "")) {
       wing = { from: new Vector3(x, y, z), to: new Vector3(...map.body(x, y, z)) };
       wings.sides[n.name[5] === "L" ? 0 : 1] = wing;
     }
@@ -310,7 +311,11 @@ export function chibi(model, values) {
     if (node.name === "Wings" && wings.sides.length === 2) {
       // Left bones come first in the wing skin, then the right.
       const half = doc.skins[node.skin].joints.length / 2;
+      const done = new Set();
       for (const p of mesh.primitives) {
+        // Finishes share one vertex stream.
+        if (done.has(p.attributes.POSITION)) continue;
+        done.add(p.attributes.POSITION);
         const pos = stream(model, p.attributes.POSITION),
           joints = stream(model, p.attributes.JOINTS_0),
           v = new Vector3();

@@ -2,6 +2,7 @@ import { t } from "./i18n.js";
 import { Quaternion } from "three";
 import { still } from "./motion.js";
 import { wingModes } from "./traits.js";
+import { wingRig } from "./wings.js";
 const maleIdle = "studio-243"; // Change wait m
 const automatic = ["relaxed", "happy", "surprised", "sad", "angry"];
 const catalog = globalThis.document?.documentElement?.matches("[data-import-only]")
@@ -24,7 +25,7 @@ function wingMotion(style) {
         if (!entry) throw Error("Missing wings");
         const r = await fetch("./library/wings/" + entry.modes.file);
         if (!r.ok) throw Error("Missing wing modes");
-        return { index, entry, data: new Float32Array(await r.arrayBuffer()) };
+        return { index: wingRig(index, entry), entry, data: new Float32Array(await r.arrayBuffer()) };
       }).catch((e) => {
         wingData.delete(style);
         throw e;

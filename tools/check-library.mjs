@@ -76,7 +76,10 @@ export function checkLibrary(directory) {
     const frames = Object.values(s.modes)
       .filter((m) => m.frames)
       .reduce((n, m) => n + m.frames, 0);
-    requireFile("wings/" + s.mesh.file, s.mesh.n * 56 + s.mesh.count * 2);
+    requireFile(
+      "wings/" + s.mesh.file,
+      s.mesh.n * (s.lab ? 21 : 56) + s.mesh.count * 2,
+    );
     requireFile("wings/" + s.texture);
     requireFile("wings/" + s.modes.file, frames * wings.animated.length * 16);
   }

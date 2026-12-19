@@ -72,6 +72,16 @@ thumbnails in `public/library/pieces/wings-<style>.webp` and need the VRM format
 `wings/preview_wings.py -- <vrm> <style> <out.png> [mode] [seconds]` renders a quick four-view sheet
 of the Blender wings mounted on any VRM.
 
+The other 60 wing sets come from Character Lab. `wings/import_lab.mjs` runs its generator and motion
+code unchanged and repackages the result. Its vertex colors become a small texture with one texel per
+vertex, and its seven-joint chain keeps its own motion on every joint, with no springs, plus a still clasp. It also writes
+`src/lab-wings.json`, which fills the picker. Thumbnails are back views of the built characters.
+
+```powershell
+node art/wings/import_lab.mjs F:/dev/CharacterLab
+node tools/library-lock.mjs --update
+```
+
 How the wings work:
 
 - Each side has 13 bones from `Wing_<side>_Root` on the upper chest out to three finger tips. The

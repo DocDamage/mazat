@@ -4,6 +4,7 @@ import {
   earDefaults,
   wingDefaults,
   wingPoses,
+  wingGroups,
 } from "./traits.js";
 import {
   builds,
@@ -300,8 +301,28 @@ export function panel(root, tab, p, lib, parts, change, upload) {
   }
   const earPalette = () =>
     palette("earColors", earDefaults, "Ear color", "Custom ear hex color");
-  function traitPicker(key) {
-    const labels = { none: "None", ...traits[key] };
+  function wingTabs() {
+    const names = Object.keys(wingGroups);
+    const own = names.find((g) => wingGroups[g].includes(p.wings));
+    const active = root.dataset.wingGroup || own || names[0];
+    const row = node("div", "slot-tabs");
+    for (const name of names) {
+      const b = node("button", name === own ? "filled" : "", name);
+      b.setAttribute("aria-pressed", String(name === active));
+      b.onclick = () => {
+        root.dataset.wingGroup = name;
+        panel(root, tab, p, lib, parts, change, upload);
+      };
+      row.append(b);
+    }
+    root.append(row);
+    return wingGroups[active];
+  }
+  function traitPicker(key, ids = Object.keys(traits[key])) {
+    const labels = {
+      none: "None",
+      ...Object.fromEntries(ids.map((id) => [id, traits[key][id]])),
+    };
     options(
       Object.entries(labels).map(([value, label]) => ({
         label,
@@ -817,7 +838,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     }
     if (stock && !lib.importOnly) {
       heading("Wings");
-      traitPicker("wings");
+      traitPicker("wings", wingTabs());
       if (enabled(p.wings)) {
         palette(
           "wingColors",

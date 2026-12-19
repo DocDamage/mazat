@@ -1,5 +1,6 @@
 import { resculpt, bindMatrices, pivots } from "./sculpt.js";
 import { stream } from "./fit.js";
+import { topJoint } from "./wings.js";
 
 // Keep the editor's export model and the loaded Three.js attributes in sync.
 // When a loader changes the mapping, fall back to the normal worker rebuild.
@@ -11,25 +12,25 @@ export function liveSculpt(gltf, model, source) {
   const wings = doc.nodes.find((n) => n.name === "Wings" && n.mesh != null);
   const geometry = new Map(),
     skeletons = new Map();
-  let feathers;
+  const feathers = new Map();
   vrm.scene.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     const link = gltf.parser.associations.get(mesh);
     if (link?.meshes === body.mesh && parts[link.primitives])
       geometry.set(mesh.geometry, parts[link.primitives].attributes);
     if (wings && link?.meshes === wings.mesh)
-      feathers = [mesh.geometry, doc.meshes[wings.mesh].primitives[0].attributes];
+      feathers.set(mesh.geometry, doc.meshes[wings.mesh].primitives[0].attributes);
     const skin = doc.nodes.find(
       (n) => n.mesh === link?.meshes && n.skin != null,
     )?.skin;
     if (skin != null) skeletons.set(mesh.skeleton, doc.skins[skin]);
   });
   if (geometry.size !== parts.length || !skeletons.size) return;
-  if (wings && !feathers) return;
+  if (wings && !feathers.size) return;
   // Sculpt reseats the wing roots and moves their vertices with the back.
   const roots = wings
     ? doc.skins[wings.skin].joints
-        .filter((i) => doc.nodes[i].name.endsWith("_Root"))
+        .filter((i) => topJoint.test(doc.nodes[i].name))
         .map((i) => [i, vrm.scene.getObjectByName(doc.nodes[i].name)])
     : [];
   if (roots.some(([, bone]) => !bone)) return;
@@ -37,7 +38,7 @@ export function liveSculpt(gltf, model, source) {
     if (skel.boneInverses.length !== skin.joints.length) return;
   return (bodyType, settings) => {
     resculpt(model, source, bodyType, settings);
-    for (const [g, a] of feathers ? [...geometry, feathers] : geometry) {
+    for (const [g, a] of [...geometry, ...feathers]) {
       const { position, normal } = g.attributes;
       position.array.set(stream(model, a.POSITION));
       normal.array.set(stream(model, a.NORMAL));

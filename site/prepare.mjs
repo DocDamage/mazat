@@ -97,6 +97,7 @@ for (const path of [
   ].map((x) => "src/" + x + ".js"),
   "src/wardrobe.json",
   "src/hairstyles.json",
+  "src/lab-wings.json",
   ".agents/skills/create-avatar/SKILL.md",
   ".agents/skills/edit-avatar-item/SKILL.md",
   ".agents/skills/import-mazat/SKILL.md",

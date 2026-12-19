@@ -233,7 +233,7 @@ export async function ps2Avatar(bytes, p, imageAt) {
         parametricRimColorFactor: [0, 0, 0],
       });
     if (!png) continue;
-    const limit = /Neck|Arms/.test(name)
+    const limit = mat.extras?.mazatWings || /Neck|Arms/.test(name)
       ? 512
       : /_CLOTH|Body|FaceBrow|Eyeline/.test(name)
         ? 256

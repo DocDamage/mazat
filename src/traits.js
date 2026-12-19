@@ -1,15 +1,25 @@
+import labWings from "./lab-wings.json" with { type: "json" };
 export const earDefaults = {
   primary: "#9f5530",
   secondary: "#f0a774",
   tertiary: "#ffe7b6",
 };
 // Each wing style's own palette, matching its painted texture in public/library/wings.
+const labPalette = ([primary, secondary, tertiary]) => ({
+  primary,
+  secondary,
+  tertiary,
+});
 export const wingDefaults = {
   feathered: { primary: "#f6f2ea", secondary: "#bcc6d8", tertiary: "#7d879e" },
   bat: { primary: "#30263a", secondary: "#62465e", tertiary: "#e5dccb" },
   fairy: { primary: "#bfe8ff", secondary: "#f2a6e0", tertiary: "#6a7fd8" },
   dragon: { primary: "#7a2638", secondary: "#c8644a", tertiary: "#efe1bb" },
+  ...Object.fromEntries(labWings.map((s) => [s.id, labPalette(s.colors)])),
 };
+// Picker tabs, in order. Character Lab's 60 sets come from art/wings/import_lab.mjs.
+export const wingGroups = { Classic: ["feathered", "bat", "fairy", "dragon"] };
+for (const { id, group } of labWings) (wingGroups[group] ??= []).push(id);
 // The rest pose saved in the VRM. Flight modes play from it in the editor and engines.
 export const wingPoses = { open: "Open", folded: "Folded" };
 export const wingModes = {
@@ -56,6 +66,7 @@ export const traits = {
     bat: "Bat",
     fairy: "Fairy",
     dragon: "Dragon",
+    ...Object.fromEntries(labWings.map((s) => [s.id, s.label])),
   },
 };
 export const enabled = (v) => !!v && v !== "none";

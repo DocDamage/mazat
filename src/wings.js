@@ -18,6 +18,20 @@ const springs = {
   fairy: { stiffness: 2.4, dragForce: 0.7, gravityPower: 0.01 },
   dragon: { stiffness: 1.0, dragForce: 0.5, gravityPower: 0.06 },
 };
+// Character Lab's surface finishes: opacity, gloss and glow for each strip.
+const finishes = {
+  crystal: { gloss: 0.3 },
+  silk: { gloss: 0.04 },
+  steel: { gloss: 0.3 },
+  satin: { gloss: 0.18 },
+  shell: { gloss: 0.03 },
+  light: { glow: 0.05 },
+  mist: { opacity: 0.48 },
+  glass: { opacity: 0.77, gloss: 0.12 },
+  glow: { opacity: 0.26, glow: 0.12 },
+};
+// The bones that hang straight off the chest.
+export const topJoint = /^Wing_[LR]_(Root|Mount)$/;
 const json = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 const hex = (h) => h.match(/[\da-f]{2}/gi).map((x) => parseInt(x, 16));
 
@@ -51,6 +65,105 @@ export function paintWings(png, colors) {
     { width: im.width, height: im.height, data: out, channels: 4 },
     { zlib: { level: 6 } },
   );
+}
+
+// Character Lab wings store their finished colors. Shift each pixel by how far
+// its nearest picker colors moved, so the original paint survives untouched
+// until a color changes.
+export function tintWings(png, base, colors) {
+  const keys = Object.keys(base);
+  if (keys.every((k) => base[k].toLowerCase() === colors[k].toLowerCase()))
+    return png;
+  const im = decode(png);
+  const from = keys.map((k) => hex(base[k])),
+    to = keys.map((k) => hex(colors[k]));
+  const light = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  const out = new Uint8Array(im.data);
+  for (let i = 0; i < out.length; i += im.channels) {
+    const px = im.data.subarray(i, i + 3);
+    const w = from.map(
+      (c) => 1 / (1 + c.reduce((s, v, k) => s + (v - px[k]) ** 2, 0)) ** 1.5,
+    );
+    const total = w[0] + w[1] + w[2];
+    const mix = (set, k) =>
+      (set[0][k] * w[0] + set[1][k] * w[1] + set[2][k] * w[2]) / total;
+    const a = [0, 1, 2].map((k) => mix(from, k));
+    const shade = Math.min(1.6, (light(px) + 8) / (light(a) + 8));
+    for (let k = 0; k < 3; k++)
+      out[i + k] = Math.max(
+        0,
+        Math.min(255, Math.round(px[k] + (mix(to, k) - a[k]) * shade)),
+      );
+  }
+  return encode({ ...im, data: out }, { zlib: { level: 6 } });
+}
+
+// Each style names its own skeleton. Character Lab sets add a still clasp.
+export const wingRig = (index, style) =>
+  style.lab ? { ...index, ...index.lab } : index;
+
+// One half and the clasp are stored. Mirror the half and return full streams.
+function unpackLab(bytes, { n, half, count, span, parts }, bones) {
+  const at = (Type, offset, length) =>
+    new Type(bytes.buffer.slice(bytes.byteOffset + offset, bytes.byteOffset + offset + length * Type.BYTES_PER_ELEMENT));
+  const p = at(Int16Array, 0, 3 * n),
+    t = at(Uint16Array, 6 * n, 2 * n),
+    nor = at(Int8Array, 10 * n, 3 * n),
+    j = at(Uint8Array, 13 * n, 4 * n),
+    w = at(Uint8Array, 17 * n, 4 * n),
+    index = at(Uint16Array, 21 * n, count);
+  const total = n + half,
+    side = bones / 2;
+  const src = new Float32Array(3 * total),
+    srcNormal = new Float32Array(3 * total),
+    uv = new Float32Array(2 * total),
+    joints = new Uint16Array(4 * total),
+    weights = new Float32Array(4 * total);
+  for (let i = 0; i < total; i++) {
+    const from = i < n ? i : i - n,
+      flip = i < n ? 1 : -1;
+    for (let k = 0; k < 3; k++) {
+      src[3 * i + k] = (p[3 * from + k] / 32767) * span * (k ? 1 : flip);
+      srcNormal[3 * i + k] = (nor[3 * from + k] / 127) * (k ? 1 : flip);
+    }
+    uv[2 * i] = t[2 * from] / 65535;
+    uv[2 * i + 1] = t[2 * from + 1] / 65535;
+    const right = flip < 0 || (from >= half && p[3 * from] < 0);
+    for (let k = 0; k < 4; k++) {
+      weights[4 * i + k] = w[4 * from + k] / 255;
+      joints[4 * i + k] = j[4 * from + k] + (right ? side : 0);
+    }
+  }
+  let offset = 0;
+  const groups = parts.map(({ mode, counts }) => {
+    const wing = index.subarray(offset, (offset += counts[0])),
+      mount = index.subarray(offset, (offset += counts[1]));
+    const all = new Uint16Array(2 * wing.length + mount.length);
+    all.set(wing);
+    for (let i = 0; i < wing.length; i += 3) {
+      all[wing.length + i] = wing[i + 2] + n;
+      all[wing.length + i + 1] = wing[i + 1] + n;
+      all[wing.length + i + 2] = wing[i] + n;
+    }
+    all.set(mount, 2 * wing.length);
+    return { mode, indices: all };
+  });
+  return { n: total, src, srcNormal, uv, joints, weights, groups };
+}
+function unpack(mesh, { n, count }) {
+  const f = (at, size) =>
+    new Float32Array(mesh.buffer, mesh.byteOffset + at, size);
+  return {
+    n,
+    src: f(0, n * 3),
+    srcNormal: f(n * 12, n * 3),
+    uv: f(n * 24, n * 2).slice(),
+    joints: new Uint16Array(mesh.buffer, mesh.byteOffset + n * 32, n * 4).slice(),
+    weights: f(n * 40, n * 4).slice(),
+    groups: [
+      { indices: new Uint16Array(mesh.buffer, mesh.byteOffset + n * 56, count).slice() },
+    ],
+  };
 }
 
 function worlds(doc) {
@@ -106,9 +219,10 @@ export async function addWings({ model, accessor, textures, p, rig, load }) {
   if (!enabled(p.wings)) return;
   const { doc } = model;
   const get = (name) => load("wings/" + name);
-  const index = json(await get("index.json"));
-  const style = index.styles.find((s) => s.id === p.wings);
+  const library = json(await get("index.json"));
+  const style = library.styles.find((s) => s.id === p.wings);
   if (!style) throw Error("Unknown wings");
+  const index = wingRig(library, style);
   const [mesh, paint, motion] = await Promise.all([
     get(style.mesh.file),
     get(style.texture),
@@ -129,7 +243,7 @@ export async function addWings({ model, accessor, textures, p, rig, load }) {
   const offset = new Vector3(
     0,
     0,
-    back == null ? 0 : back - allowance * scale - anchor.z,
+    back == null ? 0 : back - (allowance + (style.seat ?? 0)) * scale - anchor.z,
   );
   const placed = heads.map((h) =>
     h.clone().multiplyScalar(scale).add(chest).add(offset),
@@ -170,16 +284,9 @@ export async function addWings({ model, accessor, textures, p, rig, load }) {
     else (doc.nodes[first + up].children ??= []).push(first + b);
   }
   // Skin the authored mesh into the rest pose, then bind it there.
-  const n = style.mesh.n,
-    count = style.mesh.count;
-  const f = (at, size) =>
-    new Float32Array(mesh.buffer, mesh.byteOffset + at, size);
-  const src = f(0, n * 3),
-    srcNormal = f(n * 12, n * 3),
-    uv = f(n * 24, n * 2).slice(),
-    joints = new Uint16Array(mesh.buffer, mesh.byteOffset + n * 32, n * 4).slice(),
-    weights = f(n * 40, n * 4).slice(),
-    indices = new Uint16Array(mesh.buffer, mesh.byteOffset + n * 56, count).slice();
+  const { n, src, srcNormal, uv, joints, weights, groups } = style.lab
+    ? unpackLab(mesh, style.mesh, index.bones.length)
+    : unpack(mesh, style.mesh);
   const deform = placed.map((h, b) =>
     posed[b].clone().multiply(new Matrix4().makeTranslation(-h.x, -h.y, -h.z)),
   );
@@ -215,24 +322,46 @@ export async function addWings({ model, accessor, textures, p, rig, load }) {
       skeleton: chestNode,
     }) - 1;
   const colors = wingColors(p);
-  const material = doc.materials.push(wingMaterial(style, colors)) - 1;
-  textures.set(material, paintWings(paint, colors));
+  const image = style.lab
+    ? tintWings(paint, wingDefaults[style.id], colors)
+    : paintWings(paint, colors);
+  // Character Lab's texels are packed edge to edge, so mipmaps would mix strips.
+  const map = style.lab
+    ? doc.textures.push({
+        sampler:
+          (doc.samplers ??= []).push({
+            magFilter: 9729,
+            minFilter: 9729,
+            wrapS: 33071,
+            wrapT: 33071,
+          }) - 1,
+        source: 0,
+      }) - 1
+    : 0;
+  // All finishes share one vertex stream.
+  const attributes = {
+    POSITION: accessor(pos, "VEC3"),
+    NORMAL: accessor(normal, "VEC3"),
+    TEXCOORD_0: accessor(uv, "VEC2"),
+    JOINTS_0: accessor(joints, "VEC4", 5123),
+    WEIGHTS_0: accessor(weights, "VEC4"),
+  };
+  const primitives = groups.map(({ mode, indices }) => {
+    const material =
+      doc.materials.push(
+        mode ? labMaterial(style, mode, map) : wingMaterial(style, colors),
+      ) - 1;
+    textures.set(material, image);
+    return {
+      material,
+      indices: accessor(indices, "SCALAR", 5123),
+      attributes: { ...attributes },
+    };
+  });
   const meshIndex =
     doc.meshes.push({
       name: "Wings",
-      primitives: [
-        {
-          material,
-          indices: accessor(indices, "SCALAR", 5123),
-          attributes: {
-            POSITION: accessor(pos, "VEC3"),
-            NORMAL: accessor(normal, "VEC3"),
-            TEXCOORD_0: accessor(uv, "VEC2"),
-            JOINTS_0: accessor(joints, "VEC4", 5123),
-            WEIGHTS_0: accessor(weights, "VEC4"),
-          },
-        },
-      ],
+      primitives,
     }) - 1;
   const wings =
     doc.nodes.push({
@@ -281,6 +410,46 @@ function wingMaterial(style, colors) {
         outlineWidthFactor: style.transparent ? 0 : 0.0006,
         outlineColorFactor: outline,
         outlineLightingMixFactor: 0.2,
+      },
+    },
+  };
+}
+
+// Smooth studio shading instead of Mazat's cel steps, without ink outlines.
+function labMaterial(style, mode, map) {
+  const { opacity = 1, gloss = 0, glow = 0 } = finishes[mode];
+  const clear = opacity < 1;
+  return {
+    name: "Mazat · " + style.label + " wings · " + mode,
+    extras: { mazatWings: style.id },
+    doubleSided: true,
+    alphaMode: clear ? "BLEND" : "OPAQUE",
+    ...(glow
+      ? { emissiveFactor: [glow, glow, glow], emissiveTexture: { index: map } }
+      : {}),
+    pbrMetallicRoughness: {
+      baseColorTexture: { index: map },
+      baseColorFactor: [1, 1, 1, opacity],
+      metallicFactor: 0,
+      roughnessFactor: 0.5,
+    },
+    extensions: {
+      KHR_materials_unlit: {},
+      VRMC_materials_mtoon: {
+        specVersion: "1.0",
+        transparentWithZWrite: false,
+        renderQueueOffsetNumber: clear ? 1 : 0,
+        shadeMultiplyTexture: { index: map },
+        shadeColorFactor: [0.6, 0.62, 0.68],
+        shadingShiftFactor: 0,
+        shadingToonyFactor: 0,
+        giEqualizationFactor: 0.2,
+        parametricRimColorFactor: [gloss, gloss, gloss * 1.1],
+        parametricRimFresnelPowerFactor: 2.5,
+        parametricRimLiftFactor: 0,
+        rimLightingMixFactor: 0.5,
+        outlineWidthMode: "none",
+        outlineWidthFactor: 0,
       },
     },
   };
@@ -376,7 +545,9 @@ export function seatWings(model, warp) {
       .clone()
       .add(delta)
       .applyMatrix4(world[parent[root]].clone().invert());
-    doc.nodes[root].translation = local.toArray();
+    // A clasp bone shares its hinge's position.
+    for (const j of skin.joints.slice(side * half, (side + 1) * half))
+      if (parent[j] === parent[root]) doc.nodes[j].translation = local.toArray();
     const shift = new Matrix4().makeTranslation(-delta.x, -delta.y, -delta.z);
     for (let j = side * half; j < (side + 1) * half; j++)
       new Matrix4().fromArray(bind, 16 * j).multiply(shift).toArray(bind, 16 * j);
@@ -397,7 +568,7 @@ export function wingSource(model) {
   if (!node) return null;
   const skin = doc.skins[node.skin];
   const id = doc.meshes[node.mesh].primitives[0].attributes.POSITION;
-  const roots = [skin.joints[0], skin.joints[skin.joints.length / 2]];
+  const roots = skin.joints.filter((i) => topJoint.test(doc.nodes[i].name));
   return {
     id,
     positions: stream(model, id).slice(),
