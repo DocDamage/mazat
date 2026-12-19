@@ -1,20 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { packAvatar, projectSource, readAvatar } from "../src/avatar.js";
+import { packAvatar, readAvatar, replaceTextures } from "../src/avatar.js";
+import { project } from "../src/catalog.js";
+import { compose } from "../src/compose.js";
+import {
+  generatedMeta,
+  preserveImportedMeta,
+  provenance,
+  statedLimits,
+} from "../src/exporting/provenance.js";
+import { encode } from "fast-png";
 
 const licenseUrl = "https://vrm.dev/licenses/1.0/";
-const expected = {
+const original = {
   name: "Orange",
-  authors: [" "],
+  authors: ["Old Studio", "Previous artist"],
   licenseUrl,
   thumbnailImage: 0,
-};
-const original = {
-  ...expected,
-  authors: ["Old Studio", "Previous artist"],
   contactInformation: "old@example.invalid",
   copyrightInformation: "Prior export",
   references: ["source"],
+  thirdPartyLicenses: "https://example.invalid/license",
   allowRedistribution: false,
   avatarPermission: "onlyAuthor",
   creditNotation: "required",
@@ -22,7 +28,13 @@ const original = {
   modification: "prohibited",
 };
 const doc = {
-  asset: { version: "2.0" },
+  asset: {
+    version: "2.0",
+    generator: "Test exporter",
+    copyright: "Previous studio",
+    extras: { author: "Artist", scale: 1 },
+  },
+  extras: { authors: ["Previous artist"], scale: 1 },
   buffers: [{ byteLength: 4 }],
   extensions: {
     VRMC_vrm: {
@@ -35,81 +47,101 @@ const doc = {
 };
 const payload = Uint8Array.of(0, 14, 255, 2);
 
-test("VRM output keeps the name, thumbnail zero, rig and binary without inheriting the donor", () => {
+test("packing keeps credits, permissions, rig and binary as they were", () => {
   const copy = structuredClone(doc);
-  const bytes = packAvatar(copy, [payload], payload.length);
-  const result = readAvatar(bytes);
+  const result = readAvatar(packAvatar(copy, [payload], payload.length));
   assert.deepEqual(copy, doc);
-  assert.deepEqual(result.doc.extensions.VRMC_vrm.meta, expected);
-  result.doc.extensions.VRMC_vrm.meta = original;
   assert.deepEqual(result.doc, doc);
   assert.deepEqual(result.binary, payload);
-  assert.equal(projectSource(bytes), bytes);
 });
 
-function rawAvatar(input) {
-  const json = Buffer.from(JSON.stringify(input));
-  const length = Math.ceil(json.length / 4) * 4;
-  const bytes = Buffer.alloc(length + 28 + payload.length, 32);
-  [0x46546c67, 2, bytes.length, length, 0x4e4f534a].forEach((n, i) =>
-    bytes.writeUInt32LE(n, i * 4),
-  );
-  json.copy(bytes, 20);
-  bytes.writeUInt32LE(payload.length, 20 + length);
-  bytes.writeUInt32LE(0x004e4942, 24 + length);
-  bytes.set(payload, 28 + length);
-  return bytes;
-}
-
-test("old embedded project sources are cleaned independently of rendered output", () => {
-  const bytes = rawAvatar(doc);
-  const cleaned = projectSource(bytes);
-  assert.deepEqual(readAvatar(bytes).doc.extensions.VRMC_vrm.meta, original);
-  assert.deepEqual(readAvatar(cleaned).doc.extensions.VRMC_vrm.meta, expected);
-  assert.deepEqual(readAvatar(cleaned).binary, payload);
-  assert.equal(projectSource(cleaned), cleaned);
-});
-
-test("glTF credits are removed even if the VRM metadata is already minimal", () => {
-  const input = structuredClone(doc);
-  input.extensions.VRMC_vrm.meta = expected;
-  input.extras = { authors: ["Previous artist"], scale: 1 };
-  const asset = {
-    version: "2.0",
-    generator: "Test exporter",
-    extras: { mazatBuild: "Chibi" },
-  };
-  input.asset = {
-    ...asset,
-    copyright: "Previous studio",
-    extras: { ...asset.extras, author: "Artist", copyrightInformation: "Old" },
-  };
-  const bytes = rawAvatar(input);
-  const originalInput = structuredClone(input);
-  for (const output of [
-    packAvatar(input, [payload], payload.length),
-    projectSource(bytes),
-  ]) {
-    const result = readAvatar(output);
-    assert.deepEqual(result.doc.asset, asset);
-    assert.deepEqual(result.doc.extras, { scale: 1 });
-    assert.deepEqual(result.doc.extensions.VRMC_vrm.meta, expected);
-    assert.deepEqual([...result.binary], [...payload]);
-    assert.equal(projectSource(output), output);
-  }
-  assert.deepEqual(input, originalInput);
-  assert.deepEqual(readAvatar(bytes).doc, originalInput);
-});
-
-test("avatars without a preview retain no optional fields", () => {
-  const copy = structuredClone(doc);
-  delete copy.extensions.VRMC_vrm.meta.thumbnailImage;
+test("a new portrait changes nothing else in the metadata", () => {
   const { doc: result } = readAvatar(
-    packAvatar(copy, [payload], payload.length),
+    packAvatar(structuredClone(doc), [payload], payload.length, Uint8Array.of(1, 2, 3, 4)),
   );
+  assert.deepEqual(result.extensions.VRMC_vrm.meta, original);
+  assert.equal(result.images[0].name, "Thumbnail");
+});
+
+test("required VRM fields are filled in only when missing", () => {
+  const copy = structuredClone(doc);
+  copy.extensions.VRMC_vrm.meta = { name: "Orange" };
+  const { doc: result } = readAvatar(packAvatar(copy, [payload], payload.length));
   assert.deepEqual(result.extensions.VRMC_vrm.meta, {
     name: "Orange",
     authors: [" "],
     licenseUrl,
   });
+});
+
+test("characters from the library start with neutral metadata", () => {
+  assert.deepEqual(generatedMeta(original), {
+    name: "Orange",
+    authors: [" "],
+    licenseUrl,
+    thumbnailImage: 0,
+  });
+  assert.equal("thumbnailImage" in generatedMeta({ name: "A" }), false);
+});
+
+test("renaming an imported model leaves its terms and the original alone", () => {
+  const before = structuredClone(original);
+  const out = preserveImportedMeta(original, " Renamed ");
+  assert.deepEqual(out, { ...original, name: "Renamed" });
+  assert.deepEqual(original, before);
+  // Mazat's own exports have a blank author and must still open.
+  assert.deepEqual(preserveImportedMeta(generatedMeta({ name: "A" }), "B").authors, [" "]);
+  assert.throws(() => preserveImportedMeta(null, "A"));
+  assert.throws(() => preserveImportedMeta(original, " "));
+});
+
+test("only limits the author stated are reported", () => {
+  assert.deepEqual(statedLimits(generatedMeta({ name: "A" })), []);
+  assert.deepEqual(statedLimits(original).sort(), [
+    "allowRedistribution",
+    "avatarPermission",
+    "commercialUsage",
+    "creditNotation",
+    "modification",
+  ]);
+  const listed = provenance(doc);
+  assert.deepEqual(listed.authors, original.authors);
+  assert.equal(listed.commercialUsage, "personalNonProfit");
+  assert.deepEqual(listed.gltf, {
+    authors: ["Previous artist"],
+    author: "Artist",
+    copyright: "Previous studio",
+  });
+  assert.equal("thumbnailImage" in listed, false);
+});
+
+test("an imported model keeps its restrictions through edits and reopening", async () => {
+  const png = encode({ width: 2, height: 2, channels: 3, data: new Uint8Array(12).fill(90) });
+  const input = {
+    ...structuredClone(doc),
+    nodes: [],
+    meshes: [{ primitives: [{ attributes: {}, material: 0 }] }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: png.length }],
+    images: [{ mimeType: "image/png", bufferView: 0 }],
+    textures: [{ source: 0 }],
+    materials: [
+      { name: "Coat", pbrMetallicRoughness: { baseColorTexture: { index: 0 } } },
+    ],
+  };
+  const pad = new Uint8Array((4 - (png.length % 4)) % 4);
+  let bytes = packAvatar(input, [png, pad], png.length + pad.length);
+  for (const name of ["First edit", "Second edit"]) {
+    const recipe = {
+      ...project("import"),
+      source: Buffer.from(bytes).toString("base64"),
+      name,
+      tints: { 0: "#336699" },
+    };
+    bytes = await compose(recipe, { skins: [], hair: [] });
+    bytes = replaceTextures(bytes, new Map([[0, png]]));
+    const result = readAvatar(bytes).doc;
+    assert.deepEqual(result.extensions.VRMC_vrm.meta, { ...original, name });
+    assert.deepEqual(result.asset, doc.asset);
+    assert.deepEqual(result.extras, doc.extras);
+  }
 });

@@ -33,11 +33,12 @@ import {
 } from "../src/catalog.js";
 import { compose } from "../src/compose.js";
 import { fashionBuilds, fashionLabels, validateFashion } from "../src/fashion/fit.js";
-import { readAvatar, projectSource } from "../src/avatar.js";
+import { readAvatar } from "../src/avatar.js";
+import { accents } from "../src/render/palettes.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const library = path.join(root, "public", "library");
-async function index() {
+export async function index() {
   try {
     return JSON.parse(await readFile(path.join(library, "index.json"), "utf8"));
   } catch (error) {
@@ -71,7 +72,7 @@ export async function availableOptions() {
       labels: sculptLabels,
       patterns,
       usage:
-        "Set build to Sculpt (Anime) or PS2. New characters default to Athletic. Choose sculpt.preset and supply optional absolute overrides in sculpt.values from -100 to 100. abs, abLines, obliques, lats, backLines, armLines, legLines, cleft, gluteShape, seatFold, softness, (female only) sulcus and underfold and (male only) pecs and pecLines go from 0 to 100. patterns lists the values for abRows, abStyle, backStyle and (male only) pecStyle, which need their definition slider above 0. Standard body sliders remain saved for other builds.",
+        "Set build to Sculpt (Anime) or PS2. New characters default to Athletic. Choose sculpt.preset and supply optional absolute overrides in sculpt.values from -100 to 100. abs, abLines, obliques, lats, backLines, armLines, legLines, cleft, gluteShape, seatFold, softness, (female only) sulcus and underfold and (male only) pecs and pecLines go from 0 to 100. patterns lists the values for abRows, abStyle, backStyle and (male only) pecStyle, which need their definition slider above 0. legLength, torsoLength, neckLength, armLength, handSize and footSize move the skeleton along with the mesh and clothes. Standard body sliders remain saved for other builds.",
       ...Object.fromEntries(
         Object.keys(physiques).map((body) => [
           body,
@@ -114,12 +115,15 @@ export async function availableOptions() {
       ranges,
       shadowColors,
       lightings,
+      accents: Object.keys(accents),
       energyRanges,
       energies,
       backdrops: Object.keys(backdrops),
       usage:
-        'Use shading: { preset: "Anime" } with optional control overrides. Set lighting to a lightings key for a full light setup. Scene light settings are project-only.',
+        'Use shading: { preset: "Anime" } with optional control overrides. Set lighting to a lightings key for a full light setup. Scene light settings are project-only. Noir and Clay are baked into the textures. Noir takes accent, one of accents, to leave that part in color.',
     },
+    layers:
+      'decals lays a transparent PNG over a texture: decals: { body: { image: "<base64 PNG>", opacity: 80 } }. Keys are body, face or a garment material key, and the PNG must follow that texture\'s UV layout. hairTips dyes the ends of the hair: hairTips: { color: "#e05a9c", start: 45 }, where start runs from 0 (root) to 90.',
     skinTones: lib.skins.map((s, i) => [i + 1, s.color]),
     deepSkinTones: deepTones.map(({ value, color }) => [value, color]),
     fantasySkinTones: fantasyTones.map(({ value, color }) => [value, color]),
@@ -157,13 +161,9 @@ export async function createCharacter(input, stem = "avatar") {
     )
       throw Error("Supply one VRM file without a starter or another source.");
     options.base = "import";
-    options.source = Buffer.from(
-      projectSource(await readFile(path.resolve(root, inputVrm))),
-    ).toString("base64");
-  } else if (options.base === "import" && typeof options.source === "string") {
-    options.source = Buffer.from(
-      projectSource(Buffer.from(options.source, "base64")),
-    ).toString("base64");
+    const source = await readFile(path.resolve(root, inputVrm));
+    readAvatar(source);
+    options.source = source.toString("base64");
   }
   if (
     lib.importOnly &&
@@ -202,6 +202,9 @@ export async function createCharacter(input, stem = "avatar") {
       key !== "sculpt" &&
       key !== "softTissue" &&
       key !== "fashion" &&
+      key !== "decals" &&
+      key !== "hairTips" &&
+      key !== "generation" &&
       !Object.hasOwn(traits, key) &&
       key !== "earColors" &&
       key !== "wingColors" &&
@@ -234,19 +237,8 @@ export async function createCharacter(input, stem = "avatar") {
   if (useSculptStarter && options.style && !options.locks) recipe.locks = {};
   Object.assign(recipe, options);
   Object.assign(recipe, normalizeHair(normalizeOutfit(recipe)));
-  const cache = new Map();
-  function load(file) {
-    if (!cache.has(file))
-      cache.set(
-        file,
-        readFile(path.join(library, file)).then((b) => new Uint8Array(b)),
-      );
-    return cache.get(file);
-  }
-  const wardrobe = async () =>
-    wardrobeCatalog(
-      JSON.parse(new TextDecoder().decode(await load("pieces/index.json"))),
-    );
+  const load = loader();
+  const wardrobe = () => fittedPieces(load);
   if (recipe.fashion !== undefined) {
     validateFashion(recipe, recipe.base === "import" ? null : await wardrobe());
     const worn = Object.values(recipe.wear ?? {});
@@ -262,6 +254,26 @@ export async function createCharacter(input, stem = "avatar") {
       ),
     );
   }
+  return writeCharacter(recipe, stem, lib, load);
+}
+export function loader() {
+  const cache = new Map();
+  return (file) => {
+    if (!cache.has(file))
+      cache.set(
+        file,
+        readFile(path.join(library, file)).then((b) => new Uint8Array(b)),
+      );
+    return cache.get(file);
+  };
+}
+export const fittedPieces = async (load) =>
+  wardrobeCatalog(JSON.parse(new TextDecoder().decode(await load("pieces/index.json"))));
+
+// Build a finished recipe and save the project and VRM to a new folder.
+export async function writeCharacter(recipe, stem, lib, load = loader()) {
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(stem))
+    throw Error("Output name must contain 1–60 letters, digits, underscores or hyphens.");
   const bytes = await compose(recipe, lib, load);
   const { doc } = readAvatar(bytes);
   const folder = path.join(root, "exports");

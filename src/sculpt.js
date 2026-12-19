@@ -1,6 +1,7 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { stream, syncBounds } from "./fit.js";
 import { sculptSettings } from "./physiques.js";
+import { proportionSource, restoreProportions, stretch } from "./anatomy/proportions.js";
 import { seatWeapons } from "./weapons.js";
 import { restoreWings, seatWings, wingSource } from "./wings.js";
 
@@ -237,11 +238,13 @@ export function sculptSource(model) {
     ),
     binds: doc.skins.map((s) => bindMatrices(model, s).slice()),
     wings: wingSource(model),
+    proportions: proportionSource(model),
   };
 }
 export function resculpt(model, source, body, settings) {
   const { doc } = model;
   for (const [id, data] of source.buffers) stream(model, id).set(data);
+  restoreProportions(model, source.proportions);
   pivots.forEach(
     (k, i) =>
       (doc.nodes[
@@ -692,5 +695,6 @@ export function sculpt(model, body, settings) {
   for (const id of seen.keys())
     syncBounds(doc.accessors[id], stream(model, id));
   seatWings(model, warp);
+  stretch(model, values);
   doc.asset.extras = { ...doc.asset.extras, mazatBuild: "Sculpt" };
 }

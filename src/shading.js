@@ -1,3 +1,4 @@
+import { accents, keepsColor } from "./render/palettes.js";
 // All strengths, threshold, warmth, outline and light power are percentages.
 // The scene light lives in the project. Surface settings are standard VRM 1 MToon.
 export const shadowColors = {
@@ -43,6 +44,8 @@ export const energies = {
 };
 export const backdrops = { Swirl: 0, Lightning: 1, Dark: 2 };
 const light = lightings.Classic;
+// Looks baked in shades of one color. Their own outlines and no colored rims.
+const inks = { Manga: 0.002, Noir: 0.002, Clay: 0.09 };
 export const presets = {
   Flat: {
     skin: 0,
@@ -84,7 +87,29 @@ export const presets = {
     outline: 158,
     ...light,
   },
+  Noir: {
+    skin: 82,
+    hair: 90,
+    clothing: 92,
+    color: "#1c1c20",
+    warmth: 0,
+    threshold: 58,
+    outline: 110,
+    accent: "Eyes",
+    ...light,
+  },
+  Clay: {
+    skin: 48,
+    hair: 48,
+    clothing: 48,
+    color: "#8d7a6a",
+    warmth: 10,
+    threshold: 50,
+    outline: 45,
+    ...light,
+  },
 };
+export const monochrome = (preset) => Object.hasOwn(inks, preset);
 export const ranges = {
   skin: ["Skin", 0, 100],
   hair: ["Hair", 0, 100],
@@ -118,6 +143,8 @@ export function shadingFor(p) {
     throw Error("Unknown shading preset.");
   for (const [key, value] of Object.entries(s || {})) {
     if (key === "preset") continue;
+    if (key === "accent" && typeof value === "string" && Object.hasOwn(accents, value))
+      continue;
     if (
       key === "lighting" &&
       typeof value === "string" &&
@@ -188,11 +215,11 @@ export function surface(name, s) {
 export function shadeMaterial(m, s) {
   const t = m.extensions?.VRMC_materials_mtoon;
   const props = surface(m.name || "", s);
-  if (s?.preset === "Manga") {
+  if (monochrome(s?.preset) && !(s.preset === "Noir" && keepsColor(s.accent, m.name || ""))) {
     const pbr = m.pbrMetallicRoughness;
     if (pbr?.baseColorFactor) {
       const [r, g, b, a] = pbr.baseColorFactor,
-        v = 0.3 * r + 0.59 * g + 0.11 * b;
+        v = s.preset === "Clay" ? 1 : 0.3 * r + 0.59 * g + 0.11 * b;
       pbr.baseColorFactor = [v, v, v, a];
     }
     m.emissiveFactor = [0, 0, 0];
@@ -200,11 +227,11 @@ export function shadeMaterial(m, s) {
       delete t.matcapTexture;
       delete t.rimMultiplyTexture;
       t.parametricRimColorFactor = [0, 0, 0];
-      t.outlineColorFactor = [0.002, 0.002, 0.002];
+      t.outlineColorFactor = [1, 0.85, 0.72].map((v) => inks[s.preset] * (s.preset === "Clay" ? v : 1));
       t.outlineLightingMixFactor = 0;
       if (pbr?.baseColorTexture)
         t.shadeMultiplyTexture = structuredClone(pbr.baseColorTexture);
-      if (!props) t.shadeColorFactor = [1, 1, 1];
+      if (!props && s.preset === "Manga") t.shadeColorFactor = [1, 1, 1];
     }
   }
   if (!t || !props) return;

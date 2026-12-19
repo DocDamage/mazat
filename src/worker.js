@@ -1,23 +1,20 @@
 import { sculptSource } from "./sculpt.js";
 import { compose } from "./compose.js";
-const cache = new Map();
-function load(file) {
-  if (!cache.has(file) && cache.size >= 56)
-    cache.delete(cache.keys().next().value);
-  if (!cache.has(file))
-    cache.set(
-      file,
-      fetch("../library/" + file)
-        .then(async (r) => {
-          if (!r.ok) throw Error("Missing local asset: " + file);
-          return new Uint8Array(await r.arrayBuffer());
-        })
-        .catch((e) => {
-          cache.delete(file);
-          throw e;
-        }),
-    );
-  return cache.get(file);
+import { ByteCache } from "./state/byte-cache.js";
+// Phones and small laptops report up to 4 GB.
+const budget = (navigator.deviceMemory ?? 8) > 4 ? 256 : 96;
+const cache = new ByteCache(budget * 2 ** 20, async (file) => {
+  const r = await fetch("../library/" + file);
+  if (!r.ok) throw Error("Missing local asset: " + file);
+  return new Uint8Array(await r.arrayBuffer());
+});
+// The editor ignores results for anything but its latest change, so stop an
+// outdated build at its next file.
+async function load(file) {
+  if (next) throw Error("Outdated build");
+  const data = await cache.get(file);
+  if (next) throw Error("Outdated build");
+  return data;
 }
 async function build({ ticket, recipe }) {
   try {

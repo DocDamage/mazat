@@ -450,7 +450,8 @@ function smooth(x, a, b) {
 }
 // Where each region sits on this body, read from the sculpted skin itself.
 // scale is the shoulder height over the reference rig's, as in sculpt.js.
-export function tissueShape(region, points, scale) {
+// lift is how far longer legs or torso raised it, from anatomy/proportions.js.
+export function tissueShape(region, points, scale, lift = 0) {
   const front = region === "breast";
   const [low, high, inner, outer] = front
     ? [0.82, 0.905, 0.03, 0.12]
@@ -459,15 +460,15 @@ export function tissueShape(region, points, scale) {
   let tip = null;
   for (let i = 0; i < points.length; i += 3) {
     const a = Math.abs(points[i]),
-      t = points[i + 1] / scale,
+      t = (points[i + 1] - lift) / scale,
       z = -into * points[i + 2];
     if (t < low || t > high || a < inner || a > outer) continue;
-    if (!tip || z > tip[2]) tip = [a, points[i + 1], z];
+    if (!tip || z > tip[2]) tip = [a, points[i + 1] - lift, z];
   }
   if (!tip) return null;
   const middle = front ? 0.072 : 0.08;
   const x = Math.max(middle - 0.015, Math.min(middle + 0.015, tip[0])),
-    y = scale * Math.max(low + 0.02, Math.min(high - 0.02, tip[1] / scale));
+    y = lift + scale * Math.max(low + 0.02, Math.min(high - 0.02, tip[1] / scale));
   const tall = (front ? 0.056 : 0.062) * scale;
   const height = 0.085;
   return {

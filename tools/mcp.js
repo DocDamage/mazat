@@ -29,6 +29,8 @@ import { fashionControls } from "../src/fashion/fit.js";
 import { fashionStyles, garmentText, matches as textMatches } from "../src/fashion/search.js";
 
 import { availableOptions, createCharacter } from "./create.mjs";
+import { generate, maxBatch, measure, patch, toGlb } from "./batch.mjs";
+import { sections } from "../src/generation/variant.js";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const server = new McpServer({ name: "anime-avatar-api", version: "0.1.0" });
 const reply = (value) => ({
@@ -242,5 +244,45 @@ server.tool(
       .default("avatar"),
   },
   async ({ recipe, stem }) => reply(await createCharacter(recipe, stem)),
+);
+const stem = z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/);
+const projectFile = z.string().describe("Path to an .avatar.json project, absolute or relative to the repository");
+server.tool(
+  "generate_avatars",
+  "Make new characters from seeds, or variations of a project. The same inputs always give the same characters. Writes a project and VRM for each under exports/.",
+  {
+    seed: z.number().int().min(0).max(0xffffffff),
+    count: z.number().int().min(1).max(maxBatch).default(1),
+    project: projectFile.optional(),
+    locked: z.array(z.enum(sections)).optional().describe("Sections a variation keeps unchanged"),
+    strength: z.number().min(0).max(1).optional().describe("How far a variation's shape moves"),
+    body: z.enum(["Female", "Male"]).optional().describe("New characters only"),
+    build: z.enum(["Sculpt", "PS2", "Chibi"]).optional().describe("New characters only"),
+    stem: stem.default("character"),
+  },
+  async (args) => reply(await generate(args)),
+);
+server.tool(
+  "patch_avatar",
+  "Change listed settings of a project and save a new project and VRM. The source stays as it is. Set preview to see the changes without writing. Paths look like sculpt.values.legLength, values.cheeks, shading.preset or tints.<key>. null removes an optional setting.",
+  {
+    project: projectFile,
+    operations: z.array(z.object({ path: z.string(), value: z.unknown() })).min(1).max(128),
+    preview: z.boolean().default(false),
+    stem: stem.default("edited"),
+  },
+  async (args) => reply(await patch(args)),
+);
+server.tool(
+  "measure_avatar",
+  "Count a model's triangles, draw calls, materials, bones and texture memory",
+  { base },
+  async ({ base }) => reply(await measure(base)),
+);
+server.tool(
+  "export_glb",
+  "Write a standard GLB next to a VRM. Toon shading, spring bones and expression presets are left out.",
+  { base },
+  async ({ base }) => reply(await toGlb(base)),
 );
 await server.connect(new StdioServerTransport());

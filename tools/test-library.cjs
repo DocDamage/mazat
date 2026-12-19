@@ -4,9 +4,10 @@ const fs = require("node:fs");
 module.exports = async function testLibrary(page) {
   const { templates, fromTemplate } = await import("../src/templates.js");
   const { readAvatar } = await import("../src/avatar.js");
-  const ready = async () => {
+  // PS2 has its own light, so it has no Lighting tab.
+  const ready = async (build) => {
     await page.waitForSelector("#export:enabled", {timeout: 90000});
-    assert.equal(await page.locator("#categories button:visible").count(), 6);
+    assert.equal(await page.locator("#categories button:visible").count(), build === "PS2" ? 6 : 7);
   };
   const exportModel = async (style) => {
     const [file] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
@@ -25,8 +26,8 @@ module.exports = async function testLibrary(page) {
 
   for (const [index, t] of templates.entries()) {
     await page.locator("#gallery .card").nth(index).click();
-    await ready();
     const recipe = fromTemplate(t.id);
+    await ready(recipe.build);
     assert.equal(await page.inputValue("#name"), recipe.name);
     assert.equal(await exportModel(recipe.build), recipe.name + ".vrm");
     console.log("Exported", t.name, recipe.build);
@@ -37,7 +38,7 @@ module.exports = async function testLibrary(page) {
       await page.click("#create");
       await page.click("#" + style);
       await page.locator("#starters .card").nth(body).click();
-      await ready();
+      await ready(style === "ps2" ? "PS2" : style);
       if (style !== "chibi")
         assert.equal(await page.locator(".physique[aria-pressed=true]").innerText(),"Athletic");
       await page.click("#home");
@@ -87,5 +88,33 @@ module.exports = async function testLibrary(page) {
   await page.click("#saved .remove-recent");
   await page.click("#confirm-remove");
   await page.waitForSelector("#recent", {state:"hidden"});
+  await page.locator("#gallery .card").first().click();
+  await ready();
+  await page.click('[data-tab="Body"]');
+  await page.locator('[aria-label="Leg length"]').fill("40");
+  await page.waitForTimeout(300);
+  await ready();
+  await page.click("#formats");
+  const [glb] = await Promise.all([page.waitForEvent("download"), page.click("#export-glb")]);
+  const { readGlb } = await import("../src/avatar.js");
+  const { doc } = readGlb(fs.readFileSync(await glb.path()));
+  assert(!doc.extensions && doc.asset.extras.vrmLicense && doc.skins.length);
+  const [views] = await Promise.all([page.waitForEvent("download"), page.click("#export-views")]);
+  const { unzipSync } = await import("fflate");
+  assert.equal(Object.keys(unzipSync(fs.readFileSync(await views.path()))).length, 8);
+  await page.keyboard.press("Escape");
+  // Leave without saving, as a closed tab would.
+  await page.waitForTimeout(1800);
+  const leave = (d) => d.accept();
+  page.on("dialog", leave);
+  await page.reload();
+  page.off("dialog", leave);
+  await page.locator("#drafts .draft button").first().click();
+  await ready();
+  assert.equal(await page.locator('[aria-label="Leg length"]').inputValue(), "40");
+  await page.click("#home");
+  await page.click("#discard");
+  await page.waitForSelector("#recovery", {state:"hidden"});
+  console.log("GLB, turnaround and draft recovery passed");
   console.log("Hair, wardrobe and brow edits, project reopen and export passed");
 };

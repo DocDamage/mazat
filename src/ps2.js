@@ -195,10 +195,11 @@ export async function ps2Avatar(bytes, p, imageAt) {
     );
     if (skin) {
       const pos = stream(model, skin.attributes.POSITION);
+      const lift = doc.asset.extras?.mazatProportions?.chest ?? 0;
       for (const i of new Set(stream(model, skin.indices))) {
         const j = 3 * i,
           x = pos[j],
-          y = pos[j + 1],
+          y = pos[j + 1] - lift,
           z = pos[j + 2];
         if (z > 0 && Math.abs(x) < 0.055 && y > 1.18 && y < 1.28)
           pos[j + 2] -=

@@ -11,6 +11,7 @@ import {
 // is written into the Body mesh's own vertex buffers, always from a saved rest
 // copy, so nothing accumulates.
 export function softTissue(gltf, meta) {
+  const proportions = gltf.parser.json.asset.extras?.mazatProportions;
   const vrm = gltf.userData.vrm,
     { json } = gltf.parser;
   const node = json.nodes.find((n) => n.name === "Body" && n.mesh != null);
@@ -74,7 +75,8 @@ export function softTissue(gltf, meta) {
   }));
   function bindRest() {
     const scale =
-      at.setFromMatrixPosition(m.copy(arm.inverse()).invert()).y / 0.94;
+      (proportions?.shoulder ??
+        at.setFromMatrixPosition(m.copy(arm.inverse()).invert()).y) / 0.94;
     for (const s of streams.values()) {
       (s.rest ??= new Float32Array(s.position.array.length)).set(s.position.array);
       (s.normals ??= new Float32Array(s.normal.array.length)).set(s.normal.array);
@@ -92,7 +94,12 @@ export function softTissue(gltf, meta) {
     for (const [name, anchor] of Object.entries(anchors)) {
       const own = meta[name];
       if (!anchor || own?.mode !== "simulated") continue;
-      const shape = tissueShape(name, surface, scale);
+      const shape = tissueShape(
+        name,
+        surface,
+        scale,
+        proportions?.[name === "breast" ? "chest" : "seat"],
+      );
       if (!shape) continue;
       const sets = [];
       for (const s of streams.values()) {

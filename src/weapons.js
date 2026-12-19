@@ -419,7 +419,7 @@ function addWeapon(bytes, p, side, id) {
     attributes.COLOR_0 = accessor(new Uint8Array(4 * count).fill(255), "VEC4", 5121, {
       normalized: true,
     });
-  const bufferView = view(paint(shape.colors, p.shading?.preset === "Manga"));
+  const bufferView = view(paint(shape.colors, ["Manga", "Noir", "Clay"].includes(p.shading?.preset)));
   const source = (doc.images ??= []).push({ mimeType: "image/png", bufferView }) - 1;
   const sampler =
     (doc.samplers ??= []).push({ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }) - 1;

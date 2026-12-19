@@ -63,7 +63,8 @@ export function playback(failed = () => {}) {
     wingTime = 0,
     wingBlend = 1,
     wingSeq = 0,
-    wingsReady = Promise.resolve();
+    wingsReady = Promise.resolve(),
+    imported;
   // Grips replace the clip's finger poses, one hand at a time. A held item
   // closes its hand until another pose is chosen.
   const hands = {
@@ -221,6 +222,13 @@ export function playback(failed = () => {}) {
   async function load(id) {
     const token = ++seq;
     selected = id;
+    if (imported?.id === id) {
+      clip = imported;
+      time = 0;
+      bind();
+      resetPose();
+      return;
+    }
     const entry = (await catalog).find((x) => x.id === id);
     if (token !== seq) return;
     if (!entry) return id === maleIdle ? load("kawaii-idle-01") : undefined;
@@ -302,7 +310,8 @@ export function playback(failed = () => {}) {
       const j = track.length * 4 + 1;
       track[0].position.y =
         rest.y +
-        (compact ? 0.68 : 1) *
+        // Opened clips say how tall their own hips stand.
+        (clip.height ? rest.y / clip.height : compact ? 0.68 : 1) *
           (clip.data[a + j] * (1 - u) + clip.data[b + j] * u);
     }
   }
@@ -427,6 +436,7 @@ export function playback(failed = () => {}) {
             : stockGroup;
         return [x.id, name + (n > 1 ? " · " + n : ""), group];
       });
+      if (imported) motions.unshift([imported.id, imported.label, "Opened file"]);
       if (motions.length) select("Animation", motions, selected, load);
       if (wings)
         select(
@@ -503,6 +513,12 @@ export function playback(failed = () => {}) {
     frame,
     panel,
     reset,
+    // Plays an opened animation until another is chosen or the page closes.
+    openClip(value, label) {
+      imported = { ...value, id: "opened", label };
+      paused = tPose = false;
+      return load("opened");
+    },
     paused: () => paused || tPose,
     tpose: () => tPose,
     // Counts pose jumps, so secondary motion can tell them from movement.

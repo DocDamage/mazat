@@ -373,6 +373,7 @@ h1 span:nth-child(5) {
 .copy .glass:active {
   transform: scale(0.975);
 }
+#recovery,
 #recent,
 #templates {
   margin: 0 auto;
@@ -380,7 +381,8 @@ h1 span:nth-child(5) {
   padding: 0 var(--gutter) 18px;
 }
 #landing > .hero + section:not([hidden]),
-#landing > #recent[hidden] + #templates {
+#landing > #recovery[hidden] + #recent:not([hidden]),
+#landing > #recovery[hidden] + #recent[hidden] + #templates {
   position: relative;
   margin-top: clamp(-58px, -2.7vw, -16px);
 }

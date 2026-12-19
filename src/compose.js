@@ -9,6 +9,8 @@ import { ps2Avatar } from "./ps2.js";
 import { bodyKeys, sculptSettings, usesSculpt } from "./physiques.js";
 import { matchingTemplate } from "./templates.js";
 import { mobileAvatar } from "./mobile.js";
+import { generatedMeta, preserveImportedMeta } from "./exporting/provenance.js";
+import { conform } from "./exporting/conform.js";
 import { chibi } from "./chibi.js";
 import { addWeapons, heldNodes } from "./weapons.js";
 import { materialKeys, normalizeOutfit } from "./wardrobe.js";
@@ -22,6 +24,8 @@ import {
   materialRole,
 } from "./avatar.js";
 import { celFabric, solarFabric } from "./cel.js";
+import { applyDecal, mapPixels, textKey, tipColor } from "./materials/layers.js";
+import { clayRGBA, keepsColor, noirRGBA } from "./render/palettes.js";
 import { assemble, shape, refineFace, fitBrows, stream } from "./fit.js";
 import { loadRig, preparedBase } from "./rig.js";
 import { fitWaist } from "./layers.js";
@@ -462,8 +466,13 @@ export async function compose(p, lib, load, beforeSculpt) {
     rig === "Rimor",
   );
   const fabricKeys = new Set(fitted.garments?.flatMap(materialKeys));
-  for (const index of [...Object.keys(p.textures), ...Object.keys(p.tints)]) {
+  for (const index of [
+    ...Object.keys(p.textures),
+    ...Object.keys(p.tints),
+    ...Object.keys(p.decals ?? {}),
+  ]) {
     if (fabricKeys.has(index)) continue;
+    if (!imported && p.decals?.[index] && (index === "body" || index === "face")) continue;
     if (
       !/^(0|[1-9]\d*)$/.test(index) ||
       !doc.materials[index]?.pbrMetallicRoughness?.baseColorTexture
@@ -475,6 +484,17 @@ export async function compose(p, lib, load, beforeSculpt) {
       ? sculptSettings(findModel(p.base).body, p.sculpt).values
       : {};
   const muscled = muscleKey(muscle);
+  // Skin decals go under painted clothing. Others go over their finished fabric.
+  const decal = (key, image) => {
+    const own = p.decals?.[key];
+    if (!own) return image;
+    if (!image) throw Error("This material needs an embedded PNG.");
+    return applyDecal(image, fromBase64(own.image), own.opacity ?? 100);
+  };
+  const bodyDecal =
+    !imported && p.decals?.body
+      ? [textKey(p.decals.body.image), p.decals.body.opacity ?? 100].join()
+      : "";
   const changes = fitted.maps || new Map(),
     skin = skinFor(lib, p.tone),
     color = lib.hair.find((h) => h.label === p.hair);
@@ -521,6 +541,7 @@ export async function compose(p, lib, load, beforeSculpt) {
       }
       image = skins.get(key);
     }
+    if (bodyDecal && role === "body") image = decal("body", image || imageAt(model, i));
     if (skin && role === "face")
       image = faceColor(
         image,
@@ -573,6 +594,7 @@ export async function compose(p, lib, load, beforeSculpt) {
         detail,
         muscled,
         p.toenails,
+        ...(bodyDecal ? [bodyDecal] : []),
         customHarness,
         rig,
         p.tone,
@@ -602,7 +624,7 @@ export async function compose(p, lib, load, beforeSculpt) {
       image = dressSkin(
         imageAt(model, i),
         image,
-        p.outfit + "/" + p.tone + "/" + muscled,
+        p.outfit + "/" + p.tone + "/" + muscled + (bodyDecal && "/" + bodyDecal),
         p.outfit,
         rig === "Ella"
           ? await fabricMap(rig + "-" + i + ".png", imageAt(model, i))
@@ -622,6 +644,8 @@ export async function compose(p, lib, load, beforeSculpt) {
           color,
           shading?.hair ?? 100,
         );
+      if (p.hairTips && !imported)
+        image = tipColor(image ?? imageAt(model, i), p.hairTips.color, p.hairTips.start ?? 45);
     }
     shadeMaterial(m, shading);
     if (color && p.locks?.AllHair !== bald && /_HairBack_/.test(name)) {
@@ -676,8 +700,12 @@ export async function compose(p, lib, load, beforeSculpt) {
           unpainted,
         );
     }
+    if (!imported && role === "face" && p.decals?.face)
+      image = decal("face", image || imageAt(model, i));
     if (!imported && role === "face" && (p.facePaint || p.facialHair))
       image = markings(image || imageAt(model, i), p, color?.color);
+    const own = p.decals?.[key] ? key : i;
+    if (p.decals?.[own]) image = decal(own, image || imageAt(model, i));
     if (image) changes.set(i, image);
   }
   if (!imported) refineFace(model);
@@ -702,6 +730,25 @@ export async function compose(p, lib, load, beforeSculpt) {
       if (i == null) continue;
       const source = changes.get(i) ?? imageAt(model, i);
       if (source) changes.set(i, mangaMap(source, doc.materials[i].name || ""));
+    }
+  }
+  if (["Noir", "Clay"].includes(shading?.preset)) {
+    const active = new Set(
+      doc.meshes.flatMap((mesh) => mesh.primitives.map((prim) => prim.material)),
+    );
+    for (const i of active) {
+      const name = doc.materials[i]?.name || "";
+      const source = i != null && (changes.get(i) ?? imageAt(model, i));
+      if (!source || (shading.preset === "Noir" && keepsColor(shading.accent, name))) continue;
+      const drawn = /Eye|FaceBrow|FaceMouth/.test(name);
+      changes.set(
+        i,
+        mapPixels(source, (data) =>
+          shading.preset === "Clay"
+            ? clayRGBA(data, drawn ? 0.72 : 0.28)
+            : noirRGBA(data, new Uint8Array(data.length / 4), 1, 0.55),
+        ),
+      );
     }
   }
   const weld = p.build === "Chibi" ? neckSeam(model) : null;
@@ -733,7 +780,10 @@ export async function compose(p, lib, load, beforeSculpt) {
   }
   // An opened VRM keeps whatever soft-tissue settings it came with.
   if (!imported) exportTissue(doc, tissueMeta(p, findModel(p.base).body));
-  doc.extensions.VRMC_vrm.meta.name = p.name.trim();
+  const vrm = doc.extensions.VRMC_vrm;
+  vrm.meta = imported
+    ? preserveImportedMeta(vrm.meta, p.name)
+    : generatedMeta({ ...vrm.meta, name: p.name.trim() });
   let portrait;
   if (!imported) {
     const template = matchingTemplate(p);
@@ -749,10 +799,11 @@ export async function compose(p, lib, load, beforeSculpt) {
       )
         portrait = undefined;
     }
-    if (!portrait) delete doc.extensions.VRMC_vrm.meta.thumbnailImage;
+    if (!portrait) delete vrm.meta.thumbnailImage;
   }
   const packed = packAvatar(doc, [binary], binary.length, portrait);
   const result = changes.size ? replaceTextures(packed, changes) : packed;
-  if (p.build === "PS2") return addWeapons(await ps2Avatar(result, p, imageAt), p);
-  return addWeapons(p.build === "Chibi" ? await mobileAvatar(result) : result, p);
+  if (p.build === "PS2")
+    return conform(await addWeapons(await ps2Avatar(result, p, imageAt), p));
+  return conform(await addWeapons(p.build === "Chibi" ? await mobileAvatar(result) : result, p));
 }

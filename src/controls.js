@@ -33,6 +33,7 @@ import {
 } from "./soft-tissue.js";
 import { bald, defaultScalp, hairRack, hairColors } from "./hair.js";
 import { t } from "./i18n.js";
+import { accents } from "./render/palettes.js";
 import {
   tintAll,
   channelNames,
@@ -51,6 +52,7 @@ import {
   energyRanges,
   energies,
   lightings,
+  monochrome,
   presets,
   ranges,
   shadingFor,
@@ -95,6 +97,10 @@ export const groups = {
     "chin",
     "nose",
     "mouth",
+    "cheeks",
+    "noseWidth",
+    "noseHeight",
+    "lips",
   ],
   Hair: ["hairLength", "hairVolume"],
   Body: bodyKeys,
@@ -122,7 +128,7 @@ export function resetSection(p, initial, tab) {
       "brow",
       "browColor",
     ],
-    Hair: ["style", "hair", "locks"],
+    Hair: ["style", "hair", "locks", "hairTips"],
     Body: ["tone", "build", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
     Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
   };
@@ -134,6 +140,13 @@ export function resetSection(p, initial, tab) {
     else delete p.nipples;
   }
   for (const k of groups[tab]) delete p.values[k];
+  // Decals on skin belong to Face and Body. The rest are on clothes.
+  const mine = (k) => (k === "face" ? "Face" : k === "body" ? "Body" : "Clothes") === tab;
+  for (const k of new Set([...Object.keys(p.decals ?? {}), ...Object.keys(initial.decals ?? {})]))
+    if (!mine(k)) continue;
+    else if (initial.decals?.[k]) (p.decals ??= {})[k] = structuredClone(initial.decals[k]);
+    else delete p.decals[k];
+  if (p.decals && !Object.keys(p.decals).length) delete p.decals;
   if (tab === "Body") {
     if (initial.sculpt) p.sculpt = structuredClone(initial.sculpt);
     else delete p.sculpt;
@@ -455,6 +468,29 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         }),
       defaults[active],
     );
+  }
+  // A transparent PNG over one texture. It stays a separate layer in the project.
+  function decalControls(key, title) {
+    const own = p.decals?.[key];
+    heading(title);
+    const pickPng = node("button", "outline wide", own ? "Replace decal" : "Apply PNG decal");
+    pickPng.onclick = () => upload(key, null, "decals");
+    root.append(pickPng);
+    if (own) {
+      slider("Decal opacity", own.opacity ?? 100, 0, (value) =>
+        change((q) => (q.decals[key].opacity = value), "decal." + key),
+      );
+      const remove = node("button", "quiet wide", "Remove decal");
+      remove.onclick = () =>
+        change((q) => {
+          delete q.decals[key];
+          if (!Object.keys(q.decals).length) delete q.decals;
+        });
+      root.append(remove);
+    } else
+      root.append(
+        node("p", "outfit-note", "Use a transparent PNG with the same UV layout as the texture."),
+      );
   }
   const earPalette = () =>
     palette("earColors", earDefaults, "Ear color", "Custom ear hex color");
@@ -882,7 +918,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       if (!retro && tab === "Shading") {
         heading("Shadow intensity");
         for (const key of ["skin", "hair", "clothing"]) row(key);
-        if (current.preset !== "Manga") {
+        if (!monochrome(current.preset)) {
           heading(
             "Shadow color",
             Object.keys(shadowColors).find(
@@ -903,6 +939,15 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
             "swatches shade-colors",
           );
           row("warmth");
+        }
+        if (current.preset === "Noir") {
+          heading("Color accent");
+          options(
+            Object.keys(accents).map((label) => ({ label, value: label })),
+            current.accent,
+            (accent) => change((q) => ((q.shading ??= { preset: "Noir" }).accent = accent)),
+            "build-options",
+          );
         }
         row("threshold");
         row("outline");
@@ -1046,7 +1091,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     if (parts.brows) browPalette();
     sliders(["browHeight", "browAngle"]);
     heading("Face shape");
-    sliders(["jaw", "chin", "nose", "mouth"]);
+    sliders(["jaw", "chin", "cheeks", "nose", "noseWidth", "noseHeight", "mouth", "lips"]);
     if (p.tone && stock) {
       heading("Lip color");
       options(
@@ -1070,6 +1115,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         set("lip"),
       );
     }
+    if (stock && !lib.importOnly) decalControls("face", "Face decal");
   } else if (tab === "Hair" && (stock || parts.hair)) {
     if (stock) rack(true);
     const shaved = p.locks?.AllHair === bald;
@@ -1081,6 +1127,23 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         set("hair"),
         "swatches hair-colors",
       );
+    }
+    if (stock && !shaved) {
+      const tips = p.hairTips;
+      colorPicker("Tip color", "Custom tip hex color", tips?.color, (color) =>
+        change((q) => {
+          if (color) q.hairTips = { ...q.hairTips, color };
+          else delete q.hairTips;
+        }),
+      );
+      if (tips)
+        slider(
+          "Tip start",
+          tips.start ?? 45,
+          0,
+          (value) => change((q) => (q.hairTips.start = value), "hairTips.start"),
+          90,
+        );
     }
     if (parts.face && !shaved) sliders(groups.Hair);
   } else if (tab === "Body" && (parts.skin || (parts.face && parts.body))) {
@@ -1164,6 +1227,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       };
       palette.onchange();
     }
+    if (stock && !lib.importOnly) decalControls("body", "Body decal");
     if (!sculptEnabled && parts.face && parts.body) {
       heading("Proportions");
       sliders(groups.Body);
@@ -1366,6 +1430,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         });
       root.append(remove);
     }
+    decalControls(i, "Decal");
   } else
     root.append(
       node(

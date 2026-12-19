@@ -387,6 +387,20 @@ export function shape(model, values) {
             0.012;
           positions[i] +=
             x * bell(ax, 0, 0.036) * bell(w, -0.054, 0.014) * v("mouth") * 0.47;
+          if (v("cheeks") || v("noseWidth") || v("noseHeight") || v("lips")) {
+            const front = Math.max(0, Math.min(1, z / 0.05));
+            const cheek = bell(u, 0.006, 0.026) * bell(w, -0.042, 0.02) * front;
+            const tip = bell(ax, 0, 0.013) * bell(w, -0.032, 0.014) * front;
+            const lip = bell(ax, 0, 0.03) * bell(w, -0.054, 0.011) * front;
+            positions[i] +=
+              side * unit * cheek * v("cheeks") * 0.0045 + x * tip * v("noseWidth") * 0.5;
+            // Lips part from their own seam, so a closed mouth stays closed.
+            positions[i + 1] +=
+              unit * tip * v("noseHeight") * 0.004 +
+              unit * (w + 0.054) * lip * v("lips") * 0.34;
+            positions[i + 2] +=
+              unit * (cheek * v("cheeks") * 0.004 + lip * v("lips") * 0.0022);
+          }
           if (browIds.has(i / 3))
             positions[i + 1] +=
               unit * (v("browHeight") * 0.011 + v("browAngle") * u * 0.36);

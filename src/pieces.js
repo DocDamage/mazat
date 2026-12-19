@@ -97,9 +97,13 @@ export function selectPiece(p, slot, id, catalog = []) {
     const old = ids(previous),
       updated = ids(set);
     const first = ["Tio", "Rimor"].includes(p.base) ? 16 : 23;
-    for (const field of ["tints", "textures"]) {
+    for (const field of ["tints", "textures", "decals"]) {
+      if (!p[field]) continue;
       const next = Object.fromEntries(
-        Object.entries(p[field]).filter(([key]) => retained.has(key)),
+        Object.entries(p[field]).filter(
+          ([key]) =>
+            retained.has(key) || (field === "decals" && (key === "body" || key === "face")),
+        ),
       );
       old.forEach((key, k) => {
         const index = updated.indexOf(key);
@@ -108,6 +112,7 @@ export function selectPiece(p, slot, id, catalog = []) {
       });
       p[field] = next;
     }
+    if (p.decals && !Object.keys(p.decals).length) delete p.decals;
     if (id && id !== previous[slot])
       Object.assign(p.tints, defaultTints(catalog.find((r) => r.id === id)));
   }

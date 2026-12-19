@@ -1,3 +1,4 @@
+import { proportionKeys } from "./anatomy/proportions.js";
 // Independent of the original body sliders. Overrides are absolute control
 // values so recipes, double-click reset and switching styles agree.
 export const builds = ["Chibi", "Sculpt", "PS2"];
@@ -49,6 +50,12 @@ export const sculptLabels = {
   seatRight: "Right glute volume",
   softness: "Contour softness",
   asymmetry: "Anatomical asymmetry",
+  legLength: "Leg length",
+  torsoLength: "Torso length",
+  neckLength: "Neck length",
+  armLength: "Arm length",
+  handSize: "Hand size",
+  footSize: "Foot size",
 };
 // Zero is a smooth surface, so these only go up.
 export const fromZero = [
@@ -93,6 +100,7 @@ export const patterns = {
 };
 export function sculptGroups(body) {
   return {
+    Proportions: proportionKeys,
     Torso: [
       ...(body === "Female"
         ? ["bust", "lift", "separation"]

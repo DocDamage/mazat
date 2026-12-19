@@ -102,7 +102,7 @@ h3 small {
 :root[data-theme="light"] .hero:after {
   background: linear-gradient(0deg, #f7f5f0 1%, #f7f5f0c4 6%, transparent 19%);
 }
-:root[data-theme="light"] #landing > :is(#recent, #templates) {
+:root[data-theme="light"] #landing > :is(#recovery, #recent, #templates) {
   --gold: #a24316;
   margin-top: 0;
 }
@@ -878,6 +878,16 @@ h3 small {
   outline-offset: 1px;
 }
 
+[data-preset="Noir"] .shade-orb {
+  background:
+    radial-gradient(circle at 34% 60%, #d63c4e 0 11%, transparent 12%),
+    radial-gradient(circle at 73% 23%, #d9d9dc 0 50%, #26262a 51%);
+  border: 2px solid #17171a;
+}
+[data-preset="Clay"] .shade-orb {
+  background: radial-gradient(circle at 70% 25%, #dbc7b3, #a48c78 80%);
+  border-color: #6b5748;
+}
 [data-preset="Manga"] .shade-orb {
   background: radial-gradient(
     circle at 73% 23%,
@@ -962,3 +972,64 @@ h3 small {
 .clothes-search > * {min-width:0;flex:1;padding:7px 10px;font:inherit;font-size:13px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid #8885;border-radius:8px}
 .clothes-search option {color:#222;background:#fff}
 #controls .rack .option[hidden] {display:none}
+
+#drafts {
+  display: grid;
+  gap: 8px;
+}
+.draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line, #ffffff15);
+  border-radius: 11px;
+}
+.draft small {
+  flex: 1;
+  min-width: 130px;
+  opacity: 0.75;
+}
+.draft strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+#metrics {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+}
+#metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#losses {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+#open-animation {
+  width: 100%;
+}
+#variation-strength,
+#variation-seed {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+#landing .draft button {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+}
+#variation-locks .skin-detail {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+#variation-locks input {
+  margin: 0;
+}

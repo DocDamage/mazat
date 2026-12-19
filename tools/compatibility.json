@@ -1,10 +1,12 @@
 {
   "shaders": [
     "Anime",
+    "Clay",
     "Flat",
     "Hoyo",
     "Illustrated",
-    "Manga"
+    "Manga",
+    "Noir"
   ],
   "locks": {
     "Ahoge": [

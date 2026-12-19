@@ -2,7 +2,8 @@ import { liveSculpt } from "./live-sculpt.js";
 import { softTissue } from "./tissue-preview.js";
 import { readTissueMeta } from "./soft-tissue.js";
 import { applyMazatStyle, studioLights } from "./integration/loader.mjs";
-import { surface } from "./shading.js";
+import { monochrome, surface } from "./shading.js";
+import { fitDistance, orbitPositions } from "./render/camera-poses.js";
 import { labCloth } from "./cloth.js";
 import { energy } from "./energy.js";
 import { playback } from "./playback.js";
@@ -47,12 +48,12 @@ export function preview(canvas, clipFailed) {
   let settings, environment, model, reshape, tissue, lights, look, light;
   const cloth = labCloth(renderer),
     aura = energy(renderer, scene, camera);
-  // Manga inks its clothes and PS2 has its own shader.
+  // Manga, Noir and Clay color their own clothes, and PS2 has its own shader.
   let dressed = false;
   const labLook = () =>
     !!settings &&
     settings.lighting !== "Classic" &&
-    settings.preset !== "Manga" &&
+    !monochrome(settings.preset) &&
     !model?.userData?.setPS2Light;
   function setCloth() {
     const charged = settings?.lighting === "Energy";
@@ -79,10 +80,16 @@ export function preview(canvas, clipFailed) {
     canvas.parentElement?.toggleAttribute("data-energy", wanted);
   }
   function setLook() {
-    const next = settings?.lighting ?? "Classic";
+    const grey = settings?.preset === "Noir";
+    const next = (settings?.lighting ?? "Classic") + (grey ? " grey" : "");
     setEnergy();
     setCloth();
     const fresh = studioLights(settings ?? undefined);
+    // Colored lights would tint a black and white picture.
+    if (grey)
+      for (const lamp of fresh)
+        for (const c of [lamp.color, lamp.groundColor])
+          c?.setScalar(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
     if (next === look) {
       // Moving a slider keeps the lights and their shadow map.
       light.position.copy(fresh[1].position);
@@ -305,6 +312,43 @@ export function preview(canvas, clipFailed) {
       resize();
       draw();
       return url;
+    },
+    // Views from all around in the current pose, as PNG bytes by name.
+    async turnaround(count = 8, width = 1024, tall = 1536) {
+      const box = new T.Box3().setFromObject(model.scene, true);
+      const size = box.getSize(new T.Vector3()),
+        middle = box.getCenter(new T.Vector3());
+      const cam = new T.PerspectiveCamera(27, width / tall, 0.01, 60);
+      const places = orbitPositions(
+        middle.toArray(),
+        fitDistance(size.toArray(), cam.fov, cam.aspect),
+        count,
+      );
+      const shots = [];
+      const ratio = renderer.getPixelRatio(),
+        shadow = ground.visible;
+      try {
+        ground.visible = false;
+        renderer.setPixelRatio(1);
+        renderer.setSize(width, tall, false);
+        for (const place of places) {
+          cam.position.fromArray(place);
+          cam.lookAt(middle);
+          render(cam);
+          shots.push(canvas.toDataURL("image/png"));
+        }
+      } finally {
+        ground.visible = shadow;
+        renderer.setPixelRatio(ratio);
+        resize();
+        draw();
+      }
+      return Object.fromEntries(
+        shots.map((url, i) => [
+          String(Math.round((i * 360) / count)).padStart(3, "0") + ".png",
+          Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)),
+        ]),
+      );
     },
     cameraView,
     ...motion,

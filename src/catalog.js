@@ -3,6 +3,8 @@ import { builds, defaultPreset, sculptSettings } from "./physiques.js";
 import { shadingFor } from "./shading.js";
 import { tissueSettings } from "./soft-tissue.js";
 import { validateFashion } from "./fashion/fit.js";
+import { validateLayers } from "./materials/layers.js";
+import { validateGeneration } from "./generation/seed.js";
 export const cast = [
   {
     id: "Ella",
@@ -90,6 +92,10 @@ export const features = {
   chin: "Chin length",
   nose: "Nose depth",
   mouth: "Mouth width",
+  cheeks: "Cheek fullness",
+  noseWidth: "Nose width",
+  noseHeight: "Nose position",
+  lips: "Lip fullness",
   shoulders: "Shoulders",
   bust: "Bust",
   waist: "Waist",
@@ -263,6 +269,8 @@ export function validate(p, lib) {
       throw Error("Soft-tissue motion requires a fitted starter.");
     tissueSettings(findModel(p.base).body, p.softTissue);
   }
+  validateLayers(p);
+  validateGeneration(p.generation);
   validateFashion(p, lib.pieces);
   if (p.tone !== 0 && (!Number.isInteger(p.tone) || !skinFor(lib, p.tone)))
     throw Error("Unknown skin tone.");

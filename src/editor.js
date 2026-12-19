@@ -56,20 +56,43 @@ import {
   Lightbulb,
   Contrast,
   Zap,
+  Dices,
+  FileBox,
 } from "lucide";
 import { templates as characters, fromTemplate } from "./templates.js";
 import { builds, buildLabel, usesSculpt } from "./physiques.js";
 import { findModel, project, validate, sculptStarter } from "./catalog.js";
-import { readAvatar, packAvatar, projectSource } from "./avatar.js";
+import { readAvatar, packAvatar } from "./avatar.js";
+import { statedLimits } from "./exporting/provenance.js";
+import { History, cloneShared } from "./state/history.js";
 import { editableParts, fromBase64 } from "./compose.js";
 import { preview } from "./preview.js";
 import { libraryBrowser } from "./library.js";
 import { muscleKey } from "./muscles.js";
+import { proportionKeys } from "./anatomy/proportions.js";
+import { modelMetrics, overBudget } from "./optimization/metrics.js";
+import { glbLosses, glbProfile } from "./exporting/profiles.js";
+import { sections, varyCharacter, randomCharacter } from "./generation/variant.js";
+import { checkSeed } from "./generation/seed.js";
+import { readVrma } from "./animation/vrma.js";
+import { zipSync } from "fflate";
 import { exportTissue, tissueMeta } from "./soft-tissue.js";
 import { panel, resetSection } from "./controls.js";
 import { heldSlots, traits } from "./traits.js";
-import { recent, remember, download, encoded, forget } from "./projects.js";
+import {
+  recent,
+  remember,
+  download,
+  encoded,
+  forget,
+  drafts,
+  saveDraft,
+  dropDraft,
+  holdDraft,
+} from "./projects.js";
 const icons = {
+  Dices,
+  FileBox,
   Settings,
   Activity,
   Eclipse,
@@ -282,9 +305,16 @@ function styles() {
           return `<button class="style ${id}" id="${id}"><strong>${buildLabel(build)} <i data-lucide="arrow-right"></i></strong></button>`;
         })
         .join("") +
-      "</div>",
+      '</div><button class="quiet" id="random"><i data-lucide="dices"></i>Random character</button>',
     "style-chooser",
   );
+  bind("random", () => {
+    try {
+      openProject(randomCharacter(newSeed(), lib));
+    } catch (e) {
+      notify(e.message);
+    }
+  });
   for (const build of builds)
     bind(build.toLowerCase(), () => {
       dialog(
@@ -398,9 +428,8 @@ let lib,
   session,
   loaded = false,
   dirty = false;
-let undo = [],
-  redo = [],
-  sequence = 0,
+const past = new History();
+let sequence = 0,
   updateTimer,
   lastControl = null;
 const worker = new Worker(new URL("./worker.js", import.meta.url), {
@@ -458,6 +487,14 @@ function refreshPanel() {
       };
     });
     viewer.panel($("controls"), syncPlayback, items);
+    const open = document.createElement("button"),
+      note = document.createElement("p");
+    open.className = "outline wide";
+    open.id = "open-animation";
+    open.textContent = t("Open animation");
+    open.onclick = openAnimation;
+    note.textContent = t("Plays the body motion of a .vrma file. Expressions and travel are left out.");
+    $("controls").prepend(open, note);
     return;
   }
   panel($("controls"), tab, recipe, lib, parts, change, upload, {
@@ -494,9 +531,12 @@ for (const [name, icon] of Object.entries({
 }
 const updateLabels = bindLabels(document.body);
 function actions() {
-  $("undo").disabled = !undo.length;
-  $("redo").disabled = !redo.length;
+  $("undo").disabled = !past.past.length;
+  $("redo").disabled = !past.future.length;
   $("reset").disabled = !loaded;
+  $("formats").disabled = !output || !recipe.name.trim();
+  $("variations").hidden = recipe.base === "import" || lib.importOnly;
+  $("variations").disabled = !loaded;
   $("save").disabled = $("export").disabled = !output || !recipe.name.trim();
 }
 function rebuild(delay = 0) {
@@ -556,14 +596,50 @@ worker.onmessage = async ({
     $("loading").hidden = true;
     notify(e.message);
     if (!loaded) goHome();
-    else if (undo.length) history(-1);
+    else if (past.past.length) history(-1);
   }
 };
 worker.onerror = (e) => {
   notify(e.message || "Could not build this character.");
   $("loading").hidden = true;
 };
+// Keep unsaved work in this browser in case the tab closes.
+let draftTimer,
+  draftFailed = false,
+  releaseDraft = () => {};
+function touched() {
+  dirty = true;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(writeDraft, 1200);
+}
+async function writeDraft() {
+  clearTimeout(draftTimer);
+  if (!recipe || !dirty) return;
+  const saved = recipe;
+  try {
+    await saveDraft(session, saved, () => dirty && recipe === saved);
+    draftFailed = false;
+  } catch (e) {
+    console.warn(e);
+    if (!draftFailed)
+      notify("Could not autosave in this browser. Save the project to keep your changes.");
+    draftFailed = true;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) writeDraft();
+});
+function clearDraft() {
+  clearTimeout(draftTimer);
+  dirty = false;
+  dropDraft(session).catch(() => {});
+}
 const tissue = () => tissueMeta(recipe, findModel(recipe.base).body);
+// Painted lines need a new skin texture, and limb lengths move the skeleton.
+// Every other shape edit updates live.
+const painted = ({ sculpt }) =>
+  muscleKey(sculpt?.values) +
+  proportionKeys.map((k) => sculpt?.values?.[k] || 0).join();
 function change(apply, control = null) {
   if (!recipe) return;
   const now = performance.now();
@@ -572,17 +648,15 @@ function change(apply, control = null) {
     control === "sculpt.preset" ||
     lastControl?.id !== control ||
     now - lastControl.time > 800
-  ) {
-    undo.push(recipe);
-    if (undo.length > 45) undo.shift();
-  }
+  )
+    past.commit(recipe);
+  else past.future.length = 0;
   lastControl = { id: control, time: now };
-  redo = [];
-  const next = structuredClone(recipe),
-    lines = muscleKey(recipe.sculpt?.values);
+  const next = cloneShared(recipe),
+    lines = painted(recipe);
   apply(next);
   recipe = next;
-  dirty = true;
+  touched();
   if (control === "name") {
     actions();
     return;
@@ -591,8 +665,7 @@ function change(apply, control = null) {
   if (
     control?.startsWith("sculpt.") &&
     output &&
-    // Painted lines need a new skin texture. Shape alone updates live.
-    lines === muscleKey(recipe.sculpt?.values) &&
+    lines === painted(recipe) &&
     recipe.build === "Sculpt" &&
     viewer.reshape(findModel(recipe.base).body, recipe.sculpt, tissue())
   ) {
@@ -620,12 +693,11 @@ function change(apply, control = null) {
   rebuild(control ? 115 : 0);
 }
 function history(direction) {
-  const [from, to] = direction === -1 ? [undo, redo] : [redo, undo];
-  if (!from.length) return;
-  to.push(recipe);
-  recipe = from.pop();
+  const next = direction === -1 ? past.undo(recipe) : past.redo(recipe);
+  if (next === recipe) return;
+  recipe = next;
   lastControl = null;
-  dirty = true;
+  touched();
   $("name").value = recipe.name;
   viewer.shade(shadingFor(recipe));
   refreshPanel();
@@ -647,7 +719,7 @@ $("name").onblur = () => {
     change((q) => (q.name = $("name").value), "name");
   }
 };
-function upload(i, index) {
+function upload(i, index, field = "textures") {
   const targetSession = session,
     outfit = recipe.outfit;
   const input = document.createElement("input");
@@ -658,13 +730,20 @@ function upload(i, index) {
     if (!file) return;
     try {
       const bitmap = await createImageBitmap(file);
+      const fits = Math.max(bitmap.width, bitmap.height) <= 4096;
       bitmap.close();
+      if (field === "decals" && !fits)
+        return notify("Choose a PNG up to 4096 pixels wide and tall.");
       const png = await encoded(file);
       if (!png.startsWith("iVBORw0KGgo")) throw Error();
       if (!recipe || targetSession !== session || outfit !== recipe.outfit)
         return;
       $("notice").hidden = true;
       change((q) => {
+        if (field === "decals") {
+          (q.decals ??= {})[i] = { ...q.decals[i], image: png };
+          return;
+        }
         if (index) {
           delete q.textures[index];
           delete q.tints[index];
@@ -678,7 +757,7 @@ function upload(i, index) {
   };
   input.click();
 }
-function openProject(p, id = crypto.randomUUID()) {
+function openProject(p, id = crypto.randomUUID(), unsaved = false) {
   try {
     if (!lib)
       throw Error(
@@ -703,7 +782,7 @@ function openProject(p, id = crypto.randomUUID()) {
     content.replaceChildren();
     recipe = p;
     viewer.shade(shadingFor(p));
-    initial = structuredClone(p);
+    initial = cloneShared(p);
     for (const key of [
       "locks",
       "wear",
@@ -715,8 +794,10 @@ function openProject(p, id = crypto.randomUUID()) {
       delete $("controls").dataset[key];
     viewer.reset(findModel(p.base)?.body);
     syncPlayback();
+    releaseDraft();
+    releaseDraft = holdDraft(id);
     session = id;
-    dirty = false;
+    dirty = unsaved;
     loaded = false;
     tab = p.base === "import" ? "Clothes" : usesSculpt(p.build) ? "Body" : "Face";
     for (const btn of $("categories").children) {
@@ -724,8 +805,7 @@ function openProject(p, id = crypto.randomUUID()) {
       btn.setAttribute("aria-pressed", btn.dataset.tab === tab);
     }
     $("workspace").classList.add("pending");
-    undo = [];
-    redo = [];
+    past.clear();
     lastControl = null;
     parts = { all: [], garments: [] };
     $("landing").hidden = $("home-actions").hidden = true;
@@ -734,13 +814,56 @@ function openProject(p, id = crypto.randomUUID()) {
     $("heading").textContent = t(tab);
     $("controls").replaceChildren();
     $("saved").replaceChildren();
+    $("drafts").replaceChildren();
     $("all-recent").onclick = null;
     $("controls").scrollTop = 0;
     window.scrollTo(0, 0);
     rebuild();
+    return true;
   } catch (e) {
     notify(e.message);
   }
+}
+async function showDrafts() {
+  const rows = await drafts().catch(() => []);
+  if (recipe) return;
+  $("recovery").hidden = !rows.length;
+  $("drafts").replaceChildren(
+    ...rows.map((row) => {
+      const el = document.createElement("div");
+      el.className = "draft";
+      const name = document.createElement("strong"),
+        time = document.createElement("small");
+      name.textContent = row.name;
+      time.textContent = new Date(row.time).toLocaleString();
+      const button = (label, cls, run) => {
+        const b = document.createElement("button");
+        b.className = cls;
+        b.textContent = t(label);
+        b.setAttribute("aria-label", t(label) + " · " + row.name);
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            await run();
+          } catch (e) {
+            notify(e.message);
+          }
+          b.disabled = false;
+        };
+        return b;
+      };
+      el.append(
+        name,
+        time,
+        button("Restore", "outline", async () => openProject(await row.load(), row.id, true)),
+        button("Discard", "quiet", async () => {
+          await dropDraft(row.id);
+          await showDrafts();
+        }),
+      );
+      return el;
+    }),
+  );
 }
 function recentCards(entries) {
   return entries.map((row) => {
@@ -783,6 +906,7 @@ function recentCards(entries) {
   });
 }
 async function showRecent() {
+  showDrafts();
   try {
     const entries = await recent();
     if (recipe) return;
@@ -818,8 +942,9 @@ function goHome() {
   recipe = null;
   initial = null;
   output = null;
-  undo = [];
-  redo = [];
+  past.clear();
+  clearTimeout(draftTimer);
+  releaseDraft();
   dirty = false;
   loaded = false;
   $("controls").replaceChildren();
@@ -840,6 +965,7 @@ bind("home", () => {
   );
   bind("discard", () => {
     modal.close();
+    clearDraft();
     goHome();
   });
   $("keep").disabled = !output;
@@ -868,7 +994,8 @@ async function openFile(file) {
       const p = project("import");
       p.name = file.name.slice(0, -4).slice(0, 70);
       p.source = await encoded(file);
-      openProject(p);
+      if (openProject(p) && statedLimits(model.doc.extensions.VRMC_vrm.meta).length)
+        notify("This model’s author set limits on its use. Exports keep the credits and license.");
     } else openProject(JSON.parse((await file.text()).replace(/^\uFEFF/, "")));
   } catch (e) {
     notify(
@@ -892,17 +1019,8 @@ window.ondrop = (e) => {
 async function save() {
   if (!output || !recipe.name.trim()) return;
   const saved = recipe;
-  if (saved.base === "import") {
-    const bytes = fromBase64(saved.source);
-    const source = projectSource(bytes);
-    if (source !== bytes) {
-      const cleaned = await encoded(new Blob([source]));
-      if (recipe !== saved) return;
-      saved.source = cleaned;
-    }
-  }
   download(JSON.stringify(saved), saved.name.trim() + ".avatar.json");
-  dirty = false;
+  clearDraft();
   try {
     await remember(session, saved, viewer.portrait());
     notify("Project saved and downloaded.");
@@ -911,8 +1029,7 @@ async function save() {
   }
 }
 bind("save", save);
-bind("export", () => {
-  if (!output) return;
+function packed() {
   const { doc, binary } = output;
   doc.extensions.VRMC_vrm.meta.name = recipe.name.trim();
   const portrait =
@@ -920,11 +1037,129 @@ bind("export", () => {
     doc.extensions.VRMC_vrm.meta.thumbnailImage != null
       ? undefined
       : fromBase64(viewer.portrait(true).split(",")[1]);
-  download(
-    packAvatar(doc, [binary], binary.length, portrait),
-    recipe.name.trim() + ".vrm",
-  );
+  return packAvatar(doc, [binary], binary.length, portrait);
+}
+bind("export", () => {
+  if (output) download(packed(), recipe.name.trim() + ".vrm");
 });
+// The model's cost, and the files other than a VRM.
+function formats() {
+  if (!output) return;
+  const m = modelMetrics(output);
+  const over = ["Desktop", "Mobile"].filter((name) => overBudget(m, name).length);
+  dialog(
+    "Model details",
+    '<dl id="metrics"></dl><p id="budget"></p><div class="row"><button class="outline" id="export-glb">Export GLB</button><button class="outline" id="export-views">Export turnaround</button></div><p>Eight PNG views of the current pose in a ZIP.</p><h3>Not included in a GLB</h3><ul id="losses"></ul>',
+    "starter",
+  );
+  const size = (n) => (n / 2 ** 20).toFixed(1) + " MB";
+  for (const [label, value] of [
+    ["Triangles", m.triangles.toLocaleString()],
+    ["Draw calls", m.drawCalls],
+    ["Materials", m.materials],
+    ["Bones", m.bones],
+    ["Texture memory", (m.unmeasured ? "≥ " : "") + size(m.textureBytes)],
+  ]) {
+    const dt = document.createElement("dt"),
+      dd = document.createElement("dd");
+    dt.textContent = t(label);
+    dd.textContent = value;
+    $("metrics").append(dt, dd);
+  }
+  $("budget").textContent = t(
+    over.includes("Desktop")
+      ? "Above the desktop starting budget."
+      : over.length
+        ? "Above the mobile starting budget."
+        : "Within the desktop and mobile starting budgets.",
+  );
+  for (const loss of glbLosses) {
+    const li = document.createElement("li");
+    li.textContent = t(loss);
+    $("losses").append(li);
+  }
+  const run = (make, suffix) => async () => {
+    if (!output) return;
+    try {
+      download(await make(), recipe.name.trim() + suffix);
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  bind("export-glb", run(() => glbProfile(packed()), ".glb"));
+  bind("export-views", run(async () => zipSync(await viewer.turnaround(), { level: 0 }), "-turnaround.zip"));
+}
+bind("formats", formats);
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+let varied = { locked: [], strength: 50 };
+function variations() {
+  dialog(
+    "Variations",
+    '<fieldset><legend>Keep unchanged</legend><div id="variation-locks"></div></fieldset><label>Shape change<input id="variation-strength" type="range" min="0" max="100"></label><label>Seed<input id="variation-seed" type="number" min="0" max="4294967295" step="1"></label><p>The same character, seed and choices always give the same result.</p><div class="row"><button class="outline" id="apply-seed">Apply seed</button><button class="primary" id="new-variation"><i data-lucide="dices"></i>New variation</button></div>',
+    "starter preferences",
+  );
+  for (const name of sections) {
+    const label = document.createElement("label"),
+      box = document.createElement("input");
+    label.className = "skin-detail";
+    box.type = "checkbox";
+    box.value = name;
+    box.checked = varied.locked.includes(name);
+    label.append(t(name), box);
+    $("variation-locks").append(label);
+  }
+  $("variation-strength").value = varied.strength;
+  $("variation-seed").value = varied.seed ?? newSeed();
+  const apply = () => {
+    varied = {
+      seed: Number($("variation-seed").value),
+      strength: Number($("variation-strength").value),
+      locked: [...$("variation-locks").querySelectorAll(":checked")].map((b) => b.value),
+    };
+    try {
+      // Start from the same character each time, so tries do not pile up.
+      if (variedFrom?.result !== recipe) variedFrom = { start: recipe };
+      const next = varyCharacter(variedFrom.start, checkSeed(varied.seed), lib, {
+        locked: varied.locked,
+        strength: varied.strength / 100,
+      });
+      validate(next, lib);
+      change((q) => {
+        for (const k of Object.keys(q)) delete q[k];
+        Object.assign(q, next);
+      });
+      variedFrom.result = recipe;
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  bind("apply-seed", apply);
+  bind("new-variation", () => {
+    $("variation-seed").value = newSeed();
+    apply();
+  });
+}
+let variedFrom;
+bind("variations", variations);
+function openAnimation() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".vrma";
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const clip = readVrma(new Uint8Array(await file.arrayBuffer()));
+      if (!recipe) return;
+      await viewer.openClip(clip, file.name.replace(/\.vrma$/i, "").slice(0, 70));
+      syncPlayback();
+      if (tab === "Motion") refreshPanel();
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  input.click();
+}
 for (const b of document.querySelectorAll(".backgrounds button"))
   b.onclick = () => {
     chosenBackground = true;
