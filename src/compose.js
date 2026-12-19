@@ -19,7 +19,7 @@ import {
   materialRole,
 } from "./avatar.js";
 import { celFabric, solarFabric } from "./cel.js";
-import { assemble, shape, refineFace, stream } from "./fit.js";
+import { assemble, shape, refineFace, fitBrows, stream } from "./fit.js";
 import { loadRig, preparedBase } from "./rig.js";
 import { fitWaist } from "./layers.js";
 import { pieces, dress } from "./pieces.js";
@@ -294,7 +294,7 @@ function faceColor(png, hex, key, strength, compact, tint) {
 }
 // Use a representative visible texel level as the fabric midtone. A
 // multiply tint alone leaves black base layers and dark denim almost black.
-function fabricLevel(data, stride) {
+function midtoneLevel(data, stride) {
   const bins = new Uint32Array(256);
   let count = 0;
   for (let i = 0; i < data.length; i += stride) {
@@ -316,8 +316,16 @@ function dye(png, hex, key, mode) {
     throw Error("Choose an RGB or RGBA PNG for recoloring.");
   const rgb = hex.match(/\w\w/g).map((c) => parseInt(c, 16));
   const fabric = mode === "cloth";
-  const level = fabric ? fabricLevel(data, channels) : 1;
+  const level = fabric ? midtoneLevel(data, channels) : 1;
   for (let i = 0; i < data.length; i += channels) {
+    // The brow shape and fine hairs live in alpha. Source RGB also has
+    // baked black ink, which would show through bright swatches.
+    if (mode === "brow") {
+      data[i] = rgb[0];
+      data[i + 1] = rgb[1];
+      data[i + 2] = rgb[2];
+      continue;
+    }
     const light = Math.max(data[i], data[i + 1], data[i + 2]) / 255;
     const chroma = light - Math.min(data[i], data[i + 1], data[i + 2]) / 255;
     if (fabric) {
@@ -367,6 +375,7 @@ export function editableParts(doc) {
     face:
       available.some((x) => /_EyeIris_/.test(x.name)) &&
       doc.nodes.some((n) => n.name === "Face"),
+    brows: available.some((x) => /_FaceBrow_/.test(x.name)),
     skin:
       available.some((x) => materialRole(x.name) === "face") &&
       available.some((x) => materialRole(x.name) === "body"),
@@ -573,11 +582,20 @@ export async function compose(p, lib, load, beforeSculpt) {
       paint = p.eyeColor;
       mode = "eyes";
     }
-    if (p.brow && /_FaceBrow_/.test(name))
-      image = await load("features/brow-" + p.brow + ".png");
     if (tint) {
       paint = tint;
       mode = "cloth";
+    }
+    if (/_FaceBrow_/.test(name)) {
+      if (p.brow && !custom) {
+        image = await load("features/brow-" + p.brow + ".png");
+        if (!imported) fitBrows(model, p.brow);
+      }
+      const browColor = p.browColor === "hair" ? color?.color : p.browColor;
+      if (browColor) {
+        paint = browColor;
+        mode = "brow";
+      }
     }
     if (custom) image = fromBase64(custom);
     if (paint) image ??= imageAt(model, i);
@@ -589,9 +607,8 @@ export async function compose(p, lib, load, beforeSculpt) {
         paint,
         imported || custom || fitted.packed || role === "face"
           ? null
-          : [p.outfit, p.base, p.iris, p.hair, p.brow, p.tone, i, paint].join(
-              "/",
-            ),
+          : [p.outfit, p.base, p.iris, p.hair, p.brow, p.tone, i, mode, paint]
+              .join("/"),
         mode,
       );
     }

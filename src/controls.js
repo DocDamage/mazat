@@ -87,6 +87,7 @@ export function resetSection(p, initial, tab) {
       "eyeColor",
       "lip",
       "brow",
+      "browColor",
     ],
     Hair: ["style", "hair", "locks"],
     Body: ["tone", "build", "wings", "wingColors", "wingPose"],
@@ -210,13 +211,18 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       applyTint,
       "swatches fabric-colors",
     );
+    root.lastElementChild.firstElementChild.after(
+      hexInput(hexLabel, tint ?? base, applyTint),
+    );
+  }
+  function hexInput(hexLabel, tint, applyTint) {
     const hex = node("input", "fabric-hex");
     hex.type = "text";
     hex.maxLength = 7;
     hex.placeholder = "#RRGGBB";
     hex.spellcheck = false;
     hex.setAttribute("aria-label", t(hexLabel));
-    hex.value = tint ?? base ?? "";
+    hex.value = tint ?? "";
     hex.oninput = () => {
       hex.setCustomValidity("");
     };
@@ -233,7 +239,31 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     hex.onkeydown = (e) => {
       if (e.key === "Enter") hex.blur();
     };
-    root.lastElementChild.firstElementChild.after(hex);
+    return hex;
+  }
+  function browPalette() {
+    const hair = lib.hair.find((h) => h.label === p.hair);
+    const active = p.browColor || "";
+    const tint = active === "hair" ? hair?.color : active;
+    const choose = (value = "") => set("browColor")(value);
+    const swatches = hairColors(lib.hair).map(({ label, color }) => ({
+      label, color, value: color,
+    }));
+    const modes = [{ label: "Base", value: "" }];
+    if (hair) modes.push({ label: "Match hair", value: "hair" });
+    heading(
+      "Eyebrow color",
+      swatches.find((x) => x.value === tint)?.label || tint || "Base",
+    );
+    options(
+      [...modes, ...swatches],
+      active,
+      choose,
+      "swatches hair-colors brow-colors",
+    );
+    root.lastElementChild.children[modes.length - 1].after(
+      hexInput("Custom eyebrow hex color", tint, choose),
+    );
   }
   // Three color channels over a painted default, as for ears and wings.
   function palette(field, defaults, label, hexLabel) {
@@ -682,6 +712,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         set("brow"),
         "patterns",
       );
+    if (parts.brows) browPalette();
     sliders(["browHeight", "browAngle"]);
     heading("Face shape");
     sliders(["jaw", "chin", "nose", "mouth"]);

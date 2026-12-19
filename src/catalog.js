@@ -154,6 +154,7 @@ export function project(id, blank = false) {
     eyeColor: "",
     lip: m ? naturalLip : "",
     brow: 0,
+    browColor: "",
     wear:
       m && blank
         ? {
@@ -207,6 +208,7 @@ export function validate(p, lib) {
       throw Error("Invalid project field: " + key);
   if (
     ![p.iris, p.hair, p.eyeColor].every((s) => typeof s === "string") ||
+    (p.browColor !== undefined && typeof p.browColor !== "string") ||
     !Number.isInteger(p.brow)
   )
     throw Error("Invalid appearance settings.");
@@ -262,7 +264,8 @@ export function validate(p, lib) {
       Math.abs(v) > 100
     )
       throw Error("Invalid shape control: " + key);
-  for (const value of [p.eyeColor, p.lip, ...Object.values(p.tints)])
+  const browTint = p.browColor === "hair" ? "" : p.browColor;
+  for (const value of [p.eyeColor, browTint, p.lip, ...Object.values(p.tints)])
     if (value && !/^#[\da-f]{6}$/i.test(value)) throw Error("Invalid swatch.");
   shadingFor(p);
   return p;

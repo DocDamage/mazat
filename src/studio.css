@@ -872,6 +872,19 @@ h3 small {
 .hair-colors .option {
   min-height: 26px;
 }
+.brow-colors .option:has(span) {
+  color: inherit;
+  border-color: #8886;
+}
+.brow-colors .option:nth-child(2):has(span) {
+  grid-column: span 2;
+}
+.brow-colors .fabric-hex {
+  grid-column: 4 / -1;
+}
+.brow-colors .option:first-child + .fabric-hex {
+  grid-column-start: 2;
+}
 
 
 .outfit-note,.skin-detail {margin:12px 0 0;font-size:13px;line-height:1.45}

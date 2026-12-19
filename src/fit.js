@@ -258,6 +258,67 @@ export function refineFace(model) {
   }
 }
 
+// The shared face rigs trim the upper outer corners of each brow card to
+// suit the native brow. Complete the strip before applying a library shape.
+// Keep the same skinned vertices and expression targets on both sides.
+export function fitBrows(model, style) {
+  const { doc } = model;
+  const mesh = doc.meshes[meshNode(model, "Face").mesh];
+  const q = mesh.primitives.find((p) =>
+    /_FaceBrow_/.test(doc.materials[p.material].name),
+  );
+  if (!q) return;
+  const uv = stream(model, q.attributes.TEXCOORD_0);
+  const pos = stream(model, q.attributes.POSITION);
+  const indices = stream(model, q.indices);
+  const uses = new Map();
+  for (const i of indices) uses.set(i, (uses.get(i) || 0) + 1);
+
+  // Several rigs end the upper row in a single disconnected wedge. Drop
+  // that triangle so the extended middle row meets the next full column.
+  const wedge = (i) => uses.get(i) === 1 && uv[2 * i + 1] < 0.4;
+  let count = 0;
+  for (let j = 0; j < indices.length; j += 3) {
+    const tri = indices.subarray(j, j + 3);
+    if (tri.some(wedge)) continue;
+    indices.set(tri, count);
+    count += 3;
+  }
+  doc.accessors[q.indices].count = count;
+  const columns = new Map();
+  for (const i of new Set(indices.subarray(0, count))) {
+    const u = Math.round(uv[i * 2] * 1024);
+    if (!columns.has(u)) columns.set(u, []);
+    columns.get(u).push(i);
+  }
+  // Allow a transparent gutter for mipmaps. The widest shapes reach
+  // x=41 and y=232 in the 1024 by 256 atlas.
+  const wide = [148, 153, 156].includes(style);
+  const [outer, topY, bottomY] = wide ? [32, 48, 240] : [60, 66, 194];
+  for (const column of columns.values()) {
+    const v = (i) => uv[i * 2 + 1];
+    column.sort((a, b) => v(a) - v(b));
+    const bottom = column.at(-1);
+    const middle = column.at(-2);
+    if (middle == null || v(bottom) <= v(middle))
+      throw Error("Unsupported brow vertex layout.");
+    const step = v(bottom) - v(middle);
+    const slope = [0, 1, 2].map(
+      (k) => (pos[bottom * 3 + k] - pos[middle * 3 + k]) / step,
+    );
+    for (const i of column) {
+      const u = uv[i * 2];
+      const x = Math.min(u, 1 - u) * 1024;
+      const mapped = (outer + ((x - 86) / (462 - 86)) * (470 - outer)) / 1024;
+      uv[i * 2] = u < 0.5 ? mapped : 1 - mapped;
+      const y = i === bottom ? bottomY : i === column[0] ? topY : 129;
+      const delta = y / 256 - v(i);
+      for (let k = 0; k < 3; k++) pos[i * 3 + k] += slope[k] * delta;
+      uv[i * 2 + 1] = y / 256;
+    }
+  }
+}
+
 export const bell = (n, center, width) =>
   Math.exp(-(((n - center) / width) ** 2));
 export function shape(model, values) {

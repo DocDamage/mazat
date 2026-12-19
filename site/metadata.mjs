@@ -21,7 +21,7 @@ const details = {
   web: ["Load VRM Characters in Three.js", "Use the Mazat loader with Three.js and three-vrm to render, light and update a rigged avatar in the browser."],
   blender: ["Import a Mazat VRM into Blender", "Open an exported character with the VRM Add-on for Blender, preview its materials and check the rig."],
   inspiration: ["The Inspiration Behind Mazat", "How artists, open tools and game development communities inspired the creation of Mazat at Maravilla Labs."],
-  license: ["License and Credits", "Read the Mazat software license, third-party notices, asset credits and terms for the included sample characters."],
+  license: ["License and Credits", "Read the Mazat MIT license, how you can use exported characters in personal and commercial projects, and credits for the Canopy Walk demo."],
 };
 const escape = s => s.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;");
 const org = {"@type":"Organization",name:"Maravilla Labs LLC",url:"https://maravilla.fun/"};
