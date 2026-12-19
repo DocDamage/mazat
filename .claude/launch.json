@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mazat-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 46141
+    },
+    {
+      "name": "mazat-garments",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/dev/mazat-garments/node_modules/vite/bin/vite.js", "C:/dev/mazat-garments/site", "--config", "C:/dev/mazat-garments/site/vite.config.mjs", "--port", "46151"],
+      "port": 46151
+    },
+    {
+      "name": "mazat-workshop",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/dev/mazat-garments/tools/workshop/server.mjs", "--port", "46151"],
+      "port": 46151
+    },
+    {
+      "name": "mazat-vite",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "site", "--config", "site/vite.config.mjs"],
+      "port": 46141
+    }
+  ]
+}
