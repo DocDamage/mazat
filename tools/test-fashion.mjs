@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, rm } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { dirname } from "node:path";
 import cuts from "../src/fashion/cuts.json" with { type: "json" };
 import { fashionControls, setFashion, shapeGarment, validateFashion } from "../src/fashion/fit.js";
@@ -144,4 +145,40 @@ test("search finds cuts by name, finish, style and translation", () => {
   assert.ok(matches(garmentText(row, catalog), "pleat SKIRT"));
   assert.ok(!matches(garmentText(row, catalog), "pleat jeans"));
   assert.ok(matches(garmentText(row, catalog, (s) => (s === "Skirts" ? "Évasée" : s)), "evasee"));
+});
+
+test("the scripted garments dress both rigs together", async () => {
+  const ids = readdirSync(new URL("../art/fashion/garments/", import.meta.url))
+    .filter((f) => f.endsWith(".mjs"))
+    .map((f) => f.slice(0, -4));
+  const rows = ids.map((id) => catalog.find((r) => r.id === id));
+  assert.ok(rows.every(Boolean), "every scripted garment is in the catalog");
+  assert.ok(cuts["Tops-camp-shirt"].hemLength && cuts["Bottoms-wide-cargo"].flare);
+  // Wear one garment of each compatible slot at a time (Onepiece replaces Tops and Bottoms).
+  const bySlot = Map.groupBy(rows, (r) => r.slot);
+  const separateSlots = ["Tops", "Bottoms", "Outerwear"].filter((s) => bySlot.has(s));
+  const outfits = [];
+  const sepRounds = Math.max(0, ...separateSlots.map((s) => bySlot.get(s).length));
+  for (let k = 0; k < sepRounds; k++)
+    outfits.push(new Map(separateSlots.flatMap((s) => (bySlot.get(s)[k] ? [[s, bySlot.get(s)[k]]] : []))));
+  for (const row of bySlot.get("Onepiece") ?? [])
+    outfits.push(new Map([["Onepiece", row]]));
+  for (const outfit of outfits) {
+    for (const starter of ["Yvette-Proto", "Rimor"]) {
+      const p = sculptStarter(starter);
+      for (const [slot, row] of outfit) selectPiece(p, slot, row.id, catalog);
+      const model = readAvatar(await compose(p, lib, load)),
+        { doc } = model;
+      const body = doc.nodes.find((n) => n.name === "Body");
+      const count = new Map();
+      for (const q of doc.meshes[body.mesh].primitives) {
+        const slot = doc.materials[q.material].extras?.mazatFabric?.slot;
+        if (!outfit.has(slot)) continue;
+        const pos = stream(model, q.attributes.POSITION);
+        assert.ok(pos.length && pos.every(Number.isFinite), starter + " " + slot);
+        count.set(slot, (count.get(slot) ?? 0) + 1);
+      }
+      for (const [slot, row] of outfit) assert.equal(count.get(slot), row.parts.length, `${starter} ${row.id}`);
+    }
+  }
 });

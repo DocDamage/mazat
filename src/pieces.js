@@ -744,7 +744,8 @@ export function fitCut(source, row, unit, underCape) {
     (/short|cutoff/i.test(cutName(row)) || row.id === "Bottoms-131");
   const belt = row.slot === "AccessoryWaist",
     poncho = row.id === "Outerwear-Initial_010";
-  if (!skirt && !shorts && !poncho && !belt && !sleeve) return source;
+  // Garments built by art/fashion are shaped for the bodies already.
+  if (row.scripted || (!skirt && !shorts && !poncho && !belt && !sleeve)) return source;
   const pos = source.slice();
   const fall = (y, c, w) => Math.exp(-(((y - c) / w) ** 2));
   for (let i = 0; i < pos.length; i += 3) {
