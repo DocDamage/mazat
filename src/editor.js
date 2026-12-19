@@ -461,7 +461,7 @@ function refreshPanel() {
     return;
   }
   panel($("controls"), tab, recipe, lib, parts, change, upload, {
-    nudge: viewer.nudge,
+    test: viewer.testTissue,
     refresh: refreshPanel,
   });
   if (tab === "Lighting") decorate();
@@ -603,7 +603,7 @@ function change(apply, control = null) {
   // Sliders tune the running simulation. Modes and presets rebuild.
   if (control?.startsWith("tissue.") && output) {
     exportTissue(output.doc, tissue());
-    viewer.tissue(tissue());
+    viewer.tissue(tissue(), control.split(".")[1]);
     return;
   }
   if (tab === "Shading" || control?.startsWith("light.")) {

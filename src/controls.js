@@ -310,7 +310,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         );
       const actions = node("div", "row tissue-actions");
       const test = node("button", "outline", "Test motion");
-      test.onclick = () => tissue.nudge(region);
+      test.onclick = () => tissue.test(region);
       const reset = node("button", "quiet", "Reset controls");
       reset.onclick = () =>
         change(

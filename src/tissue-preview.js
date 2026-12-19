@@ -190,10 +190,10 @@ export function softTissue(gltf, meta) {
       meta = next;
       for (const r of regions) r.sim.tune(next[r.name]);
     },
-    nudge(name) {
+    // quiet plays only when the character is too still to show a change.
+    test(name, quiet = false) {
       for (const r of regions)
-        if (r.name === name)
-          r.sim.nudge(0.06, -0.42, r.shape.into * 0.12);
+        if (r.name === name && !(quiet && r.sim.busy())) r.sim.bounce();
     },
     stats: () => ({ ...stats }),
   };

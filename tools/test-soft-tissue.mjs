@@ -121,35 +121,55 @@ test("more damping rebounds less and presets rank from soft to supported", () =>
   assert.ok(range("Soft") > range("Average"));
   assert.ok(range("Average") > range("Athletic"));
   assert.ok(range("Athletic") > range("Supported"));
-  assert.ok(range("Soft") < 0.016);
+  assert.ok(range("Soft") < 0.03);
 });
 
-test("every control changes the motion", () => {
-  // A leaning torso on a twisting jog reaches gravity, contact and all axes.
-  const lean = (v) => {
-    const [x, y, z] = v;
-    v[1] = y * 0.9 - z * 0.436;
-    v[2] = y * 0.436 + z * 0.9;
-    v[0] = x;
-  };
+test("every slider makes a clear difference across its range", () => {
+  // The editor plays this test motion while a slider is dragged.
   const sample = (values) => {
-    const sim = simulation(values, { gap: 0.001 });
+    const sim = simulation(values, { gap: 0.01 });
     const rows = [];
-    for (let i = 1; i <= 180; i++) {
-      const t = i / 60;
-      const at = (s) => [s * 0.04 * Math.sin(10 * t), 1.2 + 0.04 * Math.sin(15 * t), 0.05 * Math.sin(12 * t)];
-      sim.update(1 / 60, [{ point: at(1), turn: lean }, { point: at(-1), turn: lean }]);
-      rows.push(...sim.offset(0), sim.volume(0));
-    }
+    run(sim, hold, 0.1, 60);
+    sim.bounce();
+    run(sim, hold, 1.6, 60, () => {
+      const shape = { centre: [0.07, 1.1, 0.1], height: 0.085, into: -1 };
+      // A point off centre, so volume changes show as well.
+      const rest = new Float32Array([0.11, 1.14, 0.12]),
+        normals = new Float32Array([0, 0, 1]),
+        at = new Float32Array(3);
+      const one = { index: [0], side: [0], weight: [1], slope: [0, 0, 0] };
+      deformTissue(one, shape, sim, rest, normals, at, new Float32Array(3));
+      rows.push([0, 1, 2].map((k) => 1000 * (at[k] - rest[k])));
+    });
     return rows;
   };
-  const base = flat(50);
-  const from = sample(base);
+  const base = tissuePresets.Average;
   for (const key of tissueKeys) {
-    const next = sample({ ...base, [key]: 90 });
-    const change = next.reduce((a, v, i) => Math.max(a, Math.abs(v - from[i])), 0);
-    assert.ok(change > 5e-5, key + " does nothing: " + change);
+    const [low, middle, high] = [0, 50, 100].map((v) => sample({ ...base, [key]: v }));
+    const gap = (a, b) => Math.max(...a.map((p, i) => Math.hypot(...p.map((v, k) => v - b[i][k]))));
+    // These act only on contact, on shape, or near the end of a swing.
+    const subtle = ["volume", "collision", "recovery", "compression", "depth"].includes(key);
+    assert.ok(gap(low, high) > (subtle ? 1 : 3.5), key + " spans only " + gap(low, high) + " mm");
+    // Neither half of the slider may be dead.
+    for (const [a, b] of [[low, middle], [middle, high]])
+      assert.ok(gap(a, b) > (subtle ? 0.4 : 1), key + " has a dead half: " + gap(a, b));
   }
+});
+
+test("test motion ends on its own and extends without restarting", () => {
+  const sim = simulation();
+  sim.bounce();
+  run(sim, hold, 1, 60);
+  assert.ok(sim.awake());
+  sim.bounce();
+  run(sim, hold, 1.2, 60);
+  assert.ok(sim.awake());
+  run(sim, hold, 4, 60);
+  assert.equal(sim.awake(), false);
+  assert.deepEqual(sim.offset(0), [0, 0, 0]);
+  assert.equal(sim.busy(), false);
+  run(sim, jog, 1, 60);
+  assert.equal(sim.busy(), true);
 });
 
 test("frame rate and playback speed do not change the outcome", () => {
@@ -281,14 +301,41 @@ test("regions stay local, separate and fold-free on every build", async () => {
           for (const [n, i] of set.index.entries()) {
             assert.ok(Math.abs(part.at[3 * i]) < 0.21, "reaches the arms");
             assert.equal(Math.sign(part.at[3 * i + 2]), -shape.into, "reaches the other side");
-            // The largest push in any corner must not turn the surface over.
-            const far = [reach.lateral, reach.vertical, reach.depth].map((v) => v * 1.3);
-            for (let c = 0; c < 8; c++) {
-              let det = 1;
-              for (let k = 0; k < 3; k++)
-                det += (c & (1 << k) ? 1 : -1) * far[k] * set.slope[3 * n + k];
-              assert.ok(det > 0.05, region + " can fold: " + det);
-            }
+          }
+          // The largest push in any direction must not turn the surface over.
+          // Measured on the real map, volume preservation included.
+          const limits = [reach.lateral, reach.vertical, reach.depth].map((v) => v * 1.3);
+          const h = 1e-5;
+          for (let n = 0; n < set.index.length; n += 3) {
+            const i = 3 * set.index[n];
+            const rest = new Float64Array(12);
+            for (let j = 0; j < 12; j++)
+              rest[j] = part.at[i + (j % 3)] + (j >= 3 && Math.floor(j / 3) - 1 === j % 3 ? h : 0);
+            const four = {
+              index: [0, 1, 2, 3],
+              side: new Array(4).fill(set.side[n]),
+              weight: [0, 3, 6, 9].map((j) => shape.weight(rest[j], rest[j + 1], rest[j + 2])),
+              slope: new Float32Array(12),
+            };
+            const at = new Float64Array(12);
+            for (let turnBy = 0; turnBy < 8; turnBy++)
+              for (const rise of [-1, -0.5, 0, 0.5, 1]) {
+                const flat = Math.cos((rise * Math.PI) / 2),
+                  a = (turnBy * Math.PI) / 4;
+                const push = [
+                  limits[0] * flat * Math.cos(a),
+                  limits[1] * Math.sin((rise * Math.PI) / 2),
+                  limits[2] * flat * Math.sin(a),
+                ];
+                const fixed = { offset: () => push, volume: () => 1.4 };
+                deformTissue(four, shape, fixed, rest, new Float64Array(12).fill(1), at, new Float64Array(12));
+                const [p, q, r] = [3, 6, 9].map((j) => [0, 1, 2].map((k) => (at[j + k] - at[k]) / h));
+                const det =
+                  p[0] * (q[1] * r[2] - q[2] * r[1]) -
+                  p[1] * (q[0] * r[2] - q[2] * r[0]) +
+                  p[2] * (q[0] * r[1] - q[1] * r[0]);
+                assert.ok(det > 0.05, region + " can fold: " + det);
+              }
           }
           const sim = simulation(values, { into: shape.into, gap: shape.gap, size: 1.3 });
           sim.nudge(0.3, -2, 0.5);
@@ -299,7 +346,7 @@ test("regions stay local, separate and fold-free on every build", async () => {
           const inside = new Set(set.index);
           for (let i = 0; i < position.length / 3; i++) {
             const d = Math.hypot(...[0, 1, 2].map((k) => position[3 * i + k] - part.at[3 * i + k]));
-            assert.ok(Number.isFinite(d) && d < 0.05);
+            assert.ok(Number.isFinite(d) && d < 0.07);
             if (!inside.has(i)) assert.equal(d, 0);
           }
           assert.ok(normal.every(Number.isFinite));

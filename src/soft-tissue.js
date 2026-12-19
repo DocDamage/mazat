@@ -28,8 +28,8 @@ export const tissueKeys = Object.keys(tissueLabels);
 const row = (...v) => Object.fromEntries(tissueKeys.map((k, i) => [k, v[i]]));
 export const tissuePresets = {
   Firm: row(45, 40, 75, 60, 70, 25, 45, 25, 18, 18, 75, 75, 65, 70, 60),
-  Average: row(60, 45, 50, 50, 55, 40, 55, 45, 30, 30, 55, 55, 45, 60, 60),
-  Soft: row(80, 60, 28, 60, 38, 60, 70, 70, 50, 50, 35, 35, 25, 60, 60),
+  Average: row(48, 45, 50, 50, 55, 40, 55, 45, 30, 30, 55, 55, 45, 60, 60),
+  Soft: row(65, 60, 28, 60, 38, 60, 70, 70, 50, 50, 35, 35, 25, 60, 60),
   Athletic: row(45, 35, 65, 60, 65, 30, 50, 30, 20, 20, 70, 65, 60, 70, 60),
   Supported: row(30, 45, 80, 40, 80, 15, 35, 18, 12, 12, 90, 80, 75, 70, 70),
 };
@@ -193,7 +193,7 @@ export function exportTissue(doc, meta) {
 }
 
 // Farthest travel in metres at 100, on a body of average volume.
-export const reach = { lateral: 0.014, vertical: 0.022, depth: 0.012 };
+export const reach = { lateral: 0.02, vertical: 0.035, depth: 0.018 };
 const axes = ["lateral", "vertical", "depth"];
 const maxFrame = 0.1,
   maxPull = 60, // m/s², past a hard landing
@@ -203,23 +203,38 @@ function coefficients(values, size) {
   const v = Object.fromEntries(
     Object.entries(values).map(([k, x]) => [k, unit(x)]),
   );
-  const mass = 0.5 + v.mass;
-  const k = (2 * Math.PI * (1.7 + 3.6 * v.stiffness)) ** 2 / mass;
+  // Frequency and mass scale by ratio, so each part of a slider counts.
+  const mass = 0.4 * 5.5 ** v.mass;
+  const k = (2 * Math.PI * 1.2 * 5 ** v.stiffness) ** 2 / mass;
   return {
     k,
-    drag: 2 * (0.18 + 0.85 * v.damping) * Math.sqrt(k),
-    recoil: 1.5 * (1 - v.elasticity),
-    inertia: v.inertia,
-    gravity: 9.81 * v.gravity,
-    attachment: 5 * v.attachment,
-    compression: 4 * v.compression,
-    inward: 1 - 0.6 * v.compression,
-    recovery: 7 * v.recovery,
-    volume: v.volume,
+    drag: 2 * (0.05 + 1.05 * v.damping ** 1.3) * Math.sqrt(k),
+    recoil: 4.5 * (1 - v.elasticity),
+    inertia: 2 * v.inertia,
+    gravity: 3 * 9.81 * v.gravity,
+    hold: 3 * v.attachment ** 2,
+    attachment: 5 * v.attachment ** 1.5,
+    compression: 6 * v.compression,
+    inward: 1 - 0.75 * v.compression,
+    recovery: 22 * v.recovery ** 2,
+    volume: 1.4 * v.volume,
     collision: v.collision,
-    intensity: v.intensity,
+    // 50 shows the motion as simulated, 100 doubles it up to the limits.
+    intensity: 2 * v.intensity,
     limits: axes.map((axis) => v[axis] * reach[axis] * size),
   };
+}
+// Test motion: a short springy jog with a lean and a twist, so that every
+// control has something to act on. Returns accelerations in m/s².
+const testLength = 1.6,
+  testFade = 0.35;
+function testPush(t, left, out) {
+  const e = Math.min(1, t * 8, (left > 0 ? left : 0) / testFade);
+  out[0] = e * 5 * Math.sin(9 * t);
+  out[1] = e * 11 * Math.sin(17 * t);
+  out[2] = e * 6 * Math.sin(17 * t + 0.9);
+  out[3] = e * 0.3 * Math.sin(2 * Math.PI * (t / testLength));
+  return out;
 }
 const body = () => ({
   d: [0, 0, 0],
@@ -242,7 +257,11 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
     speed: null,
   }));
   let spare = 0,
-    awake = false;
+    awake = false,
+    beat = 0,
+    until = 0,
+    busy = 0;
+  const test = [0, 0, 0, 0];
   const g = [0, 0, 0],
     move = [0, 0, 0];
   function seat() {
@@ -253,11 +272,11 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
   }
   function reset() {
     seat();
-    spare = 0;
+    spare = beat = until = 0;
     awake = false;
     for (const s of sides) for (const k of ["d", "v", "last", "out"]) s[k].fill(0);
   }
-  function integrate(s, h, share) {
+  function integrate(s, h, share, side) {
     const { c, d, v } = s;
     let near = 0;
     for (let i = 0; i < 3; i++) {
@@ -265,7 +284,7 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
       if (limit) near += (d[i] / limit) ** 2;
     }
     // Attached tissue stiffens as it stretches.
-    const firm = 1 + c.attachment * Math.min(near, 9);
+    const firm = 1 + c.hold + c.attachment * Math.min(near, 4);
     const returning = d[0] * v[0] + d[1] * v[1] + d[2] * v[2] < 0;
     const drag = c.drag * (returning ? 1 + c.recoil : 1);
     const ease = Math.exp(-c.recovery * h);
@@ -275,7 +294,9 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
       const push = s.pull[i] * share;
       s.pull[i] -= push;
       v[i] =
-        (v[i] - c.inertia * push + h * (c.gravity * s.tilt[i] - k * d[i])) /
+        (v[i] -
+          c.inertia * (push + h * (i ? test[i] : test[0] * (1 + 2.4 * side))) +
+          h * (c.gravity * (s.tilt[i] + (i === 2 ? test[3] : 0)) - k * d[i])) /
         (1 + h * drag + h * h * k);
       d[i] = (d[i] + h * v[i]) * ease;
     }
@@ -305,6 +326,14 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
       }
       awake = true;
     },
+    // Play the test motion. Calling again while it runs extends it.
+    bounce() {
+      if (beat >= until) beat = until = 0;
+      until = beat + testLength;
+      awake = true;
+    },
+    // The character is already moving enough to show a change.
+    busy: () => busy > 4,
     // Change controls without restarting the motion.
     tune(next) {
       sides[0].c = coefficients(next.left, next.size ?? 1);
@@ -350,6 +379,9 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
         )
           awake = true;
       }
+      let most = 0;
+      for (const s of sides) most = Math.max(most, Math.hypot(...s.pull) / dt);
+      busy = Math.max(busy * Math.exp(-2 * dt), most);
       if (!awake) {
         for (const s of sides) s.pull.fill(0);
         return 0;
@@ -357,23 +389,33 @@ export function tissueSimulation({ left, right, size = 1, quality, into, gap }) 
       spare += Math.min(dt, maxFrame);
       let steps = 0;
       while (spare >= step - 1e-9) {
-        for (const s of sides) {
+        if (beat < until) {
+          beat += step;
+          testPush(beat, until - beat, test);
+        } else test.fill(0);
+        for (const [i, s] of sides.entries()) {
           for (let k = 0; k < 3; k++) s.last[k] = s.d[k];
-          integrate(s, step, Math.min(1, step / spare));
+          integrate(s, step, Math.min(1, step / spare), i ? -1 : 1);
         }
         collide();
         spare = Math.max(0, spare - step);
         steps++;
       }
       const blend = spare / step;
-      let still = true;
+      let still = beat >= until;
       for (const s of sides) {
         const { limits, intensity, inward } = s.c;
+        // The limits form one rounded boundary. Motion eases into it.
+        let far = 0;
         for (let k = 0; k < 3; k++) {
           const d = s.last[k] + (s.d[k] - s.last[k]) * blend;
           const limit = limits[k] * (k === 2 && d * into > 0 ? inward : 1);
-          s.out[k] = limit ? intensity * limit * Math.tanh(d / limit) : 0;
+          s.out[k] = limit ? intensity * d : 0;
+          if (limit) far += (s.out[k] / limit) ** 2;
         }
+        far = Math.sqrt(far);
+        if (far > 1e-6)
+          for (let k = 0; k < 3; k++) s.out[k] *= Math.tanh(far) / far;
         if (![...s.d, ...s.v].every(Number.isFinite)) {
           reset();
           return steps;
@@ -433,7 +475,7 @@ export function tissueShape(region, points, scale) {
     // Half a region's depth in from the surface, for the anchor.
     centre: [x, y, -into * (tip[2] - 0.045)],
     height,
-    gap: 2 * Math.max(0.004, x - 0.062),
+    gap: Math.max(0.006, x - 0.066),
     // 1 over the fullest part, easing to 0 at the attachment. Every layer
     // samples this one field, so clothing moves with the skin beneath it.
     weight(px, py, pz) {
@@ -483,9 +525,10 @@ export function deformTissue(set, shape, sim, rest, normals, position, normal) {
   const push = [0, 1].map((i) => {
     const [x, y, z] = sim.offset(i);
     // Flattened tissue spreads sideways and stretched tissue narrows.
-    const stretch = 1 + (-shape.into * z) / shape.height;
-    const wide = sim.volume(i) * (1 / Math.sqrt(stretch) - 1);
-    return [x, y, z, wide];
+    const depth = (-shape.into * z) / shape.height,
+      drop = Math.abs(y) / shape.height;
+    const thin = (stretch) => sim.volume(i) * (1 / Math.sqrt(stretch) - 1);
+    return [x, y, z, thin(1 + depth + 0.6 * drop), thin(1 + depth)];
   });
   for (let n = 0; n < index.length; n++) {
     const i = 3 * index[n],
@@ -493,7 +536,7 @@ export function deformTissue(set, shape, sim, rest, normals, position, normal) {
       w = weight[n],
       p = push[s];
     const ux = p[0] + p[3] * (rest[i] - (s ? -cx : cx)),
-      uy = p[1] + p[3] * (rest[i + 1] - cy),
+      uy = p[1] + p[4] * (rest[i + 1] - cy),
       uz = p[2];
     position[i] = rest[i] + w * ux;
     position[i + 1] = rest[i + 1] + w * uy;

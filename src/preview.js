@@ -250,10 +250,11 @@ export function preview(canvas, clipFailed) {
       return done;
     },
     // Apply edited soft-tissue controls to the running simulation.
-    tissue(meta) {
+    tissue(meta, region) {
       tissue?.tune(meta);
+      if (!still()) tissue?.test(region, true);
     },
-    nudge: (region) => tissue?.nudge(region),
+    testTissue: (region) => tissue?.test(region),
     tissueStats: () => tissue?.stats() ?? null,
     async show(bytes, first, isCurrent, editable, source) {
       const ticket = ++revision;
