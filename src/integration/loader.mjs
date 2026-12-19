@@ -2,20 +2,49 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin } from "@pixiv/three-vrm";
 
+// Classic is a key light and a sky. The others come from Character Lab, with a
+// cool rim behind the figure and a soft fill at its side. Toon shading has no
+// falloff across a surface, so "balance" keeps their sum from bleaching it.
+export const balance = 0.75;
+const lab = (key) => ({
+  key,
+  sky: [0xf7f9ff, 0xd9c7bc, 1.48 * balance],
+  extra: [
+    [0xabdaff, 2.1 * balance, [-2, 2, -3]],
+    [0xe3eaff, 0.58 * balance, [-1.6, 1, 1]],
+  ],
+});
+const looks = {
+  Classic: { key: 0xfffaf4, sky: [0xffffff, 0xe4e2f0, 1.35], extra: [] },
+  Studio: lab(0xffebd8),
+  Warm: lab(0xffaf79),
+  Cool: lab(0xb6daff),
+  Energy: { key: 0xffe6d2, sky: [0xb7a8c8, 0x2a2030, 0.28], extra: [] },
+};
+const lookFor = (name) => (Object.hasOwn(looks, name) ? looks[name] : looks.Classic);
+
 // Keep this rig separate from existing world lights when matching the editor.
+// The key is always the first directional light.
 export function studioLights({
   azimuth = 31,
   elevation = 41,
   intensity = 100,
+  lighting = "Classic",
 } = {}) {
-  const sky = new T.HemisphereLight(0xffffff, 0xe4e2f0, 1.35);
-  const sun = new T.DirectionalLight(0xfffaf4, (1.85 * intensity) / 100);
+  const look = lookFor(lighting);
+  const sky = new T.HemisphereLight(...look.sky);
+  const sun = new T.DirectionalLight(look.key, (1.85 * intensity) / 100);
   const a = T.MathUtils.degToRad(azimuth),
     e = T.MathUtils.degToRad(elevation);
   sun.position
     .set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e))
     .multiplyScalar(6);
-  return [sky, sun];
+  const extra = look.extra.map(([color, power, at]) => {
+    const light = new T.DirectionalLight(color, power);
+    light.position.set(...at);
+    return light;
+  });
+  return [sky, sun, ...extra];
 }
 
 export async function loadMazat(id, base = "/mazat/") {

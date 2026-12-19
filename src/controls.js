@@ -5,6 +5,7 @@ import {
   wingDefaults,
   wingPoses,
   wingGroups,
+  traitImage,
 } from "./traits.js";
 import {
   builds,
@@ -13,9 +14,23 @@ import {
   bodyKeys,
   sculptGroups,
   sculptLabels,
+  patterns,
+  fromZero,
   physiques,
   sculptSettings,
 } from "./physiques.js";
+import {
+  customPreset,
+  defaultQuality,
+  regionsFor,
+  tissueKeys,
+  tissueLabels,
+  tissueModes,
+  tissuePresets,
+  tissueQualities,
+  tissueRegions,
+  tissueSettings,
+} from "./soft-tissue.js";
 import { bald, defaultScalp, hairRack, hairColors } from "./hair.js";
 import { t } from "./i18n.js";
 import {
@@ -30,7 +45,17 @@ import {
   activeMaterials,
   fabrics,
 } from "./wardrobe.js";
-import { shadingFor, presets, ranges, shadowColors } from "./shading.js";
+import {
+  backdrops,
+  chooseLight,
+  energyRanges,
+  energies,
+  lightings,
+  presets,
+  ranges,
+  shadingFor,
+  shadowColors,
+} from "./shading.js";
 import { selectPiece, clothes, styles } from "./pieces.js";
 import {
   cast,
@@ -40,6 +65,7 @@ import {
   irises,
   naturalLip,
   fantasyTones,
+  deepTones,
   skinFor,
 } from "./catalog.js";
 const eyeTones = [
@@ -73,6 +99,10 @@ export const groups = {
   Clothes: [],
 };
 export function resetSection(p, initial, tab) {
+  if (tab === "Lighting") {
+    chooseLight(p, shadingFor(p).lighting);
+    return;
+  }
   if (tab === "Shading") {
     if (initial.shading) p.shading = structuredClone(initial.shading);
     else delete p.shading;
@@ -91,7 +121,7 @@ export function resetSection(p, initial, tab) {
       "browColor",
     ],
     Hair: ["style", "hair", "locks"],
-    Body: ["tone", "build", "wings", "wingColors", "wingPose"],
+    Body: ["tone", "build", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
     Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints"],
   };
   for (const k of keys[tab])
@@ -117,7 +147,7 @@ function node(tag, cls, text) {
   if (text) el.textContent = t(text);
   return el;
 }
-export function panel(root, tab, p, lib, parts, change, upload) {
+export function panel(root, tab, p, lib, parts, change, upload, tissue) {
   const scroll = root.scrollTop;
   const lastRack = root.querySelector(".rack");
   const oldScroll = lastRack?.scrollTop;
@@ -150,42 +180,167 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     }
     parent.append(grid);
   }
+  function slider(text, value, low, choose) {
+    const label = node("label", "range", text),
+      output = node("output", "");
+    const input = node("input", "");
+    input.type = "range";
+    input.min = low;
+    input.max = 100;
+    input.value = value;
+    input.setAttribute("aria-label", t(text));
+    const update = () => {
+      output.textContent = input.value;
+      input.style.setProperty("--pct", (100 * (Number(input.value) - low)) / (100 - low) + "%");
+    };
+    update();
+    input.oninput = () => {
+      update();
+      choose(Number(input.value));
+    };
+    label.append(output, input);
+    root.append(label);
+    return input;
+  }
   function sliders(keys, sculpt) {
     const labels = sculpt ? sculptLabels : features;
     for (const k of keys) {
-      const label = node("label", "range", labels[k]),
-        output = node("output", "");
-      const input = node("input", "");
-      input.type = "range";
-      input.min = -100;
-      input.max = 100;
-      input.value = (sculpt?.values ?? p.values)[k] || 0;
-      input.setAttribute("aria-label", t(labels[k]));
-      const update = () => {
-        output.textContent = input.value;
-        input.style.setProperty("--pct", 50 + Number(input.value) / 2 + "%");
-      };
-      update();
-      input.oninput = () => {
-        update();
-        change(
-          (q) => {
-            if (sculpt) {
-              q.sculpt ??= { preset: sculpt.preset };
-              q.sculpt.values ??= {};
-              q.sculpt.values[k] = Number(input.value);
-            } else q.values[k] = Number(input.value);
-          },
-          sculpt ? "sculpt." + k : k,
-        );
-      };
+      const input = slider(
+        labels[k],
+        (sculpt?.values ?? p.values)[k] || 0,
+        sculpt && fromZero.includes(k) ? 0 : -100,
+        (value) =>
+          change(
+            (q) => {
+              if (sculpt) {
+                q.sculpt ??= { preset: sculpt.preset };
+                q.sculpt.values ??= {};
+                q.sculpt.values[k] = value;
+              } else q.values[k] = value;
+            },
+            sculpt ? "sculpt." + k : k,
+          ),
+      );
       input.ondblclick = () =>
         change(
           (q) => (sculpt ? delete q.sculpt?.values?.[k] : delete q.values[k]),
           sculpt ? "sculpt.preset" : null,
         );
-      label.append(output, input);
-      root.append(label);
+    }
+  }
+  function tissueControls() {
+    const settings = tissueSettings(stock.body, p.softTissue);
+    const regions = regionsFor(stock.body);
+    const edit = (region, apply) => (q) => {
+      q.softTissue ??= {};
+      apply((q.softTissue[region] ??= {}));
+    };
+    const buttons = (labels) =>
+      Object.entries(labels).map(([value, label]) => ({ value, label }));
+    const names = (list) => list.map((value) => ({ value, label: value }));
+    heading("Soft-tissue dynamics");
+    for (const region of regions) {
+      const { mode, preset, left, right } = settings[region];
+      heading(tissueRegions[region] + " motion");
+      options(
+        buttons(tissueModes[region]),
+        mode,
+        (value) => change(edit(region, (r) => (r.mode = value))),
+        "build-options",
+      );
+      if (mode !== "simulated") continue;
+      options(
+        names([...Object.keys(tissuePresets), customPreset]),
+        preset,
+        (value) =>
+          change(
+            edit(region, (r) => {
+              if (value === r.preset) return;
+              // Custom starts from the numbers already on screen.
+              if (value === customPreset)
+                r.values = { ...settings[region].values };
+              else for (const k of ["values", "left", "right"]) delete r[k];
+              r.preset = value;
+            }),
+          ),
+        "build-options tissue-presets",
+      );
+      root.lastElementChild.dataset.tissue = region;
+      const sideKey = region + "Side";
+      const side = root.dataset[sideKey] || "both";
+      options(
+        buttons({ both: "Both sides", left: "Left", right: "Right" }),
+        side,
+        (value) => {
+          root.dataset[sideKey] = value;
+          // Sliders save without a redraw, so read the project again.
+          tissue.refresh();
+        },
+        "build-options",
+      );
+      const shown = side === "right" ? right : side === "left" ? left : settings[region].values;
+      for (const k of tissueKeys)
+        slider(
+          tissueLabels[k],
+          shown[k],
+          0,
+          (value) =>
+            change(
+              edit(region, (r) => {
+                // Moving any slider turns a named preset into Custom.
+                if (r.preset !== customPreset) {
+                  r.values = { ...settings[region].values };
+                  r.preset = customPreset;
+                  for (const b of root.querySelectorAll(
+                    '[data-tissue="' + region + '"] .option',
+                  ))
+                    b.setAttribute(
+                      "aria-pressed",
+                      String(b === b.parentNode.lastElementChild),
+                    );
+                }
+                if (side === "both") {
+                  (r.values ??= {})[k] = value;
+                  delete r.left?.[k];
+                  delete r.right?.[k];
+                } else (r[side] ??= {})[k] = value;
+              }),
+              "tissue." + region + "." + side + "." + k,
+            ),
+        );
+      const actions = node("div", "row tissue-actions");
+      const test = node("button", "outline", "Test motion");
+      test.onclick = () => tissue.nudge(region);
+      const reset = node("button", "quiet", "Reset controls");
+      reset.onclick = () =>
+        change(
+          edit(region, (r) => {
+            for (const k of ["preset", "values", "left", "right"]) delete r[k];
+          }),
+        );
+      actions.append(test, reset);
+      root.append(actions);
+    }
+    if (regions.some((r) => settings[r].mode === "simulated")) {
+      heading("Simulation quality");
+      options(
+        names(Object.keys(tissueQualities)),
+        settings.quality,
+        (value) =>
+          change((q) => {
+            q.softTissue ??= {};
+            if (value === defaultQuality) delete q.softTissue.quality;
+            else q.softTissue.quality = value;
+          }),
+        "build-options",
+      );
+      root.append(
+        node(
+          "p",
+          "outfit-note",
+          "Simulated motion plays in Mazat. An exported VRM keeps the body shape and approximate breast springs.",
+        ),
+      );
     }
   }
   const set = (k) => (value) => change((q) => (q[k] = value));
@@ -278,7 +433,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       button.setAttribute("aria-pressed", String(active === key));
       button.onclick = () => {
         root.dataset[datasetKey] = key;
-        panel(root, tab, p, lib, parts, change, upload);
+        panel(root, tab, p, lib, parts, change, upload, tissue);
       };
       strip.append(button);
     }
@@ -311,7 +466,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       b.setAttribute("aria-pressed", String(name === active));
       b.onclick = () => {
         root.dataset.wingGroup = name;
-        panel(root, tab, p, lib, parts, change, upload);
+        panel(root, tab, p, lib, parts, change, upload, tissue);
       };
       row.append(b);
     }
@@ -329,7 +484,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         value,
         img:
           lib.traitPreviews && value !== "none"
-            ? "pieces/" + key + "-" + value + ".webp"
+            ? traitImage(key, value)
             : null,
       })),
       p[key] || "none",
@@ -373,7 +528,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         delete root.dataset.material;
         root.dataset[field] = key;
         root.scrollTop = 0;
-        panel(root, tab, p, lib, parts, change, upload);
+        panel(root, tab, p, lib, parts, change, upload, tissue);
       };
       row.append(b);
     }
@@ -477,7 +632,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         filter.onchange = () => {
           root.dataset.groupSlot = slot;
           root.dataset.hairGroup = filter.value;
-          panel(root, tab, p, lib, parts, change, upload);
+          panel(root, tab, p, lib, parts, change, upload, tissue);
         };
         if (filter.value)
           tiles = tiles.filter((x) => !x.group || x.group === filter.value);
@@ -573,12 +728,12 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         grid.scrollTop = active.offsetTop - active.offsetHeight;
     }
   }
-  if (tab === "Shading") {
+  if (tab === "Shading" || tab === "Lighting") {
     const retro = p.build === "PS2" || (p.base === "import" && parts.ps2);
     const current =
       shadingFor(p) ?? (retro ? { ...presets.Anime, preset: "Anime" } : null);
     if (retro) heading("PS2 Style");
-    else {
+    else if (tab === "Shading") {
       const buttons = node("div", "shade-presets");
       for (const preset of Object.keys(presets)) {
         const b = node("button", "shade-card");
@@ -590,15 +745,17 @@ export function panel(root, tab, p, lib, parts, change, upload) {
             // Keep the light fixed to make side-by-side style comparisons useful.
             const prev = shadingFor(q);
             q.shading = { preset };
-            for (const key of ["azimuth", "elevation", "intensity"])
-              if (prev && prev[key] !== presets[preset][key])
+            if (!prev) return;
+            if (prev.lighting !== "Studio") q.shading.lighting = prev.lighting;
+            for (const key of Object.keys(lightings[prev.lighting]))
+              if (prev[key] !== lightings[prev.lighting][key])
                 q.shading[key] = prev[key];
           });
         buttons.append(b);
       }
       root.append(buttons);
     }
-    if (!retro && p.base === "import") {
+    if (!retro && tab === "Shading" && p.base === "import") {
       const restore = node(
         "button",
         "quiet wide",
@@ -610,7 +767,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     }
     if (current || retro) {
       function row(key, scene = false) {
-        const [title, min, max, suffix = "%"] = ranges[key];
+        const [title, min, max, suffix = "%"] = ranges[key] ?? energyRanges[key];
         const label = node("label", "range shade-range", title);
         const n = node("output", "");
         const slider = node("input", "");
@@ -638,13 +795,13 @@ export function panel(root, tab, p, lib, parts, change, upload) {
           );
         };
         slider.ondblclick = () => {
-          slider.value = presets[current.preset][key];
+          slider.value = (scene ? lightings[current.lighting] : presets[current.preset])[key];
           slider.oninput();
         };
         label.append(n, slider);
         root.append(label);
       }
-      if (!retro) {
+      if (!retro && tab === "Shading") {
         heading("Shadow intensity");
         for (const key of ["skin", "hair", "clothing"]) row(key);
         if (current.preset !== "Manga") {
@@ -672,8 +829,83 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         row("threshold");
         row("outline");
       }
-      heading("Scene light", "Preview only");
+      if (retro || tab === "Lighting") {
+      heading(retro ? "Scene light" : "Style", "Preview only");
+      if (!retro) {
+        const looks = node("div", "light-looks");
+        for (const [name, icon] of Object.entries({
+          Studio: "spotlight",
+          Warm: "flame",
+          Cool: "snowflake",
+          Classic: "contrast",
+          Energy: "zap",
+        })) {
+          const b = node("button", "shade-card"),
+            image = node("i", "");
+          image.dataset.lucide = icon;
+          b.append(image, node("span", "", name));
+          b.setAttribute("aria-pressed", current.lighting === name);
+          b.onclick = () => {
+            if (current.lighting !== name)
+              change((q) => chooseLight(q, name), "light.set." + name);
+          };
+          looks.append(b);
+        }
+        root.append(looks);
+        if (current.lighting !== "Energy") heading("Key light");
+      }
+      if (current.lighting === "Energy") {
+        const set = (values) =>
+          change((q) => {
+            Object.assign((q.shading ??= { preset: "Anime" }), values);
+          }, "light.set." + Object.entries(values).join());
+        const pair = (a, b) => a + " " + b;
+        const active = pair(current.primary, current.secondary);
+        heading(
+          "Energy colors",
+          Object.keys(energies).find((k) => pair(...energies[k]) === active) ??
+            "Custom",
+        );
+        options(
+          Object.entries(energies).map(([label, [a, b]]) => ({
+            label,
+            color: `linear-gradient(135deg, ${a} 35%, ${b} 65%)`,
+            value: pair(a, b),
+          })),
+          active,
+          (value) => {
+            const [primary, secondary] = value.split(" ");
+            set({ primary, secondary });
+          },
+          "swatches energy-colors",
+        );
+        const pickers = node("div", "energy-pickers");
+        for (const [key, title] of [
+          ["primary", "Primary"],
+          ["secondary", "Secondary"],
+        ]) {
+          const label = node("label", "", title),
+            input = node("input", "");
+          input.type = "color";
+          input.value = current[key];
+          input.setAttribute("aria-label", t(title));
+          input.onchange = () => set({ [key]: input.value });
+          label.append(input);
+          pickers.append(label);
+        }
+        root.append(pickers);
+        for (const key of ["glow", "hairGlow", "eyeGlow"]) row(key, true);
+        heading("Energy backdrop");
+        options(
+          Object.keys(backdrops).map((label) => ({ label, value: label })),
+          current.backdrop,
+          (backdrop) => set({ backdrop }),
+          "choices light-backdrops",
+        );
+        heading("Key light");
+      }
       for (const key of ["azimuth", "elevation", "intensity"]) row(key, true);
+      }
     }
   } else if (tab === "Face" && parts.face) {
     if (stock && !lib.importOnly) {
@@ -690,7 +922,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         b.onclick = () => {
           root.dataset.detail = key;
           root.scrollTop = 0;
-          panel(root, tab, p, lib, parts, change, upload);
+          panel(root, tab, p, lib, parts, change, upload, tissue);
         };
         tabs.append(b);
       }
@@ -805,9 +1037,28 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       root.append(grid);
       for (const [group, keys] of Object.entries(sculptGroups(stock.body))) {
         heading(group);
-        sliders(keys, sculpt);
+        sliders(
+          keys.filter((k) => !patterns[k]),
+          sculpt,
+        );
+        for (const key of keys.filter((k) => patterns[k])) {
+          const { lines, base, choices } = patterns[key];
+          options(
+            Object.entries(choices).map(([label, value]) => ({ label, value })),
+            sculpt.values[key] ?? base,
+            (value) =>
+              change((q) => {
+                q.sculpt ??= { preset: sculpt.preset };
+                q.sculpt.values = { ...q.sculpt.values, [key]: value };
+                // A pattern only shows once its muscles have lines.
+                q.sculpt.values[lines] ||= 70;
+              }),
+            "build-options",
+          );
+        }
       }
     }
+    if (sculptEnabled) tissueControls();
     if (parts.skin && !lib.importOnly) {
       const selected = skinFor(lib, p.tone);
       heading("Skin tone", selected?.label || "Original");
@@ -815,7 +1066,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       palette.setAttribute("aria-label", t("Skin palette"));
       palette.add(new Option(t("Human"), "human"));
       if (lib.skins[7]) palette.add(new Option(t("Fantasy"), "fantasy"));
-      palette.value = selected?.fantasy ? "fantasy" : "human";
+      palette.value = selected?.fantasy && !selected.human ? "fantasy" : "human";
       const tones = node("div", "tone-tiles");
       root.append(palette, tones);
       palette.onchange = () => {
@@ -823,7 +1074,10 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         options(
           palette.value === "fantasy"
             ? fantasyTones
-            : lib.skins.map((x, i) => ({ ...x, value: i + 1 })),
+            : [
+                ...lib.skins.map((x, i) => ({ ...x, value: i + 1 })),
+                ...(lib.skins[7] ? deepTones : []),
+              ],
           p.tone,
           set("tone"),
           "swatches",
@@ -837,6 +1091,10 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       sliders(groups.Body);
     }
     if (stock && !lib.importOnly) {
+      heading("Held in right hand");
+      traitPicker("weapon");
+      heading("Held in left hand");
+      traitPicker("offhand");
       heading("Wings");
       traitPicker("wings", wingTabs());
       if (enabled(p.wings)) {
@@ -923,7 +1181,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     let current;
     const chooseMaterial = (key) => {
       root.dataset.material = key;
-      panel(root, tab, p, lib, parts, change, upload);
+      panel(root, tab, p, lib, parts, change, upload, tissue);
     };
     if (fitted && selected?.dyes?.length) {
       const channels = dyeOptions(selected).map((d) => {

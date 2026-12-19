@@ -22,6 +22,74 @@ export const sculptLabels = {
   calves: "Calves",
   neck: "Neck width",
   definition: "Definition",
+  pecs: "Pec shape",
+  pecLines: "Pec definition",
+  abs: "Ab size",
+  abLines: "Ab definition",
+  obliques: "Obliques",
+  armLines: "Arm definition",
+  legLines: "Leg definition",
+  abRows: "Ab rows",
+  abStyle: "Ab style",
+  pecStyle: "Pec style",
+  lats: "Back shape",
+  backLines: "Back definition",
+  backStyle: "Back style",
+  sulcus: "Chest separation detail",
+  underfold: "Inframammary fold",
+  rootWidth: "Breast root width",
+  rootHeight: "Breast root position",
+  bustLeft: "Left breast volume",
+  bustRight: "Right breast volume",
+  cleft: "Gluteal cleft depth",
+  cleftWidth: "Gluteal cleft width",
+  gluteShape: "Gluteal contour",
+  seatFold: "Infragluteal fold",
+  seatLeft: "Left glute volume",
+  seatRight: "Right glute volume",
+  softness: "Contour softness",
+  asymmetry: "Anatomical asymmetry",
+};
+// Zero is a smooth surface, so these only go up.
+export const fromZero = [
+  "pecs",
+  "pecLines",
+  "abs",
+  "abLines",
+  "obliques",
+  "lats",
+  "backLines",
+  "armLines",
+  "legLines",
+  "sulcus",
+  "underfold",
+  "cleft",
+  "gluteShape",
+  "seatFold",
+  "softness",
+];
+// Patterns for the painted lines. Each belongs to a definition slider.
+export const patterns = {
+  pecStyle: {
+    lines: "pecLines",
+    base: 0,
+    choices: { Rounded: 0, Square: 1, Striated: 2 },
+  },
+  abRows: {
+    lines: "abLines",
+    base: 6,
+    choices: { "4-pack": 4, "6-pack": 6, "8-pack": 8 },
+  },
+  abStyle: {
+    lines: "abLines",
+    base: 0,
+    choices: { Even: 0, Staggered: 1, Tapered: 2 },
+  },
+  backStyle: {
+    lines: "backLines",
+    base: 0,
+    choices: { Natural: 0, Winged: 1, Demon: 2 },
+  },
 };
 export function sculptGroups(body) {
   return {
@@ -33,8 +101,31 @@ export function sculptGroups(body) {
       "back",
       "waist",
     ],
-    "Lower body": ["hips", "seat", "thighs", "calves"],
-    "Shoulders & arms": ["frame", "delts", "arms", "forearms", "neck"],
+    ...(body === "Male" ? { Pecs: ["pecs", "pecLines", "pecStyle"] } : {}),
+    Abs: ["abs", "abLines", "obliques", "abRows", "abStyle"],
+    "Back muscles": ["lats", "backLines", "backStyle"],
+    "Lower body": ["hips", "seat", "thighs", "calves", "legLines"],
+    "Anatomical definition": [
+      ...(body === "Female"
+        ? ["sulcus", "underfold", "rootWidth", "rootHeight", "bustLeft", "bustRight"]
+        : []),
+      "cleft",
+      "cleftWidth",
+      "gluteShape",
+      "seatFold",
+      "seatLeft",
+      "seatRight",
+      "softness",
+      "asymmetry",
+    ],
+    "Shoulders & arms": [
+      "frame",
+      "delts",
+      "arms",
+      "forearms",
+      "armLines",
+      "neck",
+    ],
   };
 }
 export const physiques = {
@@ -176,7 +267,14 @@ export function sculptSettings(body, sculpt) {
     throw Error("Invalid Sculpt values.");
   const keys = Object.values(sculptGroups(body)).flat();
   for (const [key, v] of Object.entries(values ?? {}))
-    if (!keys.includes(key) || !Number.isFinite(v) || Math.abs(v) > 100)
+    if (
+      !keys.includes(key) ||
+      !Number.isFinite(v) ||
+      Math.abs(v) > 100 ||
+      (fromZero.includes(key) && v < 0) ||
+      (Object.hasOwn(patterns, key) &&
+        !Object.values(patterns[key].choices).includes(v))
+    )
       throw Error("Invalid Sculpt control: " + key);
   return { preset, values: { ...physiques[body][preset], ...values } };
 }

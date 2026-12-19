@@ -1,6 +1,7 @@
 import { validateTraits } from "./traits.js";
 import { builds, defaultPreset, sculptSettings } from "./physiques.js";
 import { shadingFor } from "./shading.js";
+import { tissueSettings } from "./soft-tissue.js";
 export const cast = [
   {
     id: "Ella",
@@ -129,8 +130,16 @@ export const fantasyTones = [
   [124, "#474b59"],
 ].map(([value, color]) => ({ value, color, label: color }));
 
+// Deeper human tones than the numbered library holds.
+export const deepTones = [
+  [201, "#633f33"],
+  [202, "#503128"],
+  [203, "#3e2620"],
+  [204, "#2e1c19"],
+].map(([value, color]) => ({ value, color, label: color, human: true }));
+
 export function skinFor(lib, tone) {
-  const tint = fantasyTones.find((s) => s.value === tone);
+  const tint = [...fantasyTones, ...deepTones].find((s) => s.value === tone);
   if (tint && lib.skins[7]) return { ...lib.skins[7], ...tint, fantasy: true };
   return lib.skins[tone - 1];
 }
@@ -247,6 +256,11 @@ export function validate(p, lib) {
   if (p.sculpt !== undefined) {
     if (p.base === "import") throw Error("Sculpt requires a fitted starter.");
     sculptSettings(findModel(p.base).body, p.sculpt);
+  }
+  if (p.softTissue !== undefined) {
+    if (p.base === "import")
+      throw Error("Soft-tissue motion requires a fitted starter.");
+    tissueSettings(findModel(p.base).body, p.softTissue);
   }
   if (p.tone !== 0 && (!Number.isInteger(p.tone) || !skinFor(lib, p.tone)))
     throw Error("Unknown skin tone.");

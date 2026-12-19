@@ -10,7 +10,39 @@ export const shadowColors = {
   Clay: "#b9826b",
   Graphite: "#858585",
 };
-const light = { azimuth: 31, elevation: 41, intensity: 100 };
+// Where each lighting look aims its key light. Their colors and extra lights
+// are in integration/loader.mjs. Studio, Warm and Cool come from Character Lab,
+// with the key scaled by the same balance as the rest of that rig.
+export const lightings = {
+  Classic: { azimuth: 31, elevation: 41, intensity: 100 },
+  Studio: { azimuth: 23, elevation: 34, intensity: 83 },
+  Warm: { azimuth: -34, elevation: 31, intensity: 99 },
+  Cool: { azimuth: 39, elevation: 30, intensity: 95 },
+};
+// Energy edges the figure in two glowing colors, like a comic cover.
+lightings.Energy = {
+  azimuth: 12,
+  elevation: 38,
+  intensity: 80,
+  primary: "#ff3b0a",
+  secondary: "#ffc21a",
+  backdrop: "Swirl",
+  glow: 100,
+  hairGlow: 70,
+  eyeGlow: 80,
+};
+export const energies = {
+  Flame: ["#ff3b0a", "#ffc21a"],
+  Volt: ["#12d8ff", "#ffe93b"],
+  Azure: ["#0a7dff", "#5fe6ff"],
+  Nebula: ["#ff35d0", "#1fcfff"],
+  Violet: ["#7a2bff", "#ff5fe0"],
+  Venom: ["#2bff2b", "#d4ff2e"],
+  Crimson: ["#ff1420", "#ff6a3d"],
+  Blossom: ["#ff2477", "#ffd23a"],
+};
+export const backdrops = { Swirl: 0, Lightning: 1, Dark: 2 };
+const light = lightings.Classic;
 export const presets = {
   Flat: {
     skin: 0,
@@ -64,6 +96,18 @@ export const ranges = {
   elevation: ["Elevation", -90, 90, "°"],
   intensity: ["Intensity", 0, 200],
 };
+// Only the Energy light has these.
+export const energyRanges = {
+  glow: ["Glow", 0, 200],
+  hairGlow: ["Hair energy", 0, 100],
+  eyeGlow: ["Eye glow", 0, 100],
+};
+export function chooseLight(p, name) {
+  p.shading ??= { preset: "Anime" };
+  for (const key of ["lighting", ...Object.keys(lightings.Energy)])
+    delete p.shading[key];
+  if (name !== "Studio") p.shading.lighting = name;
+}
 export function shadingFor(p) {
   const s = p.shading;
   if (s === undefined && p.base === "import") return null;
@@ -75,31 +119,37 @@ export function shadingFor(p) {
   for (const [key, value] of Object.entries(s || {})) {
     if (key === "preset") continue;
     if (
-      key === "color" &&
+      key === "lighting" &&
+      typeof value === "string" &&
+      Object.hasOwn(lightings, value)
+    )
+      continue;
+    if (
+      key === "backdrop" &&
+      typeof value === "string" &&
+      Object.hasOwn(backdrops, value)
+    )
+      continue;
+    if (
+      ["color", "primary", "secondary"].includes(key) &&
       typeof value === "string" &&
       /^#[\da-f]{6}$/i.test(value)
     )
       continue;
+    const range = Object.hasOwn(ranges, key)
+      ? ranges[key]
+      : Object.hasOwn(energyRanges, key) && energyRanges[key];
     if (
-      !Object.hasOwn(ranges, key) ||
+      !range ||
       !Number.isFinite(value) ||
-      value < ranges[key][1] ||
-      value > ranges[key][2]
+      value < range[1] ||
+      value > range[2]
     )
       throw Error("Invalid shading control: " + key);
   }
-  return { ...presets[preset], ...s, preset };
-}
-export function setLight(key, settings) {
-  const { azimuth, elevation, intensity } = settings ?? light;
-  const a = (azimuth * Math.PI) / 180,
-    e = (elevation * Math.PI) / 180;
-  key.position.set(
-    Math.sin(a) * Math.cos(e),
-    Math.sin(e),
-    Math.cos(a) * Math.cos(e),
-  );
-  key.intensity = (1.85 * intensity) / 100;
+  // The PS2 shader is lit on its own terms.
+  const lighting = p.build === "PS2" ? "Classic" : (s?.lighting ?? "Studio");
+  return { ...presets[preset], ...lightings[lighting], ...s, preset, lighting };
 }
 function region(name) {
   if (/_(Face|Body)_\d+_SKIN|^(face|body|skin)$|\bskin\b/i.test(name))

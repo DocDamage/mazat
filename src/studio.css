@@ -307,6 +307,62 @@ h3 small {
   font-size: 13px;
   border-radius: 10px;
 }
+.range + .build-options,
+.build-options + .build-options {
+  margin-top: 14px;
+}
+.tissue-actions {
+  margin-top: 14px;
+}
+.tissue-actions button {
+  flex: 1;
+}
+.light-looks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.light-looks svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.55;
+}
+.light-backdrops {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.energy-colors .option {
+  background: var(--color);
+}
+.energy-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.energy-pickers label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.energy-pickers input {
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.stage[data-energy] {
+  background: #080609;
+}
+.stage[data-energy]::before {
+  opacity: 0;
+}
+.stage[data-energy] .studio-light,
+.stage[data-energy] .backgrounds {
+  display: none;
+}
 .shade-presets {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -575,6 +631,9 @@ h3 small {
     position: absolute;
     top: 46px;
     height: calc(100% - 86px);
+  }
+  .stage[data-energy] canvas {
+    mask-image: linear-gradient(transparent, #000 12% 88%, transparent);
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {

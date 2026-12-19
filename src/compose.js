@@ -2,12 +2,15 @@ import { bald, normalizeHair } from "./hair.js";
 import { markings } from "./markings.js";
 import { fitShoes } from "./footwear.js";
 import { neckSeam } from "./chibi.js";
-import { sculpt, fitDrape } from "./sculpt.js";
+import { exportTissue, tissueMeta } from "./soft-tissue.js";
+import { muscleKey, paintMuscles } from "./muscles.js";
+import { frame, sculpt, fitDrape, followBottoms } from "./sculpt.js";
 import { ps2Avatar } from "./ps2.js";
-import { bodyKeys, usesSculpt } from "./physiques.js";
+import { bodyKeys, sculptSettings, usesSculpt } from "./physiques.js";
 import { matchingTemplate } from "./templates.js";
 import { mobileAvatar } from "./mobile.js";
 import { chibi } from "./chibi.js";
+import { addWeapons, heldNodes } from "./weapons.js";
 import { materialKeys, normalizeOutfit } from "./wardrobe.js";
 import { dyeRegions } from "./dyes.js";
 import { shadingFor, shadeMaterial } from "./shading.js";
@@ -77,6 +80,24 @@ function mangaMap(png, name) {
     { width: src.width, height: src.height, data, channels },
     { zlib: { level: 1 } },
   );
+}
+// The body skin before sculpting, for lines that follow the shape of a limb.
+function restingSkin(model, material) {
+  const { doc } = model;
+  const mesh =
+    doc.meshes[doc.nodes.find((n) => n.name === "Body" && n.mesh != null).mesh];
+  const parts = mesh.primitives.filter((q) => q.material === material);
+  if (!parts.length) return;
+  const { POSITION, TEXCOORD_0 } = parts[0].attributes;
+  const indices = parts
+    .filter((q) => q.attributes.POSITION === POSITION)
+    .flatMap((q) => Array.from(stream(model, q.indices)));
+  return {
+    rig: frame(model),
+    pos: stream(model, POSITION),
+    uv: stream(model, TEXCOORD_0),
+    indices: Uint32Array.from(indices),
+  };
 }
 const dyed = new Map();
 const skins = new Map();
@@ -381,6 +402,9 @@ export function editableParts(doc) {
       available.some((x) => materialRole(x.name) === "body"),
     hair: available.some((x) => materialRole(x.name) === "hair"),
     body: doc.nodes.some((n) => n.name === "Body"),
+    held: Object.fromEntries(
+      heldNodes(doc).map(({ extras: { mazatWeapon: w } }) => [w.hand, w.id]),
+    ),
   };
 }
 export async function compose(p, lib, load, beforeSculpt) {
@@ -446,6 +470,11 @@ export async function compose(p, lib, load, beforeSculpt) {
     )
       throw Error("Invalid material index: " + index);
   }
+  const muscle =
+    !imported && usesSculpt(p.build)
+      ? sculptSettings(findModel(p.base).body, p.sculpt).values
+      : {};
+  const muscled = muscleKey(muscle);
   const changes = fitted.maps || new Map(),
     skin = skinFor(lib, p.tone),
     color = lib.hair.find((h) => h.label === p.hair);
@@ -470,6 +499,28 @@ export async function compose(p, lib, load, beforeSculpt) {
       image = await load(skin[role]);
     if (skin && role === "body")
       image = neck(image, p.tone, skin.fantasy && skin.color);
+    if (muscled && role === "body") {
+      // Clothing trims the mesh it covers, and limb lines follow that mesh.
+      const limbs = muscle.armLines || muscle.legLines;
+      const key = JSON.stringify([
+        "muscles",
+        p.base,
+        p.outfit,
+        p.tone,
+        muscled,
+        limbs && [p.wear, p.locks, p.style],
+      ]);
+      if (!skins.has(key)) {
+        const made = paintMuscles(
+          image || imageAt(model, i),
+          muscle,
+          limbs && restingSkin(model, i),
+        );
+        if (skins.size >= 8) skins.delete(skins.keys().next().value);
+        skins.set(key, made);
+      }
+      image = skins.get(key);
+    }
     if (skin && role === "face")
       image = faceColor(
         image,
@@ -520,6 +571,7 @@ export async function compose(p, lib, load, beforeSculpt) {
       const key = JSON.stringify([
         suit,
         detail,
+        muscled,
         p.toenails,
         customHarness,
         rig,
@@ -550,7 +602,7 @@ export async function compose(p, lib, load, beforeSculpt) {
       image = dressSkin(
         imageAt(model, i),
         image,
-        p.outfit + "/" + p.tone,
+        p.outfit + "/" + p.tone + "/" + muscled,
         p.outfit,
         rig === "Ella"
           ? await fabricMap(rig + "-" + i + ".png", imageAt(model, i))
@@ -658,11 +710,15 @@ export async function compose(p, lib, load, beforeSculpt) {
     for (const key of bodyKeys) delete shared[key];
     shape(model, shared);
     fitDrape(model, true);
+    followBottoms(model);
     if (p.build === "Sculpt") beforeSculpt?.(model);
     sculpt(model, findModel(p.base).body, p.sculpt);
   } else {
     shape(model, p.values);
-    if (p.wear?.Bottoms) fitDrape(model, false);
+    if (p.wear?.Bottoms) {
+      fitDrape(model, false);
+      followBottoms(model);
+    }
   }
   if (p.build === "Chibi") {
     chibi(model, p.values);
@@ -675,6 +731,8 @@ export async function compose(p, lib, load, beforeSculpt) {
       (q) => !/_HairBack_/.test(doc.materials[q.material].name),
     );
   }
+  // An opened VRM keeps whatever soft-tissue settings it came with.
+  if (!imported) exportTissue(doc, tissueMeta(p, findModel(p.base).body));
   doc.extensions.VRMC_vrm.meta.name = p.name.trim();
   let portrait;
   if (!imported) {
@@ -695,6 +753,6 @@ export async function compose(p, lib, load, beforeSculpt) {
   }
   const packed = packAvatar(doc, [binary], binary.length, portrait);
   const result = changes.size ? replaceTextures(packed, changes) : packed;
-  if (p.build === "PS2") return ps2Avatar(result, p, imageAt);
-  return p.build === "Chibi" ? mobileAvatar(result) : result;
+  if (p.build === "PS2") return addWeapons(await ps2Avatar(result, p, imageAt), p);
+  return addWeapons(p.build === "Chibi" ? await mobileAvatar(result) : result, p);
 }

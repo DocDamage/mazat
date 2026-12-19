@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { cast, brows, irises } from "../src/catalog.js";
 import { templates, fromTemplate } from "../src/templates.js";
 import { builds, physiques } from "../src/physiques.js";
-import { traits } from "../src/traits.js";
+import { traitImage, traits } from "../src/traits.js";
 import { wardrobeCatalog } from "../src/wardrobe.js";
 
 // Check exact case even on Windows. The target may be a Linux static server.
@@ -88,7 +88,7 @@ export function checkLibrary(directory) {
   if (lib.traitPreviews)
     for (const [k, options] of Object.entries(traits))
       for (const v of Object.keys(options))
-        requireFile("pieces/" + k + "-" + v + ".webp");
+        requireFile(traitImage(k, v));
   for (const { id } of cast) requireFile("pieces/" + id + ".webp");
   for (const id of [
     ...cast.map((m) => m.id),

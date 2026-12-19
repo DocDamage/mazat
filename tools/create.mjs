@@ -4,11 +4,19 @@ import {
   physiques,
   sculptLabels,
   sculptGroups,
+  patterns,
   defaultPreset,
 } from "../src/physiques.js";
+import {
+  regionsFor,
+  tissueLabels,
+  tissueModes,
+  tissuePresets,
+  tissueQualities,
+} from "../src/soft-tissue.js";
 import { hairStyle, hairColors, normalizeHair } from "../src/hair.js";
 import { defaultTints, normalizeOutfit, wardrobeCatalog, fabrics } from "../src/wardrobe.js";
-import { presets, ranges, shadowColors } from "../src/shading.js";
+import { backdrops, energies, energyRanges, lightings, presets, ranges, shadowColors } from "../src/shading.js";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +28,7 @@ import {
   features,
   project,
   sculptStarter,
+  deepTones,
   fantasyTones,
 } from "../src/catalog.js";
 import { compose } from "../src/compose.js";
@@ -44,7 +53,7 @@ export async function availableOptions() {
       rigs: [],
       fabrics,
       features,
-      shading: { presets, ranges, shadowColors },
+      shading: { presets, ranges, shadowColors, lightings },
       usage:
         "Use inputVrm with a path to a self-contained VRM 1.0. Inspect that file for material indices before choosing tints. Starters require a local library.",
     };
@@ -59,8 +68,9 @@ export async function availableOptions() {
     builds,
     sculpt: {
       labels: sculptLabels,
+      patterns,
       usage:
-        "Set build to Sculpt (Anime) or PS2. New characters default to Athletic. Choose sculpt.preset and supply optional absolute overrides in sculpt.values from -100 to 100. Standard body sliders remain saved for other builds.",
+        "Set build to Sculpt (Anime) or PS2. New characters default to Athletic. Choose sculpt.preset and supply optional absolute overrides in sculpt.values from -100 to 100. abs, abLines, obliques, lats, backLines, armLines, legLines, cleft, gluteShape, seatFold, softness, (female only) sulcus and underfold and (male only) pecs and pecLines go from 0 to 100. patterns lists the values for abRows, abStyle, backStyle and (male only) pecStyle, which need their definition slider above 0. Standard body sliders remain saved for other builds.",
       ...Object.fromEntries(
         Object.keys(physiques).map((body) => [
           body,
@@ -71,6 +81,15 @@ export async function availableOptions() {
           },
         ]),
       ),
+    },
+    softTissue: {
+      labels: tissueLabels,
+      modes: tissueModes,
+      presets: tissuePresets,
+      qualities: Object.keys(tissueQualities),
+      regions: { Female: regionsFor("Female"), Male: regionsFor("Male") },
+      usage:
+        'Optional secondary motion for Sculpt and PS2. Set softTissue: { breast: { mode: "simulated", preset: "Average" } } per region. values, left and right override the preset from 0 to 100. The simulation runs in Mazat only. The VRM keeps the settings as asset.extras.mazatSoftTissue, and breast settings also become approximate VRM spring bone stiffness and drag. Glutes have no spring bones on these rigs.',
     },
     templates: templates.map(({ id, name, recipe }) => ({
       id,
@@ -87,10 +106,15 @@ export async function availableOptions() {
       presets,
       ranges,
       shadowColors,
+      lightings,
+      energyRanges,
+      energies,
+      backdrops: Object.keys(backdrops),
       usage:
-        'Use shading: { preset: "Anime" } with optional control overrides. Scene light settings are project-only.',
+        'Use shading: { preset: "Anime" } with optional control overrides. Set lighting to a lightings key for a full light setup. Scene light settings are project-only.',
     },
     skinTones: lib.skins.map((s, i) => [i + 1, s.color]),
+    deepSkinTones: deepTones.map(({ value, color }) => [value, color]),
     fantasySkinTones: fantasyTones.map(({ value, color }) => [value, color]),
     ...Object.fromEntries(
       Object.entries(traits).map(([k, v]) => [k, ["none", ...Object.keys(v)]]),
@@ -103,7 +127,7 @@ export async function availableOptions() {
     irises,
     features,
     usage:
-      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones or fantasySkinTones, hair label, iris name, brow number, browColor (#RRGGBB or hair to follow hair color), eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB. With wings, wingColors accepts primary, secondary and tertiary (accent) as #RRGGBB over that style's palette, and wingPose sets the rest pose saved in the VRM (open or folded). The VRM also carries Folded, Open, Flap and Glide wing animations.",
+      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones, deepSkinTones or fantasySkinTones, hair label, iris name, brow number, browColor (#RRGGBB or hair to follow hair color), eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB. With wings, wingColors accepts primary, secondary and tertiary (accent) as #RRGGBB over that style's palette, and wingPose sets the rest pose saved in the VRM (open or folded). The VRM also carries Folded, Open, Flap and Glide wing animations. weapon (right hand) and offhand (left hand) each hold a sword, wand, pistol or shield on a Weapon_R or Weapon_L socket bone, with Weapon Grip Right and Weapon Grip Left finger animations.",
   };
 }
 export async function createCharacter(input, stem = "avatar") {
@@ -169,6 +193,7 @@ export async function createCharacter(input, stem = "avatar") {
       !Object.hasOwn(recipe, key) &&
       key !== "shading" &&
       key !== "sculpt" &&
+      key !== "softTissue" &&
       !Object.hasOwn(traits, key) &&
       key !== "earColors" &&
       key !== "wingColors" &&

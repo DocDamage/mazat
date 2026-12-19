@@ -50,6 +50,12 @@ import {
   ArrowLeft,
   Check,
   LockKeyhole,
+  Spotlight,
+  Flame,
+  Snowflake,
+  Lightbulb,
+  Contrast,
+  Zap,
 } from "lucide";
 import { templates as characters, fromTemplate } from "./templates.js";
 import { builds, buildLabel, usesSculpt } from "./physiques.js";
@@ -58,7 +64,10 @@ import { readAvatar, packAvatar, projectSource } from "./avatar.js";
 import { editableParts, fromBase64 } from "./compose.js";
 import { preview } from "./preview.js";
 import { libraryBrowser } from "./library.js";
+import { muscleKey } from "./muscles.js";
+import { exportTissue, tissueMeta } from "./soft-tissue.js";
 import { panel, resetSection } from "./controls.js";
+import { heldSlots, traits } from "./traits.js";
 import { recent, remember, download, encoded, forget } from "./projects.js";
 const icons = {
   Settings,
@@ -93,6 +102,12 @@ const icons = {
   ArrowLeft,
   Check,
   LockKeyhole,
+  Spotlight,
+  Flame,
+  Snowflake,
+  Lightbulb,
+  Contrast,
+  Zap,
 };
 const webSamples = document.documentElement.dataset.samples;
 const decorate = () => createIcons({ icons });
@@ -406,20 +421,50 @@ function refreshPanel() {
       Body: parts.face && parts.body,
       Clothes: parts.all.length > 0,
       Shading: true,
+      Lighting: true,
       Motion: true,
     };
     for (const btn of $("categories").children)
       btn.hidden = !available[btn.dataset.tab];
     if (!available[tab]) tab = available.Clothes ? "Clothes" : "Shading";
   }
+  // PS2 has its own light, and imported materials keep theirs until restyled.
+  const retro = recipe.build === "PS2" || (recipe.base === "import" && parts?.ps2);
+  const lighting = retro ? undefined : shadingFor(recipe)?.lighting;
+  if (tab === "Lighting" && !lighting) tab = "Shading";
   $("heading").textContent = t(tab);
-  for (const btn of $("categories").children)
+  for (const btn of $("categories").children) {
+    if (btn.dataset.tab === "Lighting") btn.hidden = !lighting;
     btn.setAttribute("aria-pressed", btn.dataset.tab === tab);
+  }
   if (tab === "Motion") {
-    viewer.panel($("controls"), syncPlayback);
+    const stock = recipe.base !== "import";
+    const items = Object.entries(heldSlots).flatMap(([side, slot]) => {
+      // An opened VRM can only drop what it came with.
+      const own = parts?.held?.[side];
+      if (!stock && !own) return [];
+      return {
+        label: side === "right" ? "Held in right hand" : "Held in left hand",
+        choices: [
+          ["none", "None"],
+          ...Object.entries(traits[slot]).filter(([id]) => stock || id === own),
+        ],
+        current: recipe[slot] ?? (stock ? "none" : own),
+        choose: (id) =>
+          change((q) => {
+            if (stock ? id === "none" : id !== "none") delete q[slot];
+            else q[slot] = id;
+          }),
+      };
+    });
+    viewer.panel($("controls"), syncPlayback, items);
     return;
   }
-  panel($("controls"), tab, recipe, lib, parts, change, upload);
+  panel($("controls"), tab, recipe, lib, parts, change, upload, {
+    nudge: viewer.nudge,
+    refresh: refreshPanel,
+  });
+  if (tab === "Lighting") decorate();
 }
 function switching(category) {
   const changed = tab !== category;
@@ -427,7 +472,7 @@ function switching(category) {
   $("controls").scrollTop = 0;
   refreshPanel();
   if (changed) animateIn($("controls"));
-  if (category !== "Shading")
+  if (!["Shading", "Lighting"].includes(category))
     viewer.cameraView(["Face", "Hair"].includes(category) ? "face" : "full");
 }
 for (const [name, icon] of Object.entries({
@@ -436,6 +481,7 @@ for (const [name, icon] of Object.entries({
   Body: "person-standing",
   Clothes: "shirt",
   Shading: "eclipse",
+  Lighting: "lightbulb",
   Motion: "activity",
 })) {
   const btn = document.createElement("button");
@@ -478,6 +524,8 @@ worker.onmessage = async ({
     if (error) throw Error(error);
     const editable = readAvatar(result);
     const nextParts = editableParts(editable.doc);
+    // Soft-tissue sliders can move on while the worker is still building.
+    if (recipe.base !== "import") exportTissue(editable.doc, tissue());
     await viewer.show(
       result,
       !loaded,
@@ -491,7 +539,8 @@ worker.onmessage = async ({
       !loaded ||
       parts.build !== recipe.build ||
       parts.outfit !== recipe.outfit ||
-      parts.wear !== wear;
+      parts.wear !== wear ||
+      JSON.stringify(parts.held) !== JSON.stringify(nextParts.held);
     parts = { ...nextParts, wear, build: recipe.build, outfit: recipe.outfit };
     $("workspace").classList.remove("pending");
     output = editable;
@@ -514,6 +563,7 @@ worker.onerror = (e) => {
   notify(e.message || "Could not build this character.");
   $("loading").hidden = true;
 };
+const tissue = () => tissueMeta(recipe, findModel(recipe.base).body);
 function change(apply, control = null) {
   if (!recipe) return;
   const now = performance.now();
@@ -528,7 +578,8 @@ function change(apply, control = null) {
   }
   lastControl = { id: control, time: now };
   redo = [];
-  const next = structuredClone(recipe);
+  const next = structuredClone(recipe),
+    lines = muscleKey(recipe.sculpt?.values);
   apply(next);
   recipe = next;
   dirty = true;
@@ -540,18 +591,32 @@ function change(apply, control = null) {
   if (
     control?.startsWith("sculpt.") &&
     output &&
+    // Painted lines need a new skin texture. Shape alone updates live.
+    lines === muscleKey(recipe.sculpt?.values) &&
     recipe.build === "Sculpt" &&
-    viewer.reshape(findModel(recipe.base).body, recipe.sculpt)
+    viewer.reshape(findModel(recipe.base).body, recipe.sculpt, tissue())
   ) {
+    exportTissue(output.doc, tissue());
     actions();
     return;
   }
-  if (tab === "Shading") {
+  // Sliders tune the running simulation. Modes and presets rebuild.
+  if (control?.startsWith("tissue.") && output) {
+    exportTissue(output.doc, tissue());
+    viewer.tissue(tissue());
+    return;
+  }
+  if (tab === "Shading" || control?.startsWith("light.")) {
     viewer.shade(shadingFor(recipe));
-    if (control?.startsWith("light.")) return;
+    if (control?.startsWith("light.")) {
+      if (control.startsWith("light.set.")) refreshPanel();
+      return;
+    }
     rebuild(control ? 220 : 0);
     return;
   }
+  // A new build can bring another light with it.
+  if (!control) viewer.shade(shadingFor(recipe));
   rebuild(control ? 115 : 0);
 }
 function history(direction) {
@@ -628,7 +693,11 @@ function openProject(p, id = crypto.randomUUID()) {
       );
     p = normalizeHair(normalizeOutfit(p));
     validate(p, lib);
-    viewer ??= preview(document.querySelector("canvas"));
+    viewer ??= preview(document.querySelector("canvas"), () => {
+      if (!recipe) return;
+      notify("Could not load that animation. Check your connection and try again.");
+      if (tab === "Motion") refreshPanel();
+    });
     $("notice").hidden = true;
     modal.close();
     content.replaceChildren();

@@ -1,6 +1,10 @@
 import { liveSculpt } from "./live-sculpt.js";
-import { applyMazatStyle } from "./integration/loader.mjs";
-import { setLight, surface } from "./shading.js";
+import { softTissue } from "./tissue-preview.js";
+import { readTissueMeta } from "./soft-tissue.js";
+import { applyMazatStyle, studioLights } from "./integration/loader.mjs";
+import { surface } from "./shading.js";
+import { labCloth } from "./cloth.js";
+import { energy } from "./energy.js";
 import { playback } from "./playback.js";
 import { still } from "./motion.js";
 import * as T from "three";
@@ -8,7 +12,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
-export function preview(canvas) {
+export function preview(canvas, clipFailed) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -25,8 +29,6 @@ export function preview(canvas) {
   const loader = new GLTFLoader().register(
     (parser) => new VRMLoaderPlugin(parser),
   );
-  const light = new T.DirectionalLight(0xfffaf4, 1.85);
-  const sky = new T.HemisphereLight(0xffffff, 0xe4e2f0, 1.35);
   const ground = new T.Mesh(
     new T.PlaneGeometry(14, 14),
     new T.ShadowMaterial({
@@ -38,41 +40,93 @@ export function preview(canvas) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   ground.visible = false;
-  light.shadow.mapSize.set(1024, 1024);
-  Object.assign(light.shadow.camera, {
-    left: -2,
-    right: 2,
-    bottom: -2,
-    top: 2,
-    near: 0.1,
-    far: 16,
-  });
-  light.shadow.camera.updateProjectionMatrix();
-  light.shadow.bias = -0.00025;
-  light.shadow.radius = 3;
-  scene.add(light, sky, ground);
+  scene.add(ground);
   // Scenery changes only the backdrop and ground shadow. Keep all avatar
   // lighting and material uniforms under the user's Shading controls.
   const shadows = { day: 0x243451, golden: 0x49253f, night: 0x071244 };
-  let settings, environment, model, reshape;
+  let settings, environment, model, reshape, tissue, lights, look, light;
+  const cloth = labCloth(renderer),
+    aura = energy(renderer, scene, camera);
+  // Manga inks its clothes and PS2 has its own shader.
+  let dressed = false;
+  const labLook = () =>
+    !!settings &&
+    settings.lighting !== "Classic" &&
+    settings.preset !== "Manga" &&
+    !model?.userData?.setPS2Light;
+  function setCloth() {
+    const charged = settings?.lighting === "Energy";
+    if (charged) aura.set(settings);
+    const wanted = !!model && labLook() && (charged ? "Energy" : "Lab");
+    if (wanted === dressed) {
+      if (wanted === "Energy") cloth.reflect(aura.room(settings));
+      return;
+    }
+    cloth.restore();
+    if (wanted) cloth.apply(model, charged ? aura.room(settings) : undefined);
+    dressed = wanted;
+  }
+  let energized = false;
+  function setEnergy() {
+    const wanted = !!model && settings?.lighting === "Energy";
+    if (wanted === energized) return;
+    if (wanted) {
+      aura.apply(model);
+      aura.set(settings);
+    } else aura.restore();
+    energized = wanted;
+    // Its own backdrop fills the stage.
+    canvas.parentElement?.toggleAttribute("data-energy", wanted);
+  }
+  function setLook() {
+    const next = settings?.lighting ?? "Classic";
+    setEnergy();
+    setCloth();
+    const fresh = studioLights(settings ?? undefined);
+    if (next === look) {
+      // Moving a slider keeps the lights and their shadow map.
+      light.position.copy(fresh[1].position);
+      light.intensity = fresh[1].intensity;
+      return;
+    }
+    for (const old of lights ?? []) {
+      scene.remove(old);
+      old.dispose();
+    }
+    look = next;
+    lights = fresh;
+    light = fresh[1];
+    light.shadow.mapSize.set(2048, 2048);
+    Object.assign(light.shadow.camera, {
+      left: -2,
+      right: 2,
+      bottom: -2,
+      top: 2,
+      near: 0.1,
+      far: 16,
+    });
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.bias = -0.00025;
+    // Garment normals point inward.
+    light.shadow.normalBias = -0.006;
+    light.shadow.radius = 3;
+    scene.add(...lights);
+  }
   function relight() {
     model?.userData?.setPS2Light?.(settings);
-    setLight(light, settings);
-    light.position.multiplyScalar(6);
+    setLook();
     const intensity = settings?.intensity ?? 100;
-    light.castShadow =
-      ground.visible =
-      renderer.shadowMap.enabled =
-        Object.hasOwn(shadows, environment) &&
-        light.position.y > 0.05 &&
-        intensity > 0;
+    const bright = light.position.y > 0.05 && intensity > 0;
+    ground.visible = bright && Object.hasOwn(shadows, environment);
+    light.castShadow = renderer.shadowMap.enabled =
+      ground.visible || (bright && dressed);
     if (ground.visible) {
       ground.material.color.setHex(shadows[environment]);
       ground.material.opacity = Math.min(0.45, 0.004 * intensity);
     }
   }
   relight();
-  const motion = playback();
+  const motion = playback(clipFailed);
   let height = 1.65,
     chibi = false,
     frame = "full",
@@ -149,11 +203,20 @@ export function preview(canvas) {
     if (move) move();
     controls.update();
     motion.frame(dt);
-    renderer.render(scene, camera);
+    // After the pose and springs, so it follows this frame's final bones.
+    tissue?.update(dt, motion.snaps());
+    render(camera, still() ? 0 : dt);
+  }
+  function render(view, dt = 0) {
+    if (energized) aura.render(view, dt, settings);
+    else renderer.render(scene, view);
   }
   function dispose() {
     if (model) {
-      reshape = undefined;
+      reshape = tissue = undefined;
+      cloth.restore();
+      aura.restore();
+      dressed = energized = false;
       motion.setModel(null);
       scene.remove(model.scene);
       VRMUtils.deepDispose(model.scene);
@@ -181,9 +244,17 @@ export function preview(canvas) {
           m.outlineWidthFactor = values.outlineWidthFactor;
       }
     },
-    reshape(body, settings) {
-      return reshape?.(body, settings);
+    reshape(body, settings, meta) {
+      const done = reshape?.(body, settings);
+      if (done) tissue?.rebind(meta);
+      return done;
     },
+    // Apply edited soft-tissue controls to the running simulation.
+    tissue(meta) {
+      tissue?.tune(meta);
+    },
+    nudge: (region) => tissue?.nudge(region),
+    tissueStats: () => tissue?.stats() ?? null,
     async show(bytes, first, isCurrent, editable, source) {
       const ticket = ++revision;
       const gltf = await loader.parseAsync(bytes.buffer, "");
@@ -204,9 +275,11 @@ export function preview(canvas) {
       motion.setModel(model, chibi);
       // Initialize MToon texture transforms and alpha cutouts even when paused.
       model.update(0);
+      tissue = softTissue(gltf, readTissueMeta(gltf.parser.json));
       model.scene.traverse((mesh) => {
         if (mesh.isMesh) mesh.castShadow = true;
       });
+      relight();
       const bounds = new T.Box3().setFromObject(model.scene, true);
       ground.position.y = Math.max(-0.075, Math.min(0, bounds.min.y)) - 0.001;
       const oldHeight = height;
@@ -225,7 +298,7 @@ export function preview(canvas) {
       renderer.setPixelRatio(1);
       const size = 360;
       renderer.setSize(square ? size : Math.round(size * 0.9), size, false);
-      renderer.render(scene, cam);
+      render(cam);
       const url = canvas.toDataURL(square ? "image/png" : "image/webp", 0.9);
       renderer.setPixelRatio(ratio);
       resize();

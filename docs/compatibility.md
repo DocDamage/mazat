@@ -55,3 +55,24 @@ Tested locally on Windows with an RTX 4090 on 16 December 2026. Each engine load
 | Unity 6000.3.12f1 + URP 17.3.0 + [UniVRM 0.131.5](https://github.com/vrm-c/UniVRM/releases/tag/v0.131.5) | Pass. Humanoid Animator, 57 blend shapes and supported VRM10/Universal Render Pipeline/MToon10 shaders on 16 of 16 active slots for Akane and 15 of 15 for Chibi. | Use the VRM 1.0 package. The first batch camera readback had a cyan cast. A warm-up render before readback resolved it. Inspect hair lines at game resolution. Check that the MToon outline pass is enabled. |
 | Godot 4.6.3 Forward+ Vulkan + [godot-vrm e15199f](https://github.com/V-Sekai/godot-vrm/tree/e15199f) | Pass with stock add-ons and the Mazat companion. Three mesh instances, one skeleton, 57 blend shapes, 16 of 16 and 15 of 15 MToon surfaces. | Keep the companion enabled for reimport. Hair linework is particularly visible on Chibi. |
 | Unreal 5.5.4 D3D12 + [VRM4U v1.2026.12.11](https://github.com/ruyo/VRM4U/releases/tag/v1.2026.12.11) | Pass using the editor importer, including save and reopen. Skeletal meshes, skeletons, 29 material instances and 49 textures for Akane, 15 and 19 for Chibi. Lit parents included opaque, translucent and two-sided variants. | Explicitly select **MToon Lit**. Auto selected **MToon Unlit**. Fix capture gamma before grading. The post-process animation blueprint stayed attached. |
+
+## Soft-tissue motion
+
+Anatomical definition is geometry. It bakes into the VRM and looks the same in every app. Soft-tissue dynamics is a simulation that runs in the Mazat editor. VRM 1.0 has no place for most of its controls.
+
+| Setting | In the project | In the exported VRM |
+| --- | --- | --- |
+| Anatomical definition | Saved | Baked into the mesh on Anime and PS2 |
+| Breast motion, Simulated | Saved | Existing `J_Sec_L_Bust` and `J_Sec_R_Bust` springs get an approximate stiffness and drag for each side |
+| Breast motion, VRM springs | Saved | The rig's original springs, unchanged |
+| Breast motion, Off | Saved | Those springs are removed |
+| Glutes motion | Saved | No motion. The rigs have no gluteal bones and Mazat does not add any |
+| Mass, stiffness, attachment, damping, intensity | Saved | Folded into the two spring values above, for breasts only |
+| All other controls | Saved | Not portable. VRM springs have no equivalent |
+
+- The complete settings travel as `asset.extras.mazatSoftTissue`. Mazat reads them when it opens that VRM. Other apps ignore them.
+- VRM gravity stays at zero because the modelled shape already hangs in gravity. Spring gravity would pull it down at rest.
+- The editor moves vertices instead of bones, so humanoid animation is unaffected. While Breast motion is Simulated or Off, the preview holds the bust joints still so that the two systems never add up.
+- Collision response covers left against right and the body behind. Arms, hands and held items do not push the tissue.
+- Chibi characters have no anatomical definition or soft-tissue motion. Opened VRMs replay settings they carry but cannot be edited.
+- The Three.js integration kit does not include the simulation. It plays the exported springs.

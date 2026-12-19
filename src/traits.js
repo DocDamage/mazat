@@ -28,6 +28,11 @@ export const wingModes = {
   flap: "Flap",
   glide: "Glide",
 };
+// Either hand can hold any of these. weapon is the right hand, offhand the left.
+const held = { sword: "Sword", wand: "Wand", pistol: "Pistol", shield: "Shield" };
+export const heldSlots = { right: "weapon", left: "offhand" };
+export const traitImage = (key, value) =>
+  "pieces/" + (key === "offhand" ? "weapon" : key) + "-" + value + ".webp";
 export const traits = {
   ears: {
     deer: "Deer",
@@ -68,6 +73,8 @@ export const traits = {
     dragon: "Dragon",
     ...Object.fromEntries(labWings.map((s) => [s.id, s.label])),
   },
+  weapon: held,
+  offhand: held,
 };
 export const enabled = (v) => !!v && v !== "none";
 export function validateTraits(p) {

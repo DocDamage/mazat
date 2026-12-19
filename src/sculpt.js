@@ -1,6 +1,7 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { stream, syncBounds } from "./fit.js";
 import { sculptSettings } from "./physiques.js";
+import { seatWeapons } from "./weapons.js";
 import { restoreWings, seatWings, wingSource } from "./wings.js";
 
 const bell = (d, w) => Math.exp(-(d * d) / (w * w));
@@ -9,6 +10,77 @@ function smooth(x, a, b) {
   return u * u * (3 - 2 * u);
 }
 
+// Where a top hangs over trousers or shorts, move the cloth with the bottoms
+// beneath it. Trousers hold their front panel to the hips, so a hem that follows
+// the thighs would sink behind it when the legs cross.
+export function followBottoms(model) {
+  const { doc } = model;
+  const body = doc.nodes.find((n) => n.name === "Body" && n.mesh != null);
+  const parts = doc.meshes[body.mesh].primitives.map((p) => ({
+    fabric: doc.materials[p.material].extras?.mazatFabric,
+    pos: stream(model, p.attributes.POSITION),
+    joints: stream(model, p.attributes.JOINTS_0),
+    weights: stream(model, p.attributes.WEIGHTS_0),
+    prim: p,
+  }));
+  // Skirts share their own thigh blend with the top.
+  if (parts.some((p) => p.fabric?.skirt)) return;
+  const points = (p) => [...new Set(stream(model, p.prim.indices))];
+  const bottoms = parts
+    .filter((p) => p.fabric?.slot === "Bottoms")
+    .map((p) => ({ ...p, points: points(p) }));
+  if (!bottoms.length) return;
+  let low = Infinity,
+    high = -Infinity;
+  for (const { pos, points } of bottoms)
+    for (const i of points) {
+      low = Math.min(low, pos[3 * i + 1]);
+      high = Math.max(high, pos[3 * i + 1]);
+    }
+  const spread = 2 * 0.037 ** 2;
+  for (const { pos, joints, weights, ...top } of parts) {
+    if (top.fabric?.slot !== "Tops") continue;
+    for (const i of points(top)) {
+      const x = pos[3 * i],
+        y = pos[3 * i + 1],
+        z = pos[3 * i + 2];
+      if (y > high + 0.02 || y < low - 0.12) continue;
+      // Average over nearby cloth so the two trouser legs don't split the hem.
+      const under = new Map();
+      let total = 0,
+        nearest = Infinity;
+      for (const b of bottoms)
+        for (const j of b.points) {
+          const d =
+            (b.pos[3 * j] - x) ** 2 +
+            (b.pos[3 * j + 1] - y) ** 2 +
+            (b.pos[3 * j + 2] - z) ** 2;
+          nearest = Math.min(nearest, d);
+          const w = Math.exp(-d / spread);
+          if (w < 1e-9) continue;
+          total += w;
+          for (let k = 4 * j; k < 4 * j + 4; k++)
+            if (b.weights[k])
+              under.set(b.joints[k], (under.get(b.joints[k]) ?? 0) + w * b.weights[k]);
+        }
+      if (!total) continue;
+      const amount =
+        smooth(y, high + 0.02, high - 0.06) * smooth(Math.sqrt(nearest), 0.12, 0.07);
+      if (!amount) continue;
+      const mix = new Map();
+      for (const [joint, w] of under) mix.set(joint, (amount * w) / total);
+      for (let k = 4 * i; k < 4 * i + 4; k++)
+        if (weights[k])
+          mix.set(joints[k], (mix.get(joints[k]) ?? 0) + (1 - amount) * weights[k]);
+      const strongest = [...mix].sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const sum = strongest.reduce((a, [, w]) => a + w, 0);
+      for (let k = 0; k < 4; k++) {
+        joints[4 * i + k] = strongest[k]?.[0] ?? 0;
+        weights[4 * i + k] = (strongest[k]?.[1] ?? 0) / sum;
+      }
+    }
+  }
+}
 // In a deep hip bend the front hem needs to travel with the thighs. Stock
 // skirts are weighted mostly to the pelvis here. Keep the waistband, seams,
 // sleeve ends and bones outside the hip/leg group on their original weights.
@@ -176,14 +248,16 @@ export function resculpt(model, source, body, settings) {
         doc.extensions.VRMC_vrm.humanoid.humanBones[k].node
       ].translation = source.joints[i]),
   );
-  doc.skins.forEach((s, i) => bindMatrices(model, s).set(source.binds[i]));
+  // A weapon joins after the source is saved and reseats itself below.
+  source.binds.forEach((bind, i) => bindMatrices(model, doc.skins[i]).set(bind));
   restoreWings(model, source.wings);
   sculpt(model, body, settings);
+  seatWeapons(model);
 }
 
 // Resolve the rig's T-pose, including the clavicles' original rotations.
 // The skin, attachments and every inverse bind must see the same joint move.
-function frame(model) {
+export function frame(model) {
   const { doc } = model;
   const bones = doc.extensions.VRMC_vrm.humanoid.humanBones;
   const world = [],
@@ -222,6 +296,7 @@ function frame(model) {
           .toArray();
       }
     for (const skin of doc.skins) {
+      if (/^Weapon (Left|Right)$/.test(skin.name)) continue;
       const matrices = bindMatrices(model, skin);
       skin.joints.forEach((i, j) => {
         if (moved.has(i))
@@ -238,6 +313,7 @@ function frame(model) {
     wrist: at("leftHand"),
     hip: at("leftUpperLeg"),
     knee: at("leftLowerLeg"),
+    ankle: at("leftFoot"),
     shift,
   };
 }
@@ -265,7 +341,31 @@ function field(rig, male, values) {
     seat = v("seat", 0.68),
     thighs = v("thighs", 0.67),
     calves = v("calves", 0.66);
-  const definition = v("definition");
+  const definition = v("definition"),
+    abs = v("abs"),
+    pecs = v("pecs"),
+    lats = v("lats");
+  const sulcus = v("sulcus"),
+    underfold = v("underfold"),
+    rootWidth = v("rootWidth"),
+    rootHeight = v("rootHeight"),
+    cleft = v("cleft"),
+    cleftWidth = 0.015 + 0.007 * v("cleftWidth"),
+    gluteShape = v("gluteShape"),
+    seatFold = v("seatFold"),
+    softness = v("softness"),
+    asymmetry = v("asymmetry");
+  // Left is +X. Each side adds to the shared volume, within the slider's reach.
+  const uneven = (left, right, shared, lo) =>
+    [1, -1].map((side) => {
+      const own = 0.5 * v(side > 0 ? left : right) + 0.16 * side * asymmetry;
+      return Math.max(-lo, Math.min(1.25, shared + own)) - shared;
+    });
+  const bustSides = uneven("bustLeft", "bustRight", bust, 0.75),
+    seatSides = uneven("seatLeft", "seatRight", seat, 0.68);
+  // Softer contours spread a crease over more of the surface and flatten it.
+  const spreadOut = 1 + 0.7 * softness,
+    relief = 1 - 0.35 * softness;
   const stance = 0.009 * hips + 0.005 * thighs;
   const { arm, elbow, wrist, hip, knee } = rig;
   const scale = arm.y / 0.94;
@@ -281,6 +381,10 @@ function field(rig, male, values) {
       Z = z;
     const fabric =
       slot === "Tops" || slot === "Outerwear" || slot === "Onepiece";
+    const right = x < 0 ? 1 : 0;
+    // Fabric dips only partway into a crease, so skin stays beneath it.
+    const dip =
+      slot === "Skirt" ? 0 : fabric || slot === "Bottoms" ? 0.3 : 1;
     if (t < 0.84) {
       // Shift the leg axes with the pelvis, then build the quads and calves
       // around those axes. Preserve the inner seam, ankle and shoe shape.
@@ -308,8 +412,37 @@ function field(rig, male, values) {
         trunk *
         ((z - 0.003) * (0.08 * hips * pelvis + 0.211 * thighs * quad) +
           (z + 0.004) * 0.245 * calves * calf -
-          0.034 * seat * glute * smooth(z, 0.023, -0.081) +
+          0.034 *
+            (seat + seatSides[right] * smooth(a, 0, 0.03)) *
+            glute *
+            smooth(z, 0.023, -0.081) +
           0.006 * thighs * quad * smooth(z, 0.024, 0.072));
+      const rear = smooth(z, 0, -0.07) * trunk;
+      if (rear) {
+        // Creases deepen with the glutes around them.
+        const fullness = (0.75 + 0.25 * seat) * relief;
+        const crest = smooth(t, 0.6, 0.634) * smooth(t, 0.728, 0.684);
+        Z +=
+          rear *
+          cleft *
+          fullness *
+          dip *
+          0.015 *
+          bell(a, cleftWidth * spreadOut) *
+          crest;
+        X += rear * gluteShape * 0.005 * bell(a - 0.055, 0.042) * crest;
+        Z -= rear * gluteShape * 0.006 * bell(a - 0.078, 0.042) * glute;
+        // The fold sits where the thigh begins, under a slightly fuller edge.
+        const along = bell(a - 0.078, 0.046);
+        Z +=
+          rear *
+          seatFold *
+          fullness *
+          along *
+          (dip * 0.008 * bell(t - 0.604, 0.013 * spreadOut) -
+            0.004 * bell(t - 0.63, 0.017 * spreadOut));
+        Y += rear * asymmetry * (right ? -1 : 1) * 0.004 * along * glute;
+      }
       if (slot === "Skirt") {
         // A continuous panel spans both legs. Distribute added width
         // across the full panel to preserve the spacing of the pleats.
@@ -363,6 +496,22 @@ function field(rig, male, values) {
         taper *
         ((z - 0.033) * (0.205 * waist * mid + 0.105 * ribs * rib) +
           0.023 * back * lat * (smooth(z, -0.09, 0.01) - 1));
+      if (abs) {
+        // Two raised columns between the ribs and the navel, tapering below.
+        // Fabric rides over them without the groove, so skin stays beneath it.
+        const column = smooth(a, 0.064, 0.034) * (fabric ? 1 : smooth(a, -0.012, 0.02));
+        Z +=
+          taper * front * abs * 0.009 * column * smooth(t, 0.672, 0.735) * smooth(t, 0.832, 0.8);
+      }
+      if (lats) {
+        // Plates over the shoulder blades that widen the back into a V. Bare
+        // skin keeps a channel along the spine, and fabric bridges it.
+        const rear = smooth(z, 0.008, -0.04) * trunk;
+        const plate =
+          smooth(t, 0.752, 0.845) * smooth(t, 0.95, 0.895) * smooth(a, 0.185, 0.12);
+        Z -= rear * plate * lats * 0.013 * (fabric ? 1 : smooth(a, -0.004, 0.034));
+        X += taper * side * (1 - pit) * lats * 0.009 * bell(t - 0.852, 0.052);
+      }
       if (male) {
         // Broad chest planes with a soft lower edge and central sternum.
         const pec =
@@ -375,6 +524,15 @@ function field(rig, male, values) {
         const depth = chest * pec * (0.016 + 0.006 * crease);
         Z += muscle * depth;
         X += taper * side * chest * bell(t - 0.89, 0.049) * 0.006;
+        // A squarer plate with a firm lower shelf, parted at the breastbone.
+        Z +=
+          muscle *
+          pecs *
+          0.011 *
+          smooth(a, 0.142, 0.085) *
+          (fabric ? 1 : smooth(a, -0.008, 0.026)) *
+          smooth(t, 0.83, 0.86) *
+          smooth(t, 0.94, 0.878);
         const cuts = (fabric ? 0.22 : 1) * definition * muscle;
         Z +=
           cuts *
@@ -392,13 +550,42 @@ function field(rig, male, values) {
           smooth(z, 0.007, 0.114) *
           taper;
         const spread = smooth(a, 0, 0.051);
-        X += dome * spread * (0.015 * bust + 0.011 * split);
-        Y += dome * (0.015 * lift + (0.012 * bust * (t - 0.86)) / 0.033);
+        const full = bust + bustSides[right] * smooth(a, 0, 0.034);
+        X += dome * spread * (0.015 * full + 0.011 * split);
+        Y +=
+          dome *
+          (0.015 * lift +
+            (0.012 * full * (t - 0.86)) / 0.033 +
+            0.005 * asymmetry * (right ? -1 : 1) * spread);
         Z +=
           dome *
-          (0.038 * bust +
+          (0.038 * full +
             (0.006 * lift * (t - 0.858)) / 0.039 +
             (0.006 * split * (a - 0.055)) / 0.05);
+        // The root is the outline on the rib cage, wider than the dome.
+        const root = bell(t - 0.858, 0.06) * bell(a - 0.072, 0.09) * front * taper;
+        X += root * spread * 0.01 * rootWidth;
+        Z += root * 0.006 * rootWidth * bell(a - 0.11, 0.045);
+        Y += root * smooth(z, 0.135, 0.05) * 0.013 * rootHeight;
+        // Creases follow the volume, lift and spacing around them.
+        const fullness = (0.7 + 0.3 * bust) * relief;
+        const valley =
+          smooth(t, 0.822, 0.852) * smooth(t, 0.93, 0.886) * front * taper;
+        Z +=
+          sulcus *
+          fullness *
+          valley *
+          (0.0035 * bell(a - 0.04, 0.022) -
+            dip * 0.011 * bell(a, 0.016 * (1 + 0.3 * split) * spreadOut));
+        const fold = t - (0.814 + 0.009 * lift + 0.007 * rootHeight);
+        Z +=
+          underfold *
+          fullness *
+          bell(a - 0.07 - 0.008 * split, 0.052 * (1 + 0.15 * rootWidth)) *
+          front *
+          taper *
+          (0.004 * bell(fold - 0.026, 0.017 * spreadOut) -
+            dip * 0.007 * bell(fold, 0.0125 * spreadOut));
       }
       const collar =
         smooth(t, 0.878, 0.951) * smooth(t, 1.012, 0.963) * bell(a, 0.081);

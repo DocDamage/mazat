@@ -3,6 +3,8 @@ import { Quaternion } from "three";
 import { still } from "./motion.js";
 import { wingModes } from "./traits.js";
 import { wingRig } from "./wings.js";
+import { weaponClearance } from "./clearance.js";
+import { fingerBones, gripLabels, gripPose } from "./grips.js";
 const maleIdle = "studio-243"; // Change wait m
 const automatic = ["relaxed", "happy", "surprised", "sad", "angry"];
 const catalog = globalThis.document?.documentElement?.matches("[data-import-only]")
@@ -37,7 +39,7 @@ const q = new Quaternion(),
   neutral = new Quaternion(),
   following = new Quaternion(),
   basis = new Quaternion();
-export function playback() {
+export function playback(failed = () => {}) {
   let model,
     clip,
     track = [],
@@ -52,6 +54,7 @@ export function playback() {
     blink,
     time = 0,
     elapsed = 0,
+    snaps = 0,
     next = 4,
     activeMorph,
     wings,
@@ -61,6 +64,66 @@ export function playback() {
     wingBlend = 1,
     wingSeq = 0,
     wingsReady = Promise.resolve();
+  // Grips replace the clip's finger poses, one hand at a time. A held item
+  // closes its hand until another pose is chosen.
+  const hands = {
+    left: { chosen: null, bones: [] },
+    right: { chosen: null, bones: [] },
+  };
+  let held = {};
+  // Arm adjustments that keep a weapon off the body, solved once per clip.
+  let clearance, adjust;
+  const gripFor = (side) =>
+    hands[side].chosen ?? held[side]?.grip ?? "animation";
+  function bindHands() {
+    held = {};
+    model.scene.traverse((o) => {
+      const item = o.userData?.mazatWeapon;
+      if (item) held[item.hand] ??= item;
+    });
+    for (const side of ["left", "right"]) {
+      const hand = hands[side];
+      hand.bones = fingerBones(side).map((k) => [
+        k,
+        model.humanoid.getNormalizedBoneNode(k),
+      ]);
+      hand.from = null;
+      aimHand(side);
+    }
+  }
+  function aimHand(side) {
+    const id = gripFor(side);
+    hands[side].pose = Object.hasOwn(gripLabels, id) 
+      ? held[side]?.grip === id
+        ? gripPose(id, side, held[side].curl, held[side].thumb)
+        : gripPose(id, side)
+      : null;
+  }
+  function setGrip(side, id) {
+    const hand = hands[side];
+    hand.chosen = id;
+    hand.from = hand.bones.map(([, bone]) => bone?.quaternion.clone());
+    hand.blend = 0;
+    aimHand(side);
+  }
+  function poseHands(dt) {
+    for (const hand of Object.values(hands)) {
+      if (!hand.pose && !hand.from) continue;
+      if (hand.from) hand.blend = Math.min(1, hand.blend + dt / 0.25);
+      const u = hand.from ? hand.blend * hand.blend * (3 - 2 * hand.blend) : 1;
+      hand.bones.forEach(([name, bone], i) => {
+        if (!bone) return;
+        // Without a grip, ease back to the clip, or to straight fingers when
+        // the clip has none.
+        if (hand.pose) q.copy(hand.pose.get(name));
+        else if (clip?.bones.includes(name)) q.copy(bone.quaternion);
+        else q.identity();
+        if (hand.from) bone.quaternion.copy(hand.from[i]).slerp(q, u);
+        else bone.quaternion.copy(q);
+      });
+      if (hand.blend === 1) hand.from = null;
+    }
+  }
   // Flight modes drive the wing bones before the springs update. Switching
   // crossfades from the current pose.
   function bindWings() {
@@ -128,6 +191,7 @@ export function playback() {
     });
   }
   function resetPose() {
+    snaps++;
     if (!model) return;
     model.humanoid.resetNormalizedPose();
     model.expressionManager?.resetValues();
@@ -136,6 +200,8 @@ export function playback() {
       const arm = model.humanoid.getNormalizedBoneNode(side + "UpperArm");
       if (arm) arm.rotation.z = tPose ? 0 : (side === "left" ? -1 : 1) * 0.86;
     }
+    clearance?.keep();
+    if (!tPose) poseHands(1);
     model.humanoid.update();
     model.expressionManager?.update();
     if (tPose) restWings();
@@ -148,6 +214,7 @@ export function playback() {
     activeMorph = null;
   }
   function bind() {
+    adjust = undefined;
     track =
       clip?.bones.map((k) => model?.humanoid.getNormalizedBoneNode(k)) || [];
   }
@@ -173,7 +240,10 @@ export function playback() {
       resetPose();
     } catch (e) {
       console.warn(e);
-      if (token === seq) clip = null;
+      if (token !== seq) return;
+      // Keep the last clip playing, and let the picker show that one again.
+      selected = clip?.id;
+      failed();
     }
   }
   function setModel(value, chibi = false) {
@@ -183,7 +253,7 @@ export function playback() {
     activeMorph = null;
     if (!model) {
       track = [];
-      wings = null;
+      wings = clearance = null;
       return;
     }
     model.scene.traverse((o) => {
@@ -196,46 +266,57 @@ export function playback() {
     rest = model.humanoid.getNormalizedBoneNode("hips")?.position.clone();
     bind();
     bindWings();
+    bindHands();
+    model.humanoid.resetNormalizedPose();
+    clearance = weaponClearance(model);
     resetPose();
+  }
+  function poseClip(at) {
+    clearance?.restore();
+    const stride = (track.length + Number(clip.offset)) * 4;
+    const f = clip.duration
+      ? ((at % clip.duration) / clip.duration) * (clip.frames - 1)
+      : 0;
+    const a = Math.floor(f) * stride,
+      b = Math.min(a + stride, clip.data.length - stride),
+      u = f % 1;
+    for (let i = 0; i < track.length; i++) {
+      const joint = track[i];
+      if (joint) {
+        joint.quaternion
+          .fromArray(clip.data, a + i * 4)
+          .slerp(q.fromArray(clip.data, b + i * 4), u);
+        // The default crossed stance closes the gap between oversized shoes.
+        // Ease back to parallel legs and leave the sleeves a little clearance.
+        if (compact && clip.id === "kawaii-idle-01") {
+          const bone = clip.bones[i];
+          const side = bone.startsWith("left") ? 1 : -1;
+          if (/Leg$|Foot$|Toes$/.test(bone))
+            joint.quaternion.slerp(neutral, 0.67);
+          if (bone.endsWith("UpperArm")) joint.rotation.z += side * 0.104;
+          if (bone.endsWith("Hand")) joint.rotateX(-0.38);
+        }
+      }
+    }
+    if (clip.offset && rest && clip.bones[0] === "hips") {
+      const j = track.length * 4 + 1;
+      track[0].position.y =
+        rest.y +
+        (compact ? 0.68 : 1) *
+          (clip.data[a + j] * (1 - u) + clip.data[b + j] * u);
+    }
   }
   function frame(dt) {
     if (!model || paused || tPose) return;
     time += dt;
     elapsed += dt;
     if (clip) {
-      const stride = (track.length + Number(clip.offset)) * 4;
-      const f = clip.duration
-        ? ((time % clip.duration) / clip.duration) * (clip.frames - 1)
-        : 0;
-      const a = Math.floor(f) * stride,
-        b = Math.min(a + stride, clip.data.length - stride),
-        u = f % 1;
-      for (let i = 0; i < track.length; i++) {
-        const joint = track[i];
-        if (joint) {
-          joint.quaternion
-            .fromArray(clip.data, a + i * 4)
-            .slerp(q.fromArray(clip.data, b + i * 4), u);
-          // The default crossed stance closes the gap between oversized shoes.
-          // Ease back to parallel legs and leave the sleeves a little clearance.
-          if (compact && clip.id === "kawaii-idle-01") {
-            const bone = clip.bones[i];
-            const side = bone.startsWith("left") ? 1 : -1;
-            if (/Leg$|Foot$|Toes$/.test(bone))
-              joint.quaternion.slerp(neutral, 0.67);
-            if (bone.endsWith("UpperArm")) joint.rotation.z += side * 0.104;
-            if (bone.endsWith("Hand")) joint.rotateX(-0.38);
-          }
-        }
-      }
-      if (clip.offset && rest && clip.bones[0] === "hips") {
-        const j = track.length * 4 + 1;
-        track[0].position.y =
-          rest.y +
-          (compact ? 0.68 : 1) *
-            (clip.data[a + j] * (1 - u) + clip.data[b + j] * u);
-      }
+      if (clearance && adjust === undefined)
+        adjust = clearance.solve(poseClip, clip.duration);
+      poseClip(time);
+      if (clearance && adjust) clearance.apply(adjust, time);
     }
+    poseHands(dt);
     const ex = model.expressionManager;
     clearMorph();
     if (ex) {
@@ -276,10 +357,14 @@ export function playback() {
     clip = null;
     wingMode = wings?.info.pose;
     wingChosen = false;
+    for (const side of ["left", "right"]) {
+      hands[side].chosen = hands[side].from = null;
+      if (model) aimHand(side);
+    }
     resetPose();
     load(body === "Male" ? maleIdle : "kawaii-idle-01");
   }
-  function panel(el, sync) {
+  function panel(el, sync, items = []) {
     el.replaceChildren();
     function resume() {
       paused = tPose = false;
@@ -352,6 +437,17 @@ export function playback() {
           wingMode,
           setWingMode,
         );
+      for (const [side, label] of [
+        ["right", "Right hand pose"],
+        ["left", "Left hand pose"],
+      ])
+        if (hands[side].bones.some(([, bone]) => bone))
+          select(
+            label,
+            [["animation", "From animation"], ...Object.entries(gripLabels)],
+            gripFor(side),
+            (id) => setGrip(side, id),
+          );
       const presets = (model?.expressionManager?.expressions || []).map((e) => [
         e.expressionName,
         e.expressionName.replace(/^./, (c) => c.toUpperCase()),
@@ -387,6 +483,17 @@ export function playback() {
       toggle.append(t("Blink"), input);
       el.append(toggle);
     });
+    for (const item of items) {
+      const label = document.createElement("h3");
+      label.textContent = t(item.label);
+      const s = document.createElement("select");
+      s.className = "material";
+      s.setAttribute("aria-label", t(item.label));
+      for (const [id, text] of item.choices) s.append(new Option(t(text), id));
+      s.value = item.current;
+      s.onchange = () => item.choose(s.value);
+      el.append(label, s);
+    }
     const h = document.createElement("p");
     h.textContent = t("Preview only");
     el.append(h);
@@ -398,6 +505,8 @@ export function playback() {
     reset,
     paused: () => paused || tPose,
     tpose: () => tPose,
+    // Counts pose jumps, so secondary motion can tell them from movement.
+    snaps: () => snaps,
     toggle() {
       paused = !(paused || tPose);
       tPose = false;

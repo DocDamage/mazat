@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 import { studioLights, applyMazatStyle } from "./loader.mjs";
 import { readAvatar } from "../avatar.js";
-import { shadingFor } from "../shading.js";
+import { lightings } from "../shading.js";
 import { t } from "../i18n.js";
 import install from "./integrate.py?raw";
 import godot from "./godot.gd?raw";
@@ -67,6 +67,10 @@ const clipGuide = `
 ## Wing clips
 
 Models with wings carry glTF clips named Wings Folded, Wings Open, Wings Flap and Wings Glide. manifest.json lists each model's clips. They key only the Wing_* bones, loop seamlessly and can play over body animation on a separate layer. Spring bones on the feather and membrane tips follow on their own. Godot imports the clips into the model's AnimationPlayer and the Mazat companion marks them as loops. If another importer drops glTF clips, open the Blender preview .blend, where each clip is an action, and export them from there.
+
+## Held weapons
+
+Held items hang from a Weapon_R or Weapon_L socket bone under the hand, with a glTF clip named Weapon Grip Right or Weapon Grip Left. Each clip keys only that hand's fingers, so play it over body animation on a masked layer to close the hand. Hide the Weapon Right or Weapon Left mesh, or parent your own prop to the socket, to swap it. Each socket's +Y axis points out past the thumb and +X away from the forearm. +Z points out of the back of the right hand and into the left palm. Mazat's editor keeps items off the body in its own previews only, so check your animations for overlap.
 `;
 
 function guide(target, models) {
@@ -199,11 +203,11 @@ export async function buildKit(engine, items, progress) {
           .slice(0, 30)
           .replace(/^_+|_+$/g, "") || "Avatar";
       const id = "M_" + slug + "_" + sha256.slice(0, 12);
-      const {
-        azimuth = 31,
-        elevation = 41,
-        intensity = 100,
-      } = recipe ? (shadingFor(recipe) ?? {}) : {};
+      // Engine scenes use the single classic key, aimed as the project says.
+      const { azimuth, elevation, intensity } = {
+        ...lightings.Classic,
+        ...recipe?.shading,
+      };
       const light = { azimuth, elevation, intensity };
       models.push({
         id,

@@ -15,6 +15,7 @@ import { compose, editableParts, imageAt } from "../src/compose.js";
 import { readAvatar } from "../src/avatar.js";
 import { fitBrows, stream } from "../src/fit.js";
 import { loadRig } from "../src/rig.js";
+import { fromTemplate } from "../src/templates.js";
 
 const load = async (name) =>
   new Uint8Array(
@@ -366,4 +367,43 @@ test("all library brow textures fit inside each rig's brow triangles", async () 
       assert.ok(visible.every((i) => covered[i]), rig + " crops brow " + style);
     }
   }
+});
+
+test("a top hanging over trousers moves with their front panel", async () => {
+  await Promise.all(
+    [
+      ["Tops-007", "Bottoms-004"],
+      ["Tops-009", "Bottoms-010"],
+    ].map(async ([Tops, Bottoms]) => {
+      const recipe = fromTemplate("mika");
+      const model = readAvatar(
+        await compose({ ...recipe, build: "Sculpt", wear: { ...recipe.wear, Tops, Bottoms } }, lib, load),
+      );
+      const { doc } = model;
+      const body = doc.nodes.find((n) => n.name === "Body");
+      const { joints } = doc.skins[body.skin];
+      const hips = joints.indexOf(doc.extensions.VRMC_vrm.humanoid.humanBones.hips.node);
+      // Average pelvis influence on the cloth in front of the fly.
+      const pelvis = (slot) => {
+        let sum = 0,
+          count = 0;
+        for (const { attributes: a, indices, material } of doc.meshes[body.mesh].primitives) {
+          if (doc.materials[material].extras?.mazatFabric?.slot !== slot) continue;
+          const [pos, ids, weights] = [a.POSITION, a.JOINTS_0, a.WEIGHTS_0].map((i) => stream(model, i));
+          for (const i of new Set(stream(model, indices))) {
+            const [x, y, z] = pos.subarray(3 * i, 3 * i + 3);
+            if (Math.abs(x) > 0.05 || y < 0.79 || y > 0.87 || z < 0.06) continue;
+            const on = [0, 1, 2, 3].map((k) => weights[4 * i + k]);
+            assert.ok(Math.abs(on.reduce((s, w) => s + w) - 1) < 1e-3);
+            count++;
+            on.forEach((w, k) => (sum += ids[4 * i + k] === hips ? w : 0));
+          }
+        }
+        assert.ok(count, slot);
+        return sum / count;
+      };
+      const gap = pelvis("Bottoms") - pelvis("Tops");
+      assert.ok(Math.abs(gap) < 0.2, `${Tops} over ${Bottoms}: ${gap}`);
+    }),
+  );
 });
