@@ -290,5 +290,21 @@
   "Relaxed stance": "リラックス",
   "Unarmed guard": "素手の構え",
   "Waiting": "待機",
-  "Confident": "自信"
+  "Confident": "自信",
+  "Crowd idle": "群衆の待機",
+  "Blacksmith": "鍛冶屋",
+  "Archer": "弓兵",
+  "Combat ready": "戦闘態勢",
+  "Dagger ready": "短剣の構え",
+  "Guard": "衛兵",
+  "Looter": "略奪者",
+  "Mage": "魔法使い",
+  "Elder": "老人",
+  "Hands tied": "手を縛られて",
+  "Seated": "着席",
+  "Shopkeeper": "店主",
+  "Sword ready": "剣の構え",
+  "Tavern patron": "酒場の客",
+  "Thief": "盗賊",
+  "Zombie": "ゾンビ"
 }

@@ -197,7 +197,9 @@ export function playback() {
           }
           root = groups.get(group);
         }
-        root.append(new Option(t(text), id));
+        // Numbered duplicates ("Crowd idle · 2") share their base label's translation.
+        const [, base, number = ""] = text.match(/^(.*?)( · \d+)?$/);
+        root.append(new Option(t(base) + number, id));
       }
       s.value = current;
       s.onchange = () => {
@@ -216,7 +218,7 @@ export function playback() {
           .replace(/^./, (c) => c.toUpperCase());
         const n = (names.get(name) || 0) + 1;
         names.set(name, n);
-        const group = x.id.startsWith("kawaii")
+        const stockGroup = x.id.startsWith("kawaii")
           ? "Kawaii"
           : /Hand /.test(name) && name.startsWith("L ")
             ? "Hand poses"
@@ -227,6 +229,11 @@ export function playback() {
                 : /walk|run|stroll/i.test(name)
                   ? "Locomotion"
                   : "Studio";
+        const group = x.id.startsWith("npc-")
+          ? "Character idles"
+          : x.id.startsWith("crowd-")
+            ? "Crowd idles"
+            : stockGroup;
         return [x.id, name + (n > 1 ? " · " + n : ""), group];
       });
       if (motions.length) select("Animation", motions, selected, load);

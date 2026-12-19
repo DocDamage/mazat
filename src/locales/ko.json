@@ -290,5 +290,21 @@
   "Relaxed stance": "편한 자세",
   "Unarmed guard": "맨손 방어",
   "Waiting": "대기",
-  "Confident": "자신감"
+  "Confident": "자신감",
+  "Crowd idle": "군중 대기",
+  "Blacksmith": "대장장이",
+  "Archer": "궁수",
+  "Combat ready": "전투 태세",
+  "Dagger ready": "단검 자세",
+  "Guard": "경비병",
+  "Looter": "약탈자",
+  "Mage": "마법사",
+  "Elder": "노인",
+  "Hands tied": "손이 묶임",
+  "Seated": "앉은 자세",
+  "Shopkeeper": "상점 주인",
+  "Sword ready": "검 자세",
+  "Tavern patron": "선술집 손님",
+  "Thief": "도둑",
+  "Zombie": "좀비"
 }

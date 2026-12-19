@@ -173,6 +173,6 @@ Report before and after counts, file sizes, output paths, comparison renders and
   ],
   license: [
     "License & credits",
-    `<p>Mazat code, documentation and the three generated command-line robot samples are available under MIT. The character library, motion clips, third-party resources, imported models, artwork and trademarks have separate terms. Check each model’s terms before distributing your game.</p><p>Canopy Walk uses the procedural park from GameFeelings Test. The original radio, reference materials and animation packs are excluded.</p><p><a id="notices">Third-party notices</a></p><pre id="legal"></pre>`,
+    `<p>Mazat code, documentation and the three generated command-line robot samples are available under MIT. The character library, motion clips, third-party resources, imported models, artwork and trademarks have separate terms. Check each model’s terms before distributing your game.</p><p>The Character idles and Crowd idles in the Motion tab come from the Free Animation Pack by Animaster Studio and 59 Crowd Idle Motion capture animations by Vernac Studios, shared under CC BY 4.0. They were retargeted to the VRM skeleton, resampled and looped for Mazat. The third-party notices list each clip and its source.</p><p>Canopy Walk uses the procedural park from GameFeelings Test. The original radio, reference materials and animation packs are excluded.</p><p><a id="notices">Third-party notices</a></p><pre id="legal"></pre>`,
   ],
 };

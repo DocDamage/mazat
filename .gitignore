@@ -13,6 +13,7 @@ Thumbs.db
 *.vroid*
 !/public/library/items/*.vroidcustomitem
 *.blend*
+!/art/**/*.blend
 !/public/library/stock/data/blendshapevalueset/*.blendshapevalueset
 *.avatar.json
 *.zip

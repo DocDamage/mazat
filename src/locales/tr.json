@@ -290,5 +290,21 @@
   "Relaxed stance": "Rahat duruş",
   "Unarmed guard": "Silahsız savunma",
   "Waiting": "Bekleme",
-  "Confident": "Özgüven"
+  "Confident": "Özgüven",
+  "Crowd idle": "Kalabalıkta bekleme",
+  "Blacksmith": "Demirci",
+  "Archer": "Okçu",
+  "Combat ready": "Savaşa hazır",
+  "Dagger ready": "Hançer hazır",
+  "Guard": "Muhafız",
+  "Looter": "Yağmacı",
+  "Mage": "Büyücü",
+  "Elder": "Yaşlı",
+  "Hands tied": "Elleri bağlı",
+  "Seated": "Oturan",
+  "Shopkeeper": "Dükkâncı",
+  "Sword ready": "Kılıç hazır",
+  "Tavern patron": "Meyhane müşterisi",
+  "Thief": "Hırsız",
+  "Zombie": "Zombi"
 }

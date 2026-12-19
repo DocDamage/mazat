@@ -1,0 +1,83 @@
+{
+ "source": "animaster-free-animation-pack/extracted/Free Animation Pack_Fbx",
+ "output": "public/library/motion",
+ "index": "public/library/motion/index.json",
+ "maxSeconds": 20,
+ "clips": [
+  {
+   "file": "A_Blacksmith_heavy_sword_idle.fbx",
+   "id": "npc-blacksmith",
+   "label": "Blacksmith"
+  },
+  {
+   "file": "A_Bow_holding_idle_look_around.fbx",
+   "id": "npc-archer",
+   "label": "Archer"
+  },
+  {
+   "file": "A_Combat_idle.fbx",
+   "id": "npc-combat",
+   "label": "Combat ready"
+  },
+  {
+   "file": "A_Dagger_holding_idle.fbx",
+   "id": "npc-dagger",
+   "label": "Dagger ready"
+  },
+  {
+   "file": "A_Guard_idle.fbx",
+   "id": "npc-guard",
+   "label": "Guard"
+  },
+  {
+   "file": "A_Looter_idle_look_around.fbx",
+   "id": "npc-looter",
+   "label": "Looter"
+  },
+  {
+   "file": "A_Magic_idle.fbx",
+   "id": "npc-mage",
+   "label": "Mage"
+  },
+  {
+   "file": "A_Old_man_idle.fbx",
+   "id": "npc-elder",
+   "label": "Elder"
+  },
+  {
+   "file": "A_Prisoner_hands_tied_idle.fbx",
+   "id": "npc-prisoner",
+   "label": "Hands tied"
+  },
+  {
+   "file": "A_Seated_casual_watch_idle.fbx",
+   "id": "npc-seated",
+   "label": "Seated"
+  },
+  {
+   "file": "A_Shopkeeper_bored_idle.fbx",
+   "id": "npc-shopkeeper",
+   "label": "Shopkeeper"
+  },
+  {
+   "file": "A_Sword_idle.fbx",
+   "id": "npc-sword",
+   "label": "Sword ready"
+  },
+  {
+   "file": "A_Tavern_idle.fbx",
+   "id": "npc-tavern",
+   "label": "Tavern patron"
+  },
+  {
+   "file": "A_Thief_suspicious_idle.fbx",
+   "id": "npc-thief",
+   "label": "Thief"
+  },
+  {
+   "file": "A_Zombie_idle.fbx",
+   "id": "npc-zombie",
+   "label": "Zombie"
+  }
+ ]
+}

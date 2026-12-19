@@ -290,5 +290,21 @@
   "Relaxed stance": "Postura relajada",
   "Unarmed guard": "En guardia",
   "Waiting": "Espera",
-  "Confident": "Confianza"
+  "Confident": "Confianza",
+  "Crowd idle": "Espera en multitud",
+  "Blacksmith": "Herrero",
+  "Archer": "Arquero",
+  "Combat ready": "Listo para el combate",
+  "Dagger ready": "Daga en guardia",
+  "Guard": "Guardia",
+  "Looter": "Saqueador",
+  "Mage": "Mago",
+  "Elder": "Anciano",
+  "Hands tied": "Manos atadas",
+  "Seated": "Sentado",
+  "Shopkeeper": "Tendero",
+  "Sword ready": "Espada en guardia",
+  "Tavern patron": "Cliente de taberna",
+  "Thief": "Ladrón",
+  "Zombie": "Zombi"
 }

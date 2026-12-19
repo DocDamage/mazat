@@ -1,0 +1,304 @@
+{
+ "source": "vernac-crowd-idles/extracted",
+ "output": "public/library/motion",
+ "index": "public/library/motion/index.json",
+ "maxSeconds": 10,
+ "trimCalibration": true,
+ "clips": [
+  {
+   "file": "Crowd_Idle_UE5_Smooth002.fbx",
+   "id": "crowd-idle-002",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth003.fbx",
+   "id": "crowd-idle-003",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth004.fbx",
+   "id": "crowd-idle-004",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth005.fbx",
+   "id": "crowd-idle-005",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth006.fbx",
+   "id": "crowd-idle-006",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth007.fbx",
+   "id": "crowd-idle-007",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth008.fbx",
+   "id": "crowd-idle-008",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth009.fbx",
+   "id": "crowd-idle-009",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth010.fbx",
+   "id": "crowd-idle-010",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth011.fbx",
+   "id": "crowd-idle-011",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth012.fbx",
+   "id": "crowd-idle-012",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth013.fbx",
+   "id": "crowd-idle-013",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth014.fbx",
+   "id": "crowd-idle-014",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth015.fbx",
+   "id": "crowd-idle-015",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth016.fbx",
+   "id": "crowd-idle-016",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth017.fbx",
+   "id": "crowd-idle-017",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth018.fbx",
+   "id": "crowd-idle-018",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth019.fbx",
+   "id": "crowd-idle-019",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth020.fbx",
+   "id": "crowd-idle-020",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth021.fbx",
+   "id": "crowd-idle-021",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth022.fbx",
+   "id": "crowd-idle-022",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth025.fbx",
+   "id": "crowd-idle-025",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth026.fbx",
+   "id": "crowd-idle-026",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth027.fbx",
+   "id": "crowd-idle-027",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth028.fbx",
+   "id": "crowd-idle-028",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth029.fbx",
+   "id": "crowd-idle-029",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth030.fbx",
+   "id": "crowd-idle-030",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth031.fbx",
+   "id": "crowd-idle-031",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth032.fbx",
+   "id": "crowd-idle-032",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth033.fbx",
+   "id": "crowd-idle-033",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth034.fbx",
+   "id": "crowd-idle-034",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth035.fbx",
+   "id": "crowd-idle-035",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth036.fbx",
+   "id": "crowd-idle-036",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth037.fbx",
+   "id": "crowd-idle-037",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth038.fbx",
+   "id": "crowd-idle-038",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth039.fbx",
+   "id": "crowd-idle-039",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth040.fbx",
+   "id": "crowd-idle-040",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth041.fbx",
+   "id": "crowd-idle-041",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth042.fbx",
+   "id": "crowd-idle-042",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth043.fbx",
+   "id": "crowd-idle-043",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth044.fbx",
+   "id": "crowd-idle-044",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth045.fbx",
+   "id": "crowd-idle-045",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth046.fbx",
+   "id": "crowd-idle-046",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth047.fbx",
+   "id": "crowd-idle-047",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth048.fbx",
+   "id": "crowd-idle-048",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth049.fbx",
+   "id": "crowd-idle-049",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth050.fbx",
+   "id": "crowd-idle-050",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth051.fbx",
+   "id": "crowd-idle-051",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth052.fbx",
+   "id": "crowd-idle-052",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth053.fbx",
+   "id": "crowd-idle-053",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth054.fbx",
+   "id": "crowd-idle-054",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth055.fbx",
+   "id": "crowd-idle-055",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth056.fbx",
+   "id": "crowd-idle-056",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth057.fbx",
+   "id": "crowd-idle-057",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth058.fbx",
+   "id": "crowd-idle-058",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth059.fbx",
+   "id": "crowd-idle-059",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth060.fbx",
+   "id": "crowd-idle-060",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth061.fbx",
+   "id": "crowd-idle-061",
+   "label": "Crowd idle"
+  },
+  {
+   "file": "Crowd_Idle_UE5_Smooth062.fbx",
+   "id": "crowd-idle-062",
+   "label": "Crowd idle"
+  }
+ ]
+}

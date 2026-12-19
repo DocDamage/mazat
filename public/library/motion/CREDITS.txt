@@ -1,0 +1,29 @@
+Mazat motion clip credits
+
+The clips listed below were made by other creators and are shared under the
+Creative Commons Attribution 4.0 International license (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Changes made for Mazat: each clip was retargeted from the Unreal Engine
+mannequin to the VRM humanoid skeleton in Blender (art/tools/retarget_ue5.py in
+the Mazat repository), resampled to 30 frames per second and stored in Mazat's
+motion format. Each crowd idle keeps up to 10 seconds of the idle itself,
+without the calibration T-pose that opens or closes the take, and its end was
+blended into its start so it loops.
+
+Free Animation Pack, by Animaster Studio
+https://www.fab.com/listings/542135c0-074c-4710-aab8-2accf3cacd03
+License: CC BY 4.0
+Clips: npc-archer, npc-blacksmith, npc-combat, npc-dagger, npc-elder,
+npc-guard, npc-looter, npc-mage, npc-prisoner, npc-seated, npc-shopkeeper,
+npc-sword, npc-tavern, npc-thief, npc-zombie
+
+59 Crowd Idle Motion capture animations, by Vernac Studios
+https://www.fab.com/listings/420af4f1-6471-4a4c-a459-75cbbe1dd366
+License: CC BY 4.0
+Clips: crowd-idle-002 to crowd-idle-062 (the pack has no 023 or 024). Each
+crowd-idle-NNN comes from Crowd_Idle_UE5_SmoothNNN.fbx.
+
+The clips are provided as is, without warranties. These credits do not mean
+that the creators endorse Mazat or your project. Keep these credits with the
+clips when you share them.

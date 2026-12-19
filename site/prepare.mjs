@@ -117,6 +117,8 @@ const licenses = [
 ];
 const notices =
   "Mazat code and generated park samples • MIT. Artwork and marks are separate. Third-party notices follow.\n\n" +
+  read("public/library/motion/CREDITS.txt", "utf8") +
+  "\n\n" +
   licenses
     .map(
       (id) =>
