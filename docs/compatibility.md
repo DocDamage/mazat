@@ -76,3 +76,11 @@ Anatomical definition is geometry. It bakes into the VRM and looks the same in e
 - Collision response covers left against right and the body behind. Arms, hands and held items do not push the tissue.
 - Chibi characters have no anatomical definition or soft-tissue motion. Opened VRMs replay settings they carry but cannot be edited.
 - The Three.js integration kit does not include the simulation. It plays the exported springs.
+
+## Garment fit
+
+Clothes offers up to five fit sliders per garment: hem length, flare, looseness, sleeve length and sleeve width. They reshape the stock mesh before layering and sculpting, so an exported VRM carries the result as ordinary skinned geometry. The project file keeps the slider values under `fashion`.
+
+- `src/fashion/cuts.json` holds the travel of each control. `node tools/fashion/measure.mjs` measures it on both rigs and `--check` reports a stale file. A range stops before hidden skin would show as a hole, or bare skin would cross newly added cloth.
+- The measurement uses the stock bind pose and one garment at a time. Extreme body shapes, deep poses and layered outfits can still clip.
+- Chibi keeps saved values without applying them. Imported VRMs have no garment controls. Sets with boots or straps built in have none either.

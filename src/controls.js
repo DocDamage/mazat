@@ -57,6 +57,8 @@ import {
   shadowColors,
 } from "./shading.js";
 import { selectPiece, clothes, styles } from "./pieces.js";
+import { fashionControls, fashionLabels, pruneFashion, setFashion } from "./fashion/fit.js";
+import { adjustable, fashionStyles, garmentText, matches } from "./fashion/search.js";
 import {
   cast,
   features,
@@ -122,7 +124,7 @@ export function resetSection(p, initial, tab) {
     ],
     Hair: ["style", "hair", "locks"],
     Body: ["tone", "build", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
-    Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints"],
+    Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
   };
   for (const k of keys[tab])
     if (initial[k] === undefined) delete p[k];
@@ -180,18 +182,18 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     }
     parent.append(grid);
   }
-  function slider(text, value, low, choose) {
+  function slider(text, value, low, choose, high = 100) {
     const label = node("label", "range", text),
       output = node("output", "");
     const input = node("input", "");
     input.type = "range";
     input.min = low;
-    input.max = 100;
+    input.max = high;
     input.value = value;
     input.setAttribute("aria-label", t(text));
     const update = () => {
       output.textContent = input.value;
-      input.style.setProperty("--pct", (100 * (Number(input.value) - low)) / (100 - low) + "%");
+      input.style.setProperty("--pct", (100 * (Number(input.value) - low)) / (high - low) + "%");
     };
     update();
     input.oninput = () => {
@@ -496,6 +498,81 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       "trait-grid",
     );
   }
+  // Filters the tiles in place, so the field keeps its focus while typing.
+  function search(grid, tiles, byId, slot) {
+    const rows = tiles.map((tile) => byId.get(tile.value));
+    if (rows.filter(Boolean).length < 8) return;
+    const found = rows.map((r) => r && garmentText(r, lib.pieces, t));
+    const styles = rows.map((r) => (r ? fashionStyles(r) : []));
+    const bar = node("div", "clothes-search"),
+      input = node("input", ""),
+      select = node("select", "");
+    const none = node("p", "outfit-note", "No clothes match.");
+    none.setAttribute("role", "status");
+    input.type = "search";
+    input.placeholder = t("Search clothes");
+    input.setAttribute("aria-label", t("Search clothes"));
+    select.setAttribute("aria-label", t("Clothing style"));
+    select.add(new Option(t("All styles"), ""));
+    if (rows.some((r) => r && adjustable(r, p.build)))
+      select.add(new Option(t("Adjustable fit"), "*"));
+    for (const style of new Set(Object.values(styles).flat()))
+      select.add(new Option(t(style), style));
+    input.value = root.dataset.clothesQuery || "";
+    select.value = root.dataset.clothesStyle || "";
+    // A style from another rack may not exist here.
+    if (select.selectedIndex < 0) select.value = "";
+    const apply = () => {
+      let count = 0;
+      rows.forEach((r, i) => {
+        const show = r
+          ? matches(found[i], input.value) &&
+            (!select.value ||
+              (select.value === "*" ? adjustable(r, p.build) : styles[i].includes(select.value)))
+          : !input.value.trim() && !select.value;
+        grid.children[i].hidden = !show;
+        if (show) count++;
+      });
+      none.hidden = count > 0;
+    };
+    input.oninput = () => {
+      root.dataset.clothesQuery = input.value;
+      grid.scrollTop = 0;
+      apply();
+    };
+    select.onchange = () => {
+      root.dataset.clothesStyle = select.value;
+      grid.scrollTop = 0;
+      apply();
+    };
+    bar.append(input, select);
+    grid.before(bar);
+    grid.after(none);
+    apply();
+  }
+  function garmentFit(row) {
+    const controls = Object.entries(fashionControls(row, p.build));
+    if (!controls.length) return;
+    heading("Garment fit", cutName(row));
+    const saved = p.fashion?.edits?.[row.id] ?? {};
+    for (const [key, { min, max }] of controls) {
+      const input = slider(
+        fashionLabels[key],
+        saved[key] ?? 0,
+        min,
+        (value) => change((q) => setFashion(q, row.id, key, value), "fashion." + row.id + "." + key),
+        max,
+      );
+      input.ondblclick = () => change((q) => setFashion(q, row.id, key, 0));
+    }
+    const reset = node("button", "quiet wide", "Reset garment fit");
+    reset.onclick = () =>
+      change((q) => {
+        if (q.fashion) delete q.fashion.edits[row.id];
+        pruneFashion(q);
+      });
+    root.append(reset);
+  }
   function rack(hair) {
     const tabs = hair ? styles : { ...clothes, Earrings: "Earrings" },
       field = hair ? "locks" : "wear",
@@ -688,6 +765,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
           grid.children[i].append(badge);
         }
       });
+      search(grid, tiles, byId, slot);
     }
     if (slot === "Shoes") {
       heading("Toenail polish");
@@ -1143,6 +1221,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         "finish-options",
       );
     }
+    if (selected) garmentFit(selected);
     if (
       stock &&
       (parts.build !== p.build ||

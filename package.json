@@ -8,7 +8,7 @@
     "build": "npm run site:build",
     "deploy": "node site/deploy.mjs",
     "preview": "npm run site:preview",
-    "test": "node --test tools/test-reports.mjs tools/test-metadata.mjs tools/test-locales.mjs tools/test-wardrobe-fit.mjs tools/test-wings.mjs tools/test-weapons.mjs tools/test-lighting.mjs tools/test-muscles.mjs tools/test-anatomy.mjs tools/test-soft-tissue.mjs tools/test-upgrades.mjs",
+    "test": "node --test tools/test-reports.mjs tools/test-metadata.mjs tools/test-locales.mjs tools/test-wardrobe-fit.mjs tools/test-wings.mjs tools/test-weapons.mjs tools/test-lighting.mjs tools/test-muscles.mjs tools/test-anatomy.mjs tools/test-soft-tissue.mjs tools/test-upgrades.mjs tools/test-fashion.mjs",
     "compatibility:record": "node tools/record-compatibility.mjs",
     "mcp": "node tools/mcp.js",
     "library:check": "node tools/library-lock.mjs",

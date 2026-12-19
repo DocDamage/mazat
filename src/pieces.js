@@ -3,6 +3,7 @@ import { accessories } from "./ornaments.js";
 import { addWings } from "./wings.js";
 import { enabled } from "./traits.js";
 import { polish } from "./footwear.js";
+import { fashionMoves, pruneFashion, shapeGarment, validateFashion } from "./fashion/fit.js";
 import {
   wardrobeCatalog,
   defaultTints,
@@ -75,6 +76,7 @@ export function selectPiece(p, slot, id, catalog = []) {
   else delete set[slot];
   if (!hair) {
     if (!Object.keys(set).length) p.outfit = "none";
+    pruneFashion(p, catalog, previous);
     const retained = new Set(
       catalog
         .filter(
@@ -128,6 +130,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const catalog = wardrobeCatalog(
     JSON.parse(new TextDecoder().decode(await get("index.json"))),
   );
+  validateFashion(p, catalog);
   const rows = names.map(([slot, id]) => {
     const x = catalog.find(
       (x) => (x.slot === slot || x.legacySlot === slot) && x.id === id,
@@ -262,6 +265,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
         w = w.slice();
         easeSleeve(pos, w, j, names, unit, n === 5035);
       }
+      const moves = fashionMoves(p, row);
+      if (moves) ({ pos, normal } = shapeGarment(pos, normal, moves, unit));
     }
     mesh.primitives.push({
       ...(hair && p.build === "PS2" ? { extras: { mazatLock: true } } : {}),
@@ -381,7 +386,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
             belt: row.slot === "AccessoryWaist",
             file:
               part[rig].file +
-              (p.wear.Outerwear === "Outerwear-Initial_010" ? "/cape" : ""),
+              (p.wear.Outerwear === "Outerwear-Initial_010" ? "/cape" : "") +
+              JSON.stringify(fashionMoves(p, row) ?? ""),
           });
       }
     if (tank?.shell) {
@@ -716,7 +722,7 @@ function easeSleeve(pos, weights, joints, names, unit, fitted) {
   }
 }
 
-function skirtPanel(row) {
+export function skirtPanel(row) {
   return (
     row.slot === "Bottoms" &&
     /skirt/i.test(cutName(row)) &&
@@ -725,7 +731,7 @@ function skirtPanel(row) {
 }
 // Fit in the common T-pose, before measuring the shirt's clearance. Source
 // arrays point into the reusable library cache. Only change private copies.
-function fitCut(source, row, unit, underCape) {
+export function fitCut(source, row, unit, underCape) {
   const sleeve = underCape && (row.slot === "Tops" || row.slot === "Onepiece");
   const skirt = skirtPanel(row);
   const shorts =

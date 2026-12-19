@@ -958,3 +958,7 @@ h3 small {
 .trait-grid .option img{display:block;width:100%;aspect-ratio:1.22;object-fit:contain;background:radial-gradient(ellipse,#c7c4c7,#aaa8b7);border-radius:7px}
 .trait-grid .option span{position:static;display:block;white-space:normal;padding:6px 3px;line-height:1.3}
 .trait-grid .option:hover {background:color-mix(in srgb,currentColor 15%,transparent)}
+.clothes-search {display:flex;gap:8px;margin:12px 0 0}
+.clothes-search > * {min-width:0;flex:1;padding:7px 10px;font:inherit;font-size:13px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid #8885;border-radius:8px}
+.clothes-search option {color:#222;background:#fff}
+#controls .rack .option[hidden] {display:none}

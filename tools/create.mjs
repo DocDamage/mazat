@@ -32,6 +32,7 @@ import {
   fantasyTones,
 } from "../src/catalog.js";
 import { compose } from "../src/compose.js";
+import { fashionBuilds, fashionLabels, validateFashion } from "../src/fashion/fit.js";
 import { readAvatar, projectSource } from "../src/avatar.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -90,6 +91,12 @@ export async function availableOptions() {
       regions: { Female: regionsFor("Female"), Male: regionsFor("Male") },
       usage:
         'Optional secondary motion for Sculpt and PS2. Set softTissue: { breast: { mode: "simulated", preset: "Average" } } per region. values, left and right override the preset from 0 to 100. The simulation runs in Mazat only. The VRM keeps the settings as asset.extras.mazatSoftTissue, and breast settings also become approximate VRM spring bone stiffness and drag. Glutes have no spring bones on these rigs.',
+    },
+    fashion: {
+      labels: fashionLabels,
+      builds: fashionBuilds,
+      usage:
+        'Optional fit changes for worn clothes: fashion: { version: 1, edits: { "Bottoms-104": { hemLength: 40, flare: 60 } } }. Use whole numbers within the adjustments range that list_pieces gives for each cut. 0 is the stock fit. Chibi keeps the settings without applying them.',
     },
     templates: templates.map(({ id, name, recipe }) => ({
       id,
@@ -194,6 +201,7 @@ export async function createCharacter(input, stem = "avatar") {
       key !== "shading" &&
       key !== "sculpt" &&
       key !== "softTissue" &&
+      key !== "fashion" &&
       !Object.hasOwn(traits, key) &&
       key !== "earColors" &&
       key !== "wingColors" &&
@@ -235,10 +243,18 @@ export async function createCharacter(input, stem = "avatar") {
       );
     return cache.get(file);
   }
-  if (options.wear && !options.tints && !options.textures) {
-    const rows = wardrobeCatalog(
+  const wardrobe = async () =>
+    wardrobeCatalog(
       JSON.parse(new TextDecoder().decode(await load("pieces/index.json"))),
     );
+  if (recipe.fashion !== undefined) {
+    validateFashion(recipe, recipe.base === "import" ? null : await wardrobe());
+    const worn = Object.values(recipe.wear ?? {});
+    for (const id of Object.keys(recipe.fashion.edits))
+      if (!worn.includes(id)) throw Error("fashion adjusts " + id + ", which is not in wear.");
+  }
+  if (options.wear && !options.tints && !options.textures) {
+    const rows = await wardrobe();
     recipe.tints = Object.assign(
       {},
       ...Object.values(recipe.wear).map((id) =>

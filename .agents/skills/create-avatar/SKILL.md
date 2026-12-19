@@ -46,6 +46,8 @@ For clothing, `list_pieces` returns one item per cut. Choose the desired `finish
 
 Fitted separates use Astrid or Rimor as the receiving rig. Use the `materials[].key` from `list_pieces` for `tints` and `textures`. For example, `"tints":{"Tops-119.0":"#3f6092","Socks-001.layer":"#262837"}` changes a school jacket and tights independently. The `.layer` key controls a painted body layer before compositing. Use `avatar_options` for named fabric colors. Prefer these stable keys for separates, since numeric VRM indices can change with wardrobe order. Recheck fit during motion. The preview clip and facial expression selection stay in the editor.
 
+`fashion` adjusts the fit of worn clothes, for example `{"fashion":{"version":1,"edits":{"Bottoms-104":{"hemLength":40,"flare":60}}}}`. Use the `adjustments` ranges from `list_pieces`, which also accepts a `style` such as Skirts or Formal.
+
 ## Produce and check both files
 
 Call `create_avatar` with a recipe object and simple output stem, or save a UTF-8 JSON recipe and run `node tools/create.mjs recipe.json sora`. Each run makes a new directory in exports. This example uses a fitted tee, trousers and sneakers with a layered crop.

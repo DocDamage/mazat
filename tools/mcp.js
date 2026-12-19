@@ -25,6 +25,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { readAvatar, replaceTextures } from "../src/avatar.js";
 import { offsetSurface } from "../src/geometry.js";
+import { fashionControls } from "../src/fashion/fit.js";
+import { fashionStyles, garmentText, matches as textMatches } from "../src/fashion/search.js";
 
 import { availableOptions, createCharacter } from "./create.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -104,9 +106,10 @@ server.tool(
     slot: z.string().default(""),
     body: z.enum(["Female", "Male"]).optional(),
     query: z.string().default(""),
+    style: z.string().default("").describe("Optional clothing style group, such as Skirts or Formal"),
     offset: z.number().int().nonnegative().default(0),
   },
-  async ({ slot, offset, body, query }) => {
+  async ({ slot, offset, body, query, style }) => {
     const entries = wardrobeCatalog(
       JSON.parse(
         await readFile(
@@ -121,16 +124,15 @@ server.tool(
         !x.hidden &&
         (!slot || x.slot.toLowerCase() === slot.toLowerCase()) &&
         fits(x, body) &&
-        [
-          x.id,
-          ...(x.parts
-            ? [garmentName(x), cutName(x)]
-            : [hairStyle(x).label, hairStyle(x).group, x.label]),
-          ...(x.parts ? surfaces(x).map((m) => m.label) : []),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.toLowerCase()),
+        (!style || fashionStyles(x).some((s) => s.toLowerCase() === style.toLowerCase())) &&
+        textMatches(
+          (
+            (x.parts
+              ? garmentText(x, entries) + " " + surfaces(x).map((m) => m.label).join(" ")
+              : [x.id, hairStyle(x).label, hairStyle(x).group, x.label].join(" "))
+          ).toLowerCase(),
+          query,
+        ),
     );
     matches.sort((a, b) => hairStyle(a).order - hairStyle(b).order);
     const seen = new Set();
@@ -150,6 +152,10 @@ server.tool(
         ...(x.parts
           ? {
               fit: fitFor(x),
+              styles: fashionStyles(x),
+              adjustments: Object.fromEntries(
+                Object.entries(fashionControls(x)).map(([key, { min, max }]) => [key, { min, max }]),
+              ),
               defaultTints: defaultTints(x),
               materials: surfaces(x),
               dyes: dyeOptions(x),

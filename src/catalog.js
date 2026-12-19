@@ -2,6 +2,7 @@ import { validateTraits } from "./traits.js";
 import { builds, defaultPreset, sculptSettings } from "./physiques.js";
 import { shadingFor } from "./shading.js";
 import { tissueSettings } from "./soft-tissue.js";
+import { validateFashion } from "./fashion/fit.js";
 export const cast = [
   {
     id: "Ella",
@@ -262,6 +263,7 @@ export function validate(p, lib) {
       throw Error("Soft-tissue motion requires a fitted starter.");
     tissueSettings(findModel(p.base).body, p.softTissue);
   }
+  validateFashion(p, lib.pieces);
   if (p.tone !== 0 && (!Number.isInteger(p.tone) || !skinFor(lib, p.tone)))
     throw Error("Unknown skin tone.");
   if (p.hair && !lib.hair.some((x) => x.label === p.hair))
