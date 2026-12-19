@@ -33,6 +33,8 @@ Install Node.js 24 and run `npm ci` in a checkout, or `npm ci --omit=dev` in the
 
 For new characters use the [creation skill](.agents/skills/create-avatar/SKILL.md). For existing characters use the [editing skill](.agents/skills/edit-avatar-item/SKILL.md). For engine handoff, follow the [import skill](.agents/skills/import-mazat/SKILL.md) and compare the result with the kit's reference images.
 
+To chat with an agent inside the editor while it changes Mazat itself, run `npm run workshop` in a checkout and open http://127.0.0.1:46151. The workshop serves the editor live from `src/`. Its chat panel drives the Claude Code or Codex app already signed in on your computer, so it runs under your own login. Saved changes hot-reload while your open character stays on screen, and garments in `art/fashion/garments/` rebuild as you save them. Claude Code asks in the panel before running commands, and Codex works inside its own sandbox. If either app is somewhere unusual, set `MAZAT_CLAUDE` or `MAZAT_CODEX` to its binary.
+
 [Unity](https://mazat.maravilla.fun/docs/unity/) · [Unreal Engine](https://mazat.maravilla.fun/docs/unreal/) · [Godot](https://mazat.maravilla.fun/docs/godot/) · [Three.js](https://mazat.maravilla.fun/docs/web/) · [Blender and compatibility notes](docs/compatibility.md)
 
 ## Made with Mazat

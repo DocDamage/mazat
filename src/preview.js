@@ -290,6 +290,12 @@ export function preview(canvas, clipFailed) {
       draw();
       renderer.setAnimationLoop(draw);
     },
+    // The viewport as shown, for the local workshop's agents.
+    snapshot() {
+      if (!model) return null;
+      draw();
+      return canvas.toDataURL("image/png");
+    },
     portrait(square = false) {
       const cam = new T.PerspectiveCamera(26, square ? 1 : 0.9, 0.01, 50);
       const focus = chibi ? 1.03 + earRoom() * 0.5 : height - 0.23;

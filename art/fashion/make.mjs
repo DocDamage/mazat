@@ -2,7 +2,9 @@
 // the release registry, sample characters, preview sheets, thumbnails, the
 // library lock and the fashion tests.
 //
-//   node art/fashion/make.mjs [<id> ...] [--no-render] [--no-test] [--out <folder>]
+//   node art/fashion/make.mjs [<id> ...] [--no-render] [--no-test] [--quick] [--out <folder>]
+//
+// --quick only builds and measures, for the live workshop in dev.mjs.
 //
 // With no ids it rebuilds every garment in art/fashion/garments/. Preview
 // sheets go to exports/garment-previews/<id>/ (female and male at rest, and
@@ -97,9 +99,16 @@ await step("Measure fit-slider ranges", async () => {
     "{\n" +
     Object.keys(cuts).sort().map((k) => "  " + JSON.stringify(k) + ": " + JSON.stringify(cuts[k])).join(",\n") +
     "\n}\n";
-  await writeFile(file, text);
+  // An unchanged file is left alone, so a live editor does not reload.
+  if (text !== (await readFile(file, "utf8")).replaceAll("\r\n", "\n")) await writeFile(file, text);
   for (const id of chosen) console.log(id, measured[id] ? Object.keys(measured[id]).join(", ") : "no sliders");
 });
+
+// --quick is for art/fashion/dev.mjs: the garment and its sliders only.
+if (flag("--quick")) {
+  console.log(times.join("\n"));
+  process.exit(0);
+}
 
 await step("Record new items for releases", () => run("node", ["tools/record-compatibility.mjs"]));
 

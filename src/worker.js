@@ -1,13 +1,15 @@
 import { sculptSource } from "./sculpt.js";
-import { compose } from "./compose.js";
+import { compose, forget } from "./compose.js";
 const cache = new Map();
+// Set by the local workshop after it rebuilds library files in place.
+let stamp = "";
 function load(file) {
   if (!cache.has(file) && cache.size >= 56)
     cache.delete(cache.keys().next().value);
   if (!cache.has(file))
     cache.set(
       file,
-      fetch("../library/" + file)
+      fetch("../library/" + file + stamp)
         .then(async (r) => {
           if (!r.ok) throw Error("Missing local asset: " + file);
           return new Uint8Array(await r.arrayBuffer());
@@ -38,6 +40,12 @@ async function build({ ticket, recipe }) {
 let active = false,
   next;
 self.onmessage = async ({ data }) => {
+  if (data.flush) {
+    cache.clear();
+    forget();
+    stamp = "?v=" + data.flush;
+    return;
+  }
   next = data;
   if (active) return;
   active = true;

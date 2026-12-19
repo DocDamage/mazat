@@ -101,6 +101,11 @@ function restingSkin(model, material) {
 }
 const dyed = new Map();
 const skins = new Map();
+// For the local workshop, after it rebuilds library files in place.
+export function forget() {
+  dyed.clear();
+  skins.clear();
+}
 // Studio can bake undershirts, belts and other layers directly onto the body.
 // Keep the original coverage mask and the neutral fabric regions in these seven UV sets.
 function dressSkin(original, tone, key, style, cloth) {
