@@ -1262,7 +1262,7 @@ function importOnly() {
   if (webSamples) offerSamples(webSamples);
   showRecent();
 }
-loadCatalog()
+const ready = loadCatalog()
   .then(async (b) => {
     if (!b) return importOnly();
     const catalog = parseJSON(b);
@@ -1283,3 +1283,45 @@ loadCatalog()
     await instructions();
     $("copy-agent").disabled = $("agent").disabled = false;
   });
+
+// The local workshop (npm run workshop) adds a chat panel and live garment
+// rebuilds, and keeps the open character across hot reloads. Builds have no
+// import.meta.hot, so they leave all of this out.
+if (import.meta.hot)
+  import("./workshop/client.js").then(({ connect }) =>
+    connect(import.meta.hot, {
+      ready,
+      notify,
+      recipe: () => recipe && structuredClone(recipe),
+      session: () => session,
+      unsaved: () => dirty,
+      open: (p, id, unsaved) => openProject(p, id, unsaved),
+      idle: () => $("loading").hidden,
+      snapshot: () => viewer?.snapshot(),
+      set(p) {
+        if (!recipe) throw Error("Open a character first.");
+        p = normalizeHair(normalizeOutfit(structuredClone(p)));
+        validate(p, lib);
+        change((next) => {
+          for (const key of Object.keys(next)) delete next[key];
+          Object.assign(next, p);
+        });
+      },
+      // Rebuilt library files keep their names, so drop every cached copy.
+      async reload() {
+        const fresh = async (file) =>
+          (await fetch("./library/" + file, { cache: "no-store" })).json();
+        const [index, pieces] = await Promise.all([
+          fresh("index.json"),
+          fresh("pieces/index.json"),
+        ]);
+        if (lib && !lib.importOnly)
+          Object.assign(lib, index, { pieces: wardrobeCatalog(pieces) });
+        worker.postMessage({ flush: Date.now() });
+        if (recipe) {
+          rebuild();
+          refreshPanel();
+        }
+      },
+    }),
+  );

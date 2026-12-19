@@ -1,10 +1,12 @@
 import { sculptSource } from "./sculpt.js";
-import { compose } from "./compose.js";
+import { compose, forget } from "./compose.js";
 import { ByteCache } from "./state/byte-cache.js";
 // Phones and small laptops report up to 4 GB.
 const budget = (navigator.deviceMemory ?? 8) > 4 ? 256 : 96;
+// Set by the local workshop after it rebuilds library files in place.
+let stamp = "";
 const cache = new ByteCache(budget * 2 ** 20, async (file) => {
-  const r = await fetch("../library/" + file);
+  const r = await fetch("../library/" + file + stamp);
   if (!r.ok) throw Error("Missing local asset: " + file);
   return new Uint8Array(await r.arrayBuffer());
 });
@@ -35,6 +37,12 @@ async function build({ ticket, recipe }) {
 let active = false,
   next;
 self.onmessage = async ({ data }) => {
+  if (data.flush) {
+    cache.clear();
+    forget();
+    stamp = "?v=" + data.flush;
+    return;
+  }
   next = data;
   if (active) return;
   active = true;

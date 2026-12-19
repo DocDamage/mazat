@@ -117,7 +117,13 @@ names to `src/wardrobe.json` and their tints to `src/wardrobe.js`, measures the 
 Blender, updates the library lock and runs the fashion tests. Sheets go to
 `exports/garment-previews/<id>/`: each body at rest and the female starter walking. `--no-render`
 and `--no-test` skip those steps. Blender needs the VRM format add-on and is found on PATH or in
-`BLENDER`. To try a change in the editor, run `npm run site:prepare` and reload.
+`BLENDER`.
+
+To work on garments live, run the workshop (`npm run workshop`, see the main README) and leave it
+open. Saving `art/fashion/garments/<id>.mjs` rebuilds that garment and its slider ranges in a few
+seconds, and the open editor dresses the character again in place. Saving `kit.mjs` or
+`geometry.mjs` rebuilds them all. A new garment, or new names or tints, reloads the page and keeps
+the character. When it looks right, run `make.mjs <id>` for the thumbnail, the lock and the tests.
 
 `fashion/build_garments.mjs --only <id>` rebuilds without the other steps, and `--preview <folder>`
 writes there instead of the library, with the built shapes in `shapes.json`.

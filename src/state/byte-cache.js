@@ -33,6 +33,10 @@ export class ByteCache {
     );
     return entry.promise;
   }
+  clear() {
+    this.entries.clear();
+    this.bytes = 0;
+  }
   // Files still loading have no size yet, so leave them alone.
   trim(keep) {
     for (const [key, entry] of this.entries) {

@@ -68,6 +68,14 @@ test("the file cache stays under its byte limit and drops the oldest use", async
   assert.equal((await cache.get("big")).length, 500);
   await cache.get("a");
   assert.ok(cache.bytes <= 100);
+  // Clearing drops a file that is still loading, and the next request loads it again.
+  const early = cache.get("e");
+  cache.clear();
+  await early;
+  assert.equal(cache.bytes, 0);
+  assert.equal(cache.entries.size, 0);
+  await cache.get("e");
+  assert.equal(loads.filter((k) => k === "e").length, 2);
 });
 
 test("drafts store large strings once and restore the same project", async () => {

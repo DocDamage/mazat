@@ -243,10 +243,12 @@ if (previewAt < 0) {
 
   const namesUrl = new URL("src/wardrobe.json", root);
   const names = await readFile(namesUrl, "utf8");
-  await writeFile(namesUrl, setLines(names, "{", "\n}", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: ${JSON.stringify(r.names)}`])));
+  // Unchanged files stay untouched, so a live editor (dev.mjs) does not reload.
+  const keep = async (url, before, after) => after !== before && writeFile(url, after);
+  await keep(namesUrl, names, setLines(names, "{", "\n}", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: ${JSON.stringify(r.names)}`])));
   const codeUrl = new URL("src/wardrobe.js", root);
   const code = await readFile(codeUrl, "utf8");
-  await writeFile(codeUrl, setLines(code, "const palettes = {", "\n};", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: [${r.tints.map((t) => JSON.stringify(t)).join(", ")}]`])));
+  await keep(codeUrl, code, setLines(code, "const palettes = {", "\n};", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: [${r.tints.map((t) => JSON.stringify(t)).join(", ")}]`])));
 } else {
   await put("rows.json", JSON.stringify(rows, null, 1));
   // Built vertex positions, for checking shapes without Blender.

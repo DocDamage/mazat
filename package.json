@@ -12,6 +12,7 @@
     "validate": "node tools/validate.mjs",
     "compatibility:record": "node tools/record-compatibility.mjs",
     "mcp": "node tools/mcp.js",
+    "workshop": "node tools/workshop/server.mjs",
     "library:check": "node tools/library-lock.mjs",
     "site:prepare": "npm run library:check && node site/prepare.mjs",
     "site:dev": "npm run site:prepare && vite site --config site/vite.config.mjs",
