@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interlocking Infinity Puzzle — Isometric WebGL Background</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --accent: #05d7ff;
+      --panel-bg: rgba(3, 12, 16, 0.82);
+      --panel-border: rgba(5, 215, 255, 0.30);
+      --text: #e8fbff;
+      --muted: #8ab4be;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Subtle floating controls (collapsed by default for clean game use) */
+    .hud-toggle-wrap {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      transition: opacity 0.25s ease;
+    }
+
+    body.ui-hidden .hud-toggle-wrap,
+    body.ui-hidden .panel {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--accent);
+      background: rgba(5, 30, 38, 0.92);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .panel {
+      position: fixed;
+      top: 54px;
+      right: 14px;
+      z-index: 20;
+      width: 266px;
+      max-height: calc(100vh - 68px);
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 13px;
+      padding: 12px 13px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .panel[hidden] {
+      display: none;
+    }
+
+    .panel h1 {
+      margin: 0 0 1px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .panel .subtitle {
+      margin: 0 0 10px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .section-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 9px 0 5px;
+    }
+
+    .preset-row,
+    .mode-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+    }
+
+    .mode-row {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .chip:hover {
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .chip.active {
+      border-color: var(--accent);
+      background: rgba(5, 215, 255, 0.15);
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex: none;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .color-field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 3px 7px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .color-field input[type="color"] {
+      appearance: none;
+      border: 0;
+      background: none;
+      width: 22px;
+      height: 18px;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .control {
+      margin-bottom: 6px;
+    }
+
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      margin-bottom: 2px;
+    }
+
+    .control-head span:last-child {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 4px;
+      margin: 0;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .hint {
+      margin-top: 7px;
+      font-size: 9.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .hint kbd {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      padding: 1px 4px;
+      font-family: inherit;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas" aria-label="Animated isometric interlocking infinity puzzle background"></canvas>
+
+  <div class="hud-toggle-wrap">
+    <button class="pill-btn" id="pause-btn" type="button" title="Pause or resume (Space)">
+      <span id="pause-icon">❚❚</span>
+      <span id="pause-label">Pause</span>
+    </button>
+    <button class="pill-btn" id="settings-btn" type="button" aria-expanded="false" aria-controls="settings-panel">
+      Controls
+    </button>
+  </div>
+
+  <aside class="panel" id="settings-panel" hidden>
+    <h1>Infinity Puzzle Field</h1>
+    <p class="subtitle">Isometric simplex-wave WebGL background</p>
+
+    <div class="section-label">Palette</div>
+    <div class="preset-row">
+      <button class="chip active" type="button" data-shadow="#000000" data-light="#05D7FF">
+        <span class="swatch" style="background:#05D7FF"></span>Site Cyan
+      </button>
+      <button class="chip" type="button" data-shadow="#050200" data-light="#FF9F43">
+        <span class="swatch" style="background:#FF9F43"></span>Ember Gold
+      </button>
+      <button class="chip" type="button" data-shadow="#06010D" data-light="#A855F7">
+        <span class="swatch" style="background:#A855F7"></span>Violet
+      </button>
+      <button class="chip" type="button" data-shadow="#000704" data-light="#10F5A0">
+        <span class="swatch" style="background:#10F5A0"></span>Neon Mint
+      </button>
+    </div>
+
+    <div class="color-row">
+      <label class="color-field">
+        Shadow
+        <input type="color" id="shadow-color" value="#000000" />
+      </label>
+      <label class="color-field">
+        Light
+        <input type="color" id="light-color" value="#05d7ff" />
+      </label>
+    </div>
+
+    <div class="section-label">Camera Angle</div>
+    <div class="mode-row">
+      <button class="chip active" type="button" data-view="iso">Isometric</button>
+      <button class="chip" type="button" data-view="tilt">3/4 Tilt</button>
+      <button class="chip" type="button" data-view="top">Top-Down</button>
+    </div>
+
+    <div class="section-label">Wave &amp; Geometry</div>
+
+    <div class="control">
+      <div class="control-head"><span>Wave Speed</span><span id="val-speed">20</span></div>
+      <input type="range" id="ctrl-speed" min="0" max="80" step="1" value="20" />
+    </div>
+
+    <div class="control">
+      <div class="control-head"><span>Wave Scale</span><span id="val-noise-scale">86</span></div>
+      <input type="range" id="ctrl-noise-scale" min="20" max="180" step="1" value="86" />
+    </div>
+
+    <div class="control">
+      <div class="control-head"><span>Wave Height</span><span id="val-range">39</span></div>
+      <input type="range" id="ctrl-range" min="10" max="110" step="1" value="39" />
+    </div>
+
+    <div class="control">
+      <div class="control-head"><span>Zoom / Density</span><span id="val-zoom">15</span></div>
+      <input type="range" id="ctrl-zoom" min="7" max="26" step="0.5" value="15" />
+    </div>
+
+    <div class="control">
+      <div class="control-head"><span>Puzzle Gap</span><span id="val-gap">0.00</span></div>
+      <input type="range" id="ctrl-gap" min="0" max="0.06" step="0.005" value="0" />
+    </div>
+
+    <div class="control">
+      <div class="control-head"><span>Loop Depth</span><span id="val-eye">1.0</span></div>
+      <input type="range" id="ctrl-eye" min="0.1" max="1.6" step="0.05" value="1.0" />
+    </div>
+
+    <div class="control">
+      <div class="control-head"><span>Loop Contrast</span><span id="val-eye-shade">0.34</span></div>
+      <input type="range" id="ctrl-eye-shade" min="0.05" max="0.95" step="0.02" value="0.34" />
+    </div>
+
+    <div class="actions">
+      <button class="chip" type="button" id="reset-btn">Reset</button>
+      <button class="chip" type="button" id="hide-ui-btn">Hide UI (H)</button>
+    </div>
+
+    <div class="hint">
+      <kbd>Space</kbd> Pause &nbsp;·&nbsp; <kbd>H</kbd> Toggle HUD
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ------------------------------------------------------------------
+      // Defaults calibrated to https://www.kingandqueenlion.com/books
+      // (Squarespace Isometric WebGL background: #000000 -> #05D7FF,
+      //  light [82, 50, 25], speed 20, noiseScale 86, noiseRange 39)
+      // ------------------------------------------------------------------
+      const DEFAULTS = {
+        shadowColor: "#000000",
+        lightColor: "#05d7ff",
+        speed: 20,
+        noiseScale: 86,
+        noiseRange: 39,
+        viewSize: 15.0,
+        gap: 0.0,
+        eyeDepthScale: 1.0,
+        eyeFloorShade: 0.34,
+        viewMode: "iso",
+        paused: false
+      };
+
+      const state = { ...DEFAULTS };
+
+      // Optional URL query overrides for easy embedding in games / OBS / Electron:
+      // e.g. ?ui=0&view=tilt&light=ff9f43&shadow=050200&speed=28&zoom=14
+      const params = new URLSearchParams(location.search);
+      if (params.get("ui") === "0") document.body.classList.add("ui-hidden");
+      if (params.has("shadow")) state.shadowColor = "#" + params.get("shadow").replace("#", "");
+      if (params.has("light")) state.lightColor = "#" + params.get("light").replace("#", "");
+      if (params.has("speed")) state.speed = parseFloat(params.get("speed")) || state.speed;
+      if (params.has("scale")) state.noiseScale = parseFloat(params.get("scale")) || state.noiseScale;
+      if (params.has("range")) state.noiseRange = parseFloat(params.get("range")) || state.noiseRange;
+      if (params.has("zoom")) state.viewSize = parseFloat(params.get("zoom")) || state.viewSize;
+      if (params.has("gap")) state.gap = Math.max(0, Math.min(0.08, parseFloat(params.get("gap")) || 0));
+      if (params.has("view") && ["iso", "tilt", "top"].includes(params.get("view"))) {
+        state.viewMode = params.get("view");
+      }
+
+      const canvas = document.getElementById("bg-canvas");
+      const gl = canvas.getContext("webgl", {
+        antialias: true,
+        depth: true,
+        stencil: false,
+        alpha: false,
+        premultipliedAlpha: false
+      });
+
+      if (!gl) {
+        document.body.innerHTML =
+          '<p style="padding:32px;color:#05d7ff;font-family:sans-serif">WebGL is required to display this animated background.</p>';
+        return;
+      }
+
+      const instExt = gl.getExtension("ANGLE_instanced_arrays");
+
+      // ------------------------------------------------------------------
+      // Minimal 4x4 Matrix Math
+      // ------------------------------------------------------------------
+      function normalize3(v) {
+        const len = Math.hypot(v[0], v[1], v[2]) || 1;
+        return [v[0] / len, v[1] / len, v[2] / len];
+      }
+
+      function cross3(a, b) {
+        return [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          a[0] * b[1] - a[1] * b[0]
+        ];
+      }
+
+      function dot3(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      }
+
+      function orthoMatrix(left, right, bottom, top, near, far) {
+        const rl = 1 / (right - left);
+        const tb = 1 / (top - bottom);
+        const fn = 1 / (far - near);
+        return new Float32Array([
+          2 * rl, 0, 0, 0,
+          0, 2 * tb, 0, 0,
+          0, 0, -2 * fn, 0,
+          -(right + left) * rl, -(top + bottom) * tb, -(far + near) * fn, 1
+        ]);
+      }
+
+      function lookAtMatrix(eye, target, up) {
+        const z = normalize3([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
+        const x = normalize3(cross3(up, z));
+        const y = cross3(z, x);
+        return new Float32Array([
+          x[0], y[0], z[0], 0,
+          x[1], y[1], z[1], 0,
+          x[2], y[2], z[2], 0,
+          -dot3(x, eye), -dot3(y, eye), -dot3(z, eye), 1
+        ]);
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace("#", "").padEnd(6, "0");
+        const n = parseInt(clean.slice(0, 6), 16);
+        return [
+          ((n >> 16) & 255) / 255,
+          ((n >> 8) & 255) / 255,
+          (n & 255) / 255
+        ];
+      }
+
+      // ------------------------------------------------------------------
+      // Shaders: Exact Ashima 2D Simplex Noise dual-drift wave
+      // + directional lighting matching kingandqueenlion.com/books
+      // ------------------------------------------------------------------
+      // aPartKind:
+      //   0 = top ∞ surface
+      //   1 = outer chamfer bevel lip (traces every ∞ puzzle piece cleanly!)
+      //   2 = outer vertical riser wall
+      //   3 = inner eye bevel lip
+      //   4 = inner eye vertical wall (smooth cylindrical normals)
+      //   5 = inner eye recessed floor (darker well so ∞ loops pop!)
+      // ------------------------------------------------------------------
+      const VERTEX_SRC = `
+        attribute vec3 aPosition;
+        attribute vec3 aNormal;
+        attribute vec3 aGridPosition;
+        attribute float aPartKind;
+
+        uniform mat4 uProjectionMatrix;
+        uniform mat4 uViewMatrix;
+        uniform float uTime;
+        uniform float uGridSize;
+        uniform float uNoiseScale;
+        uniform vec2 uNoiseClamp;
+        uniform float uNoisePositionFactor;
+        uniform float uTileScale;
+        uniform float uEyeDepthScale;
+
+        varying vec3 vNormal;
+        varying float vNoiseFract;
+        varying float vPartKind;
+
+        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec3 permute(vec3 x) { return mod289(((x * 34.0) + 1.0) * x); }
+
+        float snoise2(vec2 v) {
+          const vec4 C = vec4(
+            0.211324865405187,
+            0.366025403784439,
+            -0.577350269189626,
+            0.024390243902439
+          );
+          vec2 i  = floor(v + dot(v, C.yy));
+          vec2 x0 = v - i + dot(i, C.xx);
+          vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+          vec4 x12 = x0.xyxy + C.xxzz;
+          x12.xy -= i1;
+          i = mod289(i);
+          vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+          vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
+          m = m * m;
+          m = m * m;
+          vec3 x = 2.0 * fract(p * C.www) - 1.0;
+          vec3 h = abs(x) - 0.5;
+          vec3 ox = floor(x + 0.5);
+          vec3 a0 = x - ox;
+          m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+          vec3 g;
+          g.x  = a0.x  * x0.x  + h.x  * x0.y;
+          g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+          return 130.0 * dot(m, g);
+        }
+
+        float mapRange(float value, float inMin, float inMax, float outMin, float outMax) {
+          return outMin + (value - inMin) * (outMax - outMin) / (inMax - inMin);
+        }
+
+        void main() {
+          vec2 uv = (aGridPosition.xz / uGridSize) * uNoiseScale;
+          float noiseValue = 0.0;
+          noiseValue += snoise2(uv + vec2(uTime));
+          noiseValue += snoise2(uv + vec2(sin(uTime), cos(uTime)));
+          noiseValue *= 0.5;
+          noiseValue = clamp(noiseValue, uNoiseClamp.x, uNoiseClamp.y);
+
+          float noiseFract = mapRange(noiseValue, uNoiseClamp.x, uNoiseClamp.y, 0.0, 1.0);
+
+          vec3 localPos = aPosition;
+          // Dynamically scale inner eye wall / floor depth without affecting outer bevels
+          if (aPartKind > 3.5) {
+            localPos.y *= uEyeDepthScale;
+          }
+          localPos.xz *= uTileScale;
+
+          vec3 worldPos = localPos + aGridPosition;
+          worldPos.y += noiseValue * uNoisePositionFactor;
+
+          gl_Position = uProjectionMatrix * uViewMatrix * vec4(worldPos, 1.0);
+          vNormal = aNormal;
+          vNoiseFract = noiseFract;
+          vPartKind = aPartKind;
+        }
+      `;
+
+      const FRAGMENT_SRC = `
+        precision mediump float;
+
+        uniform vec3 uShadowColor;
+        uniform vec3 uLightColor;
+        uniform vec3 uLightPosition;
+        uniform float uLightIntensity;
+        uniform float uEyeFloorShade;
+
+        varying vec3 vNormal;
+        varying float vNoiseFract;
+        varying float vPartKind;
+
+        void main() {
+          vec3 n = normalize(vNormal);
+          float ndl = dot(n, uLightPosition);
+          float lightFactor = max(ndl, 0.0) * uLightIntensity;
+
+          if (vPartKind > 0.5 && vPartKind < 1.5) {
+            // Outer puzzle chamfer bevel: crisp bright rim on sunward edges,
+            // clean dark seam groove on shaded edges so EVERY ∞ piece separates
+            // clearly even on flat wave crests!
+            float sideBias = clamp(ndl * 1.45, 0.0, 1.0);
+            lightFactor = mix(0.06, 0.96, sideBias) * uLightIntensity;
+          } else if (vPartKind > 1.5 && vPartKind < 2.5) {
+            // Outer vertical riser wall
+            lightFactor = mix(0.03, 0.98, max(ndl, 0.0)) * uLightIntensity;
+          } else if (vPartKind > 2.5 && vPartKind < 3.5) {
+            // Inner eye bevel lip: crisp gleaming highlight tracing both ∞ loops
+            lightFactor = mix(0.14, 1.0, clamp(ndl * 1.35 + 0.15, 0.0, 1.0)) * uLightIntensity;
+          } else if (vPartKind > 3.5 && vPartKind < 4.5) {
+            // Inner eye smooth vertical wall
+            lightFactor = clamp(max(ndl, 0.0) * 1.15 + 0.05, 0.0, 1.0) * uLightIntensity;
+          } else if (vPartKind > 4.5) {
+            // Recessed eye floor: deep interior contrast
+            lightFactor *= uEyeFloorShade;
+          }
+
+          vec3 color = mix(uShadowColor, uLightColor, clamp(lightFactor * vNoiseFract, 0.0, 1.0));
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `;
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const info = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error("Shader compile error: " + info);
+        }
+        return shader;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, compileShader(gl.VERTEX_SHADER, VERTEX_SRC));
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SRC));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error("Program link error: " + gl.getProgramInfoLog(program));
+      }
+      gl.useProgram(program);
+
+      // ------------------------------------------------------------------
+      // Exact Periodic Interlocking Infinity (∞) Puzzle Tile Geometry
+      // ------------------------------------------------------------------
+      // Zero-gap, zero-overlap tessellation proof:
+      //   Tile spans x ∈ [-W/2, +W/2], row spacing H.
+      //   z_top(x) =  0.5*H - A * cos(4π * x / W)
+      //   z_bot(x) = -0.5*H + A * cos(4π * x / W)
+      //   Even rows at x = i * W; odd rows shifted by +W / 4.
+      //   Row (j+1)'s bottom edge === row j's top edge identically for all x.
+      //
+      // Gestalt pairing for instant ∞ legibility:
+      //   EYE_CX = 0.68 (< W/4 = 0.80) puts the two eyes of the SAME ∞
+      //   35% closer together than eyes of neighboring tiles!
+      //   Teardrop-oval eye cutouts (rx = 0.38, rz = 0.30) + chamfered bevel
+      //   grooves around every outer puzzle silhouette and both eyes make
+      //   each interlocking ∞ piece unmistakable from every camera angle.
+      // ------------------------------------------------------------------
+      const TILE_W = 3.2;
+      const TILE_H = 1.0;
+      const AMP = 0.33;
+      const TILE_BOTTOM_Y = -2.8;
+      const BEVEL_DROP = -0.068;
+      const EYE_BEVEL_DROP = -0.042;
+      const EYE_BASE_DEPTH = -0.44;
+
+      const EYE_CX = 0.68;     // Pulled inward so twin eyes unmistakably pair as ∞
+      const EYE_RX = 0.39;     // Sleek horizontal infinity loop width
+      const EYE_RZ = 0.30;     // Sleek horizontal infinity loop height
+
+      function zTopAt(x) {
+        return 0.5 * TILE_H - AMP * Math.cos((4 * Math.PI * x) / TILE_W);
+      }
+
+      function zBotAt(x) {
+        return -0.5 * TILE_H + AMP * Math.cos((4 * Math.PI * x) / TILE_W);
+      }
+
+      // Compute continuous smooth outward 2D normal for the cos wave at x
+      function waveNormalTop(x) {
+        const dzdx = AMP * ((4 * Math.PI) / TILE_W) * Math.sin((4 * Math.PI * x) / TILE_W);
+        // Tangent is (1, dzdx); outward (+Z side) normal is (-dzdx, 1)
+        const len = Math.hypot(dzdx, 1) || 1;
+        return [-dzdx / len, 1 / len];
+      }
+
+      function waveNormalBot(x) {
+        const dzdx = -AMP * ((4 * Math.PI) / TILE_W) * Math.sin((4 * Math.PI * x) / TILE_W);
+        // Tangent along bottom R->L is (-1, -dzdx); outward (-Z side) normal is (dzdx, -1)
+        const len = Math.hypot(dzdx, 1) || 1;
+        return [dzdx / len, -1 / len];
+      }
+
+      // Slight inward bevel contour defining the crisp raised top ∞ silhouette
+      function topLipPoint(ox, oz) {
+        const cosVal = Math.cos((4 * Math.PI * ox) / TILE_W);
+        // Keep a bold bridge at the center waist x = 0 (never split the ∞!)
+        const atWaist = Math.abs(ox) < 0.001;
+        const insetZ = 0.062 * (1.0 - 0.36 * cosVal * cosVal);
+        const lz = oz > 0 ? Math.max(0.05, oz - insetZ) : Math.min(-0.05, oz + insetZ);
+
+        // Gently pull outer ends x = ±W/2 inward so end seams have a crisp bevel groove
+        let lx = ox;
+        if (!atWaist) {
+          const endFactor = Math.max(0, (Math.abs(ox) - TILE_W * 0.42) / (TILE_W * 0.08));
+          const insetX = 0.065 * endFactor * endFactor;
+          lx = ox > 0 ? ox - insetX : ox + insetX;
+        }
+        return [lx, lz];
+      }
+
+      function innerEyePoint(eyeCx, theta, expand) {
+        const sideSign = eyeCx > 0 ? 1 : -1;
+        // Subtle calligraphic teardrop taper toward the center X-crossing
+        const taper = 1.0 - 0.14 * Math.cos(theta) * sideSign;
+        const rx = EYE_RX + expand;
+        const rz = (EYE_RZ + expand) * Math.max(0.76, taper);
+        return [
+          eyeCx + Math.cos(theta) * rx,
+          Math.sin(theta) * rz
+        ];
+      }
+
+      function buildSingleInfinityTile() {
+        const positions = [];
+        const normals = [];
+        const kinds = [];
+
+        function pushVert(p, n, kind) {
+          positions.push(p[0], p[1], p[2]);
+          normals.push(n[0], n[1], n[2]);
+          kinds.push(kind);
+        }
+
+        function pushTri(a, na, b, nb, c, nc, kind) {
+          pushVert(a, na, kind);
+          pushVert(b, nb, kind);
+          pushVert(c, nc, kind);
+        }
+
+        function pushQuadSmooth(p0, n0, p1, n1, p2, n2, p3, n3, kind) {
+          pushTri(p0, n0, p1, n1, p2, n2, kind);
+          pushTri(p0, n0, p2, n2, p3, n3, kind);
+        }
+
+        const UP = [0, 1, 0];
+        const ARC_STEPS = 18;
+        const END_STEPS = 2;
+
+        function buildLobe(eyeCx, xMin, xMax) {
+          const outer = [];
+          const outerNormals = [];
+          const isInternalFlags = [];
+
+          // Top curve: xMin -> xMax
+          for (let i = 0; i <= ARC_STEPS; i++) {
+            const x = xMin + (xMax - xMin) * (i / ARC_STEPS);
+            outer.push([x, zTopAt(x)]);
+            const [nx, nz] = waveNormalTop(x);
+            outerNormals.push([nx, 0, nz]);
+            isInternalFlags.push(false);
+          }
+          // Right seam: x = xMax, top -> bottom
+          for (let i = 1; i <= END_STEPS; i++) {
+            const t = i / END_STEPS;
+            outer.push([xMax, zTopAt(xMax) * (1 - t) + zBotAt(xMax) * t]);
+            outerNormals.push([1, 0, 0]);
+            isInternalFlags.push(Math.abs(xMax) < 1e-4);
+          }
+          // Bottom curve: xMax -> xMin
+          for (let i = 1; i <= ARC_STEPS; i++) {
+            const x = xMax - (xMax - xMin) * (i / ARC_STEPS);
+            outer.push([x, zBotAt(x)]);
+            const [nx, nz] = waveNormalBot(x);
+            outerNormals.push([nx, 0, nz]);
+            isInternalFlags.push(false);
+          }
+          // Left seam: x = xMin, bottom -> top
+          for (let i = 1; i < END_STEPS; i++) {
+            const t = i / END_STEPS;
+            outer.push([xMin, zBotAt(xMin) * (1 - t) + zTopAt(xMin) * t]);
+            outerNormals.push([-1, 0, 0]);
+            isInternalFlags.push(Math.abs(xMin) < 1e-4);
+          }
+
+          const count = outer.length;
+          const topOuter = outer.map(([ox, oz]) => topLipPoint(ox, oz));
+          const eyeRim = [];
+          const eyeInner = [];
+          const eyeNorms = [];
+
+          for (let i = 0; i < count; i++) {
+            const [ox, oz] = topOuter[i];
+            const theta = Math.atan2(oz, ox - eyeCx);
+            eyeRim.push(innerEyePoint(eyeCx, theta, 0.045));
+            eyeInner.push(innerEyePoint(eyeCx, theta, 0.0));
+            // Smooth inward normal for silky cylindrical eye walls
+            const [ix, iz] = eyeInner[i];
+            const [px, pz] = innerEyePoint(eyeCx, theta + 0.01, 0.0);
+            const tx = px - ix;
+            const tz = pz - iz;
+            const tlen = Math.hypot(tx, tz) || 1;
+            // Tangent points toward increasing theta; inward points toward center
+            let nx = tz / tlen;
+            let nz = -tx / tlen;
+            if (nx * (eyeCx - ix) + nz * (0 - iz) < 0) {
+              nx = -nx;
+              nz = -nz;
+            }
+            eyeNorms.push([nx, 0, nz]);
+          }
+
+          for (let i = 0; i < count; i++) {
+            const j = (i + 1) % count;
+            const o0 = outer[i], o1 = outer[j];
+            const l0 = topOuter[i], l1 = topOuter[j];
+            const r0 = eyeRim[i], r1 = eyeRim[j];
+            const e0 = eyeInner[i], e1 = eyeInner[j];
+
+            const on0 = outerNormals[i], on1 = outerNormals[j];
+            const en0 = eyeNorms[i], en1 = eyeNorms[j];
+
+            // Skip internal vertical/bevel wall shared by left & right lobes at x = 0
+            const isInternalSeam =
+              Math.abs(o0[0]) < 1e-4 && Math.abs(o1[0]) < 1e-4;
+
+            // 1. Flat top ∞ ribbon surface (kind = 0)
+            const ax = l1[0] - l0[0], az = l1[1] - l0[1];
+            const bx = r0[0] - l0[0], bz = r0[1] - l0[1];
+            if (az * bx - ax * bz >= 0) {
+              pushQuadSmooth(
+                [l0[0], 0, l0[1]], UP,
+                [l1[0], 0, l1[1]], UP,
+                [r1[0], 0, r1[1]], UP,
+                [r0[0], 0, r0[1]], UP,
+                0
+              );
+            } else {
+              pushQuadSmooth(
+                [l0[0], 0, l0[1]], UP,
+                [r0[0], 0, r0[1]], UP,
+                [r1[0], 0, r1[1]], UP,
+                [l1[0], 0, l1[1]], UP,
+                0
+              );
+            }
+
+            if (!isInternalSeam) {
+              // Crisp faceted normal for straight end seams, smooth curved normal along wave
+              const isEndCap =
+                (Math.abs(o0[0] - TILE_W * 0.5) < 1e-4 && Math.abs(o1[0] - TILE_W * 0.5) < 1e-4) ||
+                (Math.abs(o0[0] + TILE_W * 0.5) < 1e-4 && Math.abs(o1[0] + TILE_W * 0.5) < 1e-4);
+
+              const wn0 = isEndCap ? (o0[0] > 0 ? [1, 0, 0] : [-1, 0, 0]) : on0;
+              const wn1 = isEndCap ? (o1[0] > 0 ? [1, 0, 0] : [-1, 0, 0]) : on1;
+
+              // Angled bevel normal (~48° tilt upward) for crisp gleaming rim halo
+              const bn0 = normalize3([wn0[0] * 0.78, 0.62, wn0[2] * 0.78]);
+              const bn1 = normalize3([wn1[0] * 0.78, 0.62, wn1[2] * 0.78]);
+
+              // 2. Outer chamfer bevel lip (kind = 1)
+              pushQuadSmooth(
+                [l0[0], 0, l0[1]], bn0,
+                [o0[0], BEVEL_DROP, o0[1]], bn0,
+                [o1[0], BEVEL_DROP, o1[1]], bn1,
+                [l1[0], 0, l1[1]], bn1,
+                1
+              );
+
+              // 3. Outer vertical riser wall (kind = 2)
+              pushQuadSmooth(
+                [o0[0], BEVEL_DROP, o0[1]], wn0,
+                [o0[0], TILE_BOTTOM_Y, o0[1]], wn0,
+                [o1[0], TILE_BOTTOM_Y, o1[1]], wn1,
+                [o1[0], BEVEL_DROP, o1[1]], wn1,
+                2
+              );
+            }
+
+            // 4. Inner eye chamfer bevel lip (kind = 3)
+            const ibn0 = normalize3([en0[0] * 0.74, 0.67, en0[2] * 0.74]);
+            const ibn1 = normalize3([en1[0] * 0.74, 0.67, en1[2] * 0.74]);
+            pushQuadSmooth(
+              [r0[0], 0, r0[1]], ibn0,
+              [r1[0], 0, r1[1]], ibn1,
+              [e1[0], EYE_BEVEL_DROP, e1[1]], ibn1,
+              [e0[0], EYE_BEVEL_DROP, e0[1]], ibn0,
+              3
+            );
+
+            // 5. Inner eye smooth cylindrical wall (kind = 4)
+            pushQuadSmooth(
+              [e0[0], EYE_BEVEL_DROP, e0[1]], en0,
+              [e1[0], EYE_BEVEL_DROP, e1[1]], en1,
+              [e1[0], EYE_BASE_DEPTH, e1[1]], en1,
+              [e0[0], EYE_BASE_DEPTH, e0[1]], en0,
+              4
+            );
+
+            // 6. Recessed eye floor (kind = 5)
+            pushTri(
+              [eyeCx, EYE_BASE_DEPTH, 0], UP,
+              [e0[0], EYE_BASE_DEPTH, e0[1]], UP,
+              [e1[0], EYE_BASE_DEPTH, e1[1]], UP,
+              5
+            );
+          }
+        }
+
+        buildLobe(-EYE_CX, -TILE_W * 0.5, 0.0);
+        buildLobe(EYE_CX, 0.0, TILE_W * 0.5);
+
+        return {
+          positions: new Float32Array(positions),
+          normals: new Float32Array(normals),
+          kinds: new Float32Array(kinds)
+        };
+      }
+
+      const unitTile = buildSingleInfinityTile();
+      const vertsPerTile = unitTile.positions.length / 3;
+
+      // Generous world coverage (70.4 × 60.0 world units) so NO camera angle or zoom
+      // level ever exposes an empty edge corner.
+      const COLS = 22;
+      const ROWS = 60;
+      const TOTAL_TILES = COLS * ROWS;
+      const gridOffsets = new Float32Array(TOTAL_TILES * 3);
+      const gridNormSize = Math.max(COLS * TILE_W, ROWS * TILE_H) * 0.44;
+
+      let gIdx = 0;
+      for (let r = 0; r < ROWS; r++) {
+        const zCenter = (r - (ROWS - 1) * 0.5) * TILE_H;
+        const rowShift = (r & 1) ? TILE_W * 0.25 : 0.0;
+        for (let c = 0; c < COLS; c++) {
+          const xCenter = (c - (COLS - 1) * 0.5) * TILE_W + rowShift;
+          gridOffsets[gIdx++] = xCenter;
+          gridOffsets[gIdx++] = 0;
+          gridOffsets[gIdx++] = zCenter;
+        }
+      }
+
+      function bindAttrib(buffer, name, size, divisor) {
+        const loc = gl.getAttribLocation(program, name);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        if (instExt) instExt.vertexAttribDivisorANGLE(loc, divisor);
+      }
+
+      let useInstancing = Boolean(instExt);
+      let drawCount = vertsPerTile;
+
+      if (useInstancing) {
+        const posBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, unitTile.positions, gl.STATIC_DRAW);
+        bindAttrib(posBuf, "aPosition", 3, 0);
+
+        const normBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, unitTile.normals, gl.STATIC_DRAW);
+        bindAttrib(normBuf, "aNormal", 3, 0);
+
+        const kindBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, kindBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, unitTile.kinds, gl.STATIC_DRAW);
+        bindAttrib(kindBuf, "aPartKind", 1, 0);
+
+        const gridBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, gridOffsets, gl.STATIC_DRAW);
+        bindAttrib(gridBuf, "aGridPosition", 3, 1);
+      } else {
+        // Fallback batching if ANGLE_instanced_arrays is unavailable
+        const totalVerts = TOTAL_TILES * vertsPerTile;
+        const bPos = new Float32Array(totalVerts * 3);
+        const bNorm = new Float32Array(totalVerts * 3);
+        const bKind = new Float32Array(totalVerts);
+        const bGrid = new Float32Array(totalVerts * 3);
+        for (let t = 0; t < TOTAL_TILES; t++) {
+          const vOff = t * vertsPerTile;
+          bPos.set(unitTile.positions, vOff * 3);
+          bNorm.set(unitTile.normals, vOff * 3);
+          bKind.set(unitTile.kinds, vOff);
+          const gx = gridOffsets[t * 3];
+          const gz = gridOffsets[t * 3 + 2];
+          for (let k = 0; k < vertsPerTile; k++) {
+            const p = (vOff + k) * 3;
+            bGrid[p] = gx;
+            bGrid[p + 1] = 0;
+            bGrid[p + 2] = gz;
+          }
+        }
+        const mk = (arr, name, sz) => {
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+          const loc = gl.getAttribLocation(program, name);
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 0, 0);
+        };
+        mk(bPos, "aPosition", 3);
+        mk(bNorm, "aNormal", 3);
+        mk(bKind, "aPartKind", 1);
+        mk(bGrid, "aGridPosition", 3);
+        drawCount = totalVerts;
+      }
+
+      // Uniform locations
+      const uProjectionMatrix = gl.getUniformLocation(program, "uProjectionMatrix");
+      const uViewMatrix = gl.getUniformLocation(program, "uViewMatrix");
+      const uTime = gl.getUniformLocation(program, "uTime");
+      const uGridSize = gl.getUniformLocation(program, "uGridSize");
+      const uNoiseScale = gl.getUniformLocation(program, "uNoiseScale");
+      const uNoiseClamp = gl.getUniformLocation(program, "uNoiseClamp");
+      const uNoisePositionFactor = gl.getUniformLocation(program, "uNoisePositionFactor");
+      const uTileScale = gl.getUniformLocation(program, "uTileScale");
+      const uEyeDepthScale = gl.getUniformLocation(program, "uEyeDepthScale");
+      const uShadowColor = gl.getUniformLocation(program, "uShadowColor");
+      const uLightColor = gl.getUniformLocation(program, "uLightColor");
+      const uLightPosition = gl.getUniformLocation(program, "uLightPosition");
+      const uLightIntensity = gl.getUniformLocation(program, "uLightIntensity");
+      const uEyeFloorShade = gl.getUniformLocation(program, "uEyeFloorShade");
+
+      // Reference site exact light direction [82, 50, 25] normalized
+      const lightDir = normalize3([82, 50, 25]);
+      gl.uniform3f(uLightPosition, lightDir[0], lightDir[1], lightDir[2]);
+      gl.uniform1f(uLightIntensity, 1.0);
+      gl.uniform1f(uNoisePositionFactor, 1.25);
+      gl.uniform1f(uGridSize, gridNormSize);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
+
+      function getCameraSetup() {
+        if (state.viewMode === "top") {
+          return { eye: [0, 60, 0], up: [0, 0, -1] };
+        }
+        if (state.viewMode === "tilt") {
+          return { eye: [0, 42, 34], up: [0, 1, 0] };
+        }
+        return { eye: [50, 50, 50], up: [0, 1, 0] };
+      }
+
+      function updateProjection() {
+        const dpr = Math.min(2.0, window.devicePixelRatio || 1);
+        const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+        const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        gl.viewport(0, 0, w, h);
+
+        let orthoW, orthoH;
+        if (w >= h) {
+          orthoW = state.viewSize;
+          orthoH = state.viewSize * (h / w);
+        } else {
+          orthoH = state.viewSize;
+          orthoW = state.viewSize * (w / h);
+        }
+
+        const { eye, up } = getCameraSetup();
+        const proj = orthoMatrix(-orthoW * 0.5, orthoW * 0.5, -orthoH * 0.5, orthoH * 0.5, 0.1, 240);
+        const view = lookAtMatrix(eye, [0, -0.2, 0], up);
+        gl.uniformMatrix4fv(uProjectionMatrix, false, proj);
+        gl.uniformMatrix4fv(uViewMatrix, false, view);
+      }
+
+      function syncUniforms() {
+        const shadow = hexToRgb(state.shadowColor);
+        const light = hexToRgb(state.lightColor);
+        gl.clearColor(shadow[0], shadow[1], shadow[2], 1.0);
+        gl.uniform3f(uShadowColor, shadow[0], shadow[1], shadow[2]);
+        gl.uniform3f(uLightColor, light[0], light[1], light[2]);
+
+        const nScale = 0.01 * state.noiseScale * 2.0; // exact site mapping: 86 -> 1.72
+        const nRange = 0.01 * state.noiseRange;        // exact site mapping: 39 -> [-0.39, 0.39]
+        gl.uniform1f(uNoiseScale, nScale);
+        gl.uniform2f(uNoiseClamp, -nRange, nRange);
+        gl.uniform1f(uTileScale, 1.0 - state.gap);
+        gl.uniform1f(uEyeDepthScale, state.eyeDepthScale);
+        gl.uniform1f(uEyeFloorShade, state.eyeFloorShade);
+
+        document.documentElement.style.setProperty("--accent", state.lightColor);
+        updateProjection();
+      }
+
+      // ------------------------------------------------------------------
+      // Animation Loop (delta-normalized to 60fps reference speed)
+      // ------------------------------------------------------------------
+      let simTime = 1.4;
+      let lastTs = performance.now();
+
+      function render(ts) {
+        const dtFrames = Math.min(3.0, Math.max(0, (ts - lastTs) / (1000 / 60)));
+        lastTs = ts;
+
+        if (!state.paused) {
+          simTime += 0.00016 * state.speed * dtFrames;
+        }
+
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniform1f(uTime, simTime);
+
+        if (useInstancing) {
+          instExt.drawArraysInstancedANGLE(gl.TRIANGLES, 0, drawCount, TOTAL_TILES);
+        } else {
+          gl.drawArrays(gl.TRIANGLES, 0, drawCount);
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener("resize", updateProjection);
+
+      // ------------------------------------------------------------------
+      // Controls Wiring
+      // ------------------------------------------------------------------
+      const settingsBtn = document.getElementById("settings-btn");
+      const panel = document.getElementById("settings-panel");
+      const pauseBtn = document.getElementById("pause-btn");
+      const pauseIcon = document.getElementById("pause-icon");
+      const pauseLabel = document.getElementById("pause-label");
+      const shadowInput = document.getElementById("shadow-color");
+      const lightInput = document.getElementById("light-color");
+      const ctrlSpeed = document.getElementById("ctrl-speed");
+      const ctrlNoiseScale = document.getElementById("ctrl-noise-scale");
+      const ctrlRange = document.getElementById("ctrl-range");
+      const ctrlZoom = document.getElementById("ctrl-zoom");
+      const ctrlGap = document.getElementById("ctrl-gap");
+      const ctrlEye = document.getElementById("ctrl-eye");
+      const ctrlEyeShade = document.getElementById("ctrl-eye-shade");
+
+      function updateUIValues() {
+        shadowInput.value = state.shadowColor;
+        lightInput.value = state.lightColor;
+        ctrlSpeed.value = state.speed;
+        ctrlNoiseScale.value = state.noiseScale;
+        ctrlRange.value = state.noiseRange;
+        ctrlZoom.value = state.viewSize;
+        ctrlGap.value = state.gap;
+        ctrlEye.value = state.eyeDepthScale;
+        ctrlEyeShade.value = state.eyeFloorShade;
+
+        document.getElementById("val-speed").textContent = Math.round(state.speed);
+        document.getElementById("val-noise-scale").textContent = Math.round(state.noiseScale);
+        document.getElementById("val-range").textContent = Math.round(state.noiseRange);
+        document.getElementById("val-zoom").textContent = state.viewSize.toFixed(1).replace(/\.0$/, "");
+        document.getElementById("val-gap").textContent = state.gap.toFixed(3).replace(/0$/, "");
+        document.getElementById("val-eye").textContent = state.eyeDepthScale.toFixed(2).replace(/0$/, "");
+        document.getElementById("val-eye-shade").textContent = state.eyeFloorShade.toFixed(2);
+
+        pauseIcon.textContent = state.paused ? "▶" : "❚❚";
+        pauseLabel.textContent = state.paused ? "Play" : "Pause";
+
+        document.querySelectorAll("[data-view]").forEach((el) => {
+          el.classList.toggle("active", el.dataset.view === state.viewMode);
+        });
+        document.querySelectorAll("[data-light]").forEach((el) => {
+          const match =
+            el.dataset.light.toLowerCase() === state.lightColor.toLowerCase() &&
+            el.dataset.shadow.toLowerCase() === state.shadowColor.toLowerCase();
+          el.classList.toggle("active", match);
+        });
+      }
+
+      settingsBtn.addEventListener("click", () => {
+        const open = panel.hasAttribute("hidden");
+        panel.toggleAttribute("hidden", !open);
+        settingsBtn.setAttribute("aria-expanded", String(open));
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        state.paused = !state.paused;
+        updateUIValues();
+      });
+
+      shadowInput.addEventListener("input", (e) => {
+        state.shadowColor = e.target.value;
+        syncUniforms();
+        updateUIValues();
+      });
+
+      lightInput.addEventListener("input", (e) => {
+        state.lightColor = e.target.value;
+        syncUniforms();
+        updateUIValues();
+      });
+
+      document.querySelectorAll("[data-light]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.shadowColor = btn.dataset.shadow;
+          state.lightColor = btn.dataset.light;
+          syncUniforms();
+          updateUIValues();
+        });
+      });
+
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.viewMode = btn.dataset.view;
+          syncUniforms();
+          updateUIValues();
+        });
+      });
+
+      function bindSlider(el, key) {
+        el.addEventListener("input", () => {
+          state[key] = parseFloat(el.value);
+          syncUniforms();
+          updateUIValues();
+        });
+      }
+
+      bindSlider(ctrlSpeed, "speed");
+      bindSlider(ctrlNoiseScale, "noiseScale");
+      bindSlider(ctrlRange, "noiseRange");
+      bindSlider(ctrlZoom, "viewSize");
+      bindSlider(ctrlGap, "gap");
+      bindSlider(ctrlEye, "eyeDepthScale");
+      bindSlider(ctrlEyeShade, "eyeFloorShade");
+
+      document.getElementById("reset-btn").addEventListener("click", () => {
+        Object.assign(state, DEFAULTS);
+        syncUniforms();
+        updateUIValues();
+      });
+
+      document.getElementById("hide-ui-btn").addEventListener("click", () => {
+        document.body.classList.add("ui-hidden");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT") return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          state.paused = !state.paused;
+          updateUIValues();
+        } else if (e.key === "h" || e.key === "H") {
+          document.body.classList.toggle("ui-hidden");
+        }
+      });
+
+      syncUniforms();
+      updateUIValues();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
