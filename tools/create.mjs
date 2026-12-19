@@ -1,4 +1,4 @@
-import { traits } from "../src/traits.js";
+import { traits, wingDefaults, wingPoses } from "../src/traits.js";
 import {
   builds,
   physiques,
@@ -96,12 +96,14 @@ export async function availableOptions() {
       Object.entries(traits).map(([k, v]) => [k, ["none", ...Object.keys(v)]]),
     ),
     toenails: "none or #RRGGBB",
+    wingColors: wingDefaults,
+    wingPose: Object.keys(wingPoses),
     hair: hairColors(lib.hair).map((h) => h.label),
     brows,
     irises,
     features,
     usage:
-      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones or fantasySkinTones, hair label, iris name, brow number, eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB.",
+      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones or fantasySkinTones, hair label, iris name, brow number, eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB. With wings, wingColors accepts primary, secondary and tertiary (accent) as #RRGGBB over that style's palette, and wingPose sets the rest pose saved in the VRM (open or folded). The VRM also carries Folded, Open, Flap and Glide wing animations.",
   };
 }
 export async function createCharacter(input, stem = "avatar") {
@@ -169,6 +171,8 @@ export async function createCharacter(input, stem = "avatar") {
       key !== "sculpt" &&
       !Object.hasOwn(traits, key) &&
       key !== "earColors" &&
+      key !== "wingColors" &&
+      key !== "wingPose" &&
       key !== "toenails" &&
       key !== "nipples" &&
       !(key === "source" && recipe.base === "import")

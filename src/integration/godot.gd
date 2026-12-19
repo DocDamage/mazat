@@ -12,6 +12,14 @@ class MazatDefaults extends GLTFDocumentExtension:
 			meta["modification"] = "prohibited"
 		return OK
 
+	# Mazat flight clips such as Wings Flap are authored as seamless loops.
+	func _import_post(state: GLTFState, root: Node) -> Error:
+		for player in root.find_children("*", "AnimationPlayer", true, false):
+			for clip in player.get_animation_list():
+				if clip.begins_with("Wings "):
+					player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		return OK
+
 var defaults := MazatDefaults.new()
 
 func _enter_tree() -> void:

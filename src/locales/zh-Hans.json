@@ -306,5 +306,17 @@
   "Sword ready": "持剑戒备",
   "Tavern patron": "酒馆客人",
   "Thief": "盗贼",
-  "Zombie": "僵尸"
+  "Zombie": "僵尸",
+  "Wings": "翅膀",
+  "Feathered": "羽毛",
+  "Bat": "蝙蝠",
+  "Fairy": "精灵",
+  "Dragon": "龙",
+  "Wing color": "翅膀颜色",
+  "Custom wing hex color": "翅膀颜色代码",
+  "Rest pose": "静止姿势",
+  "Open": "展开",
+  "Folded": "收拢",
+  "Flap": "扇动",
+  "Glide": "滑翔"
 }

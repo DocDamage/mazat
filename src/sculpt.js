@@ -1,6 +1,7 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { stream, syncBounds } from "./fit.js";
 import { sculptSettings } from "./physiques.js";
+import { restoreWings, seatWings, wingSource } from "./wings.js";
 
 const bell = (d, w) => Math.exp(-(d * d) / (w * w));
 function smooth(x, a, b) {
@@ -163,6 +164,7 @@ export function sculptSource(model) {
           .translation,
     ),
     binds: doc.skins.map((s) => bindMatrices(model, s).slice()),
+    wings: wingSource(model),
   };
 }
 export function resculpt(model, source, body, settings) {
@@ -175,6 +177,7 @@ export function resculpt(model, source, body, settings) {
       ].translation = source.joints[i]),
   );
   doc.skins.forEach((s, i) => bindMatrices(model, s).set(source.binds[i]));
+  restoreWings(model, source.wings);
   sculpt(model, body, settings);
 }
 
@@ -501,5 +504,6 @@ export function sculpt(model, body, settings) {
   }
   for (const id of seen.keys())
     syncBounds(doc.accessors[id], stream(model, id));
+  seatWings(model, warp);
   doc.asset.extras = { ...doc.asset.extras, mazatBuild: "Sculpt" };
 }

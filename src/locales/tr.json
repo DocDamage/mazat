@@ -306,5 +306,17 @@
   "Sword ready": "Kılıç hazır",
   "Tavern patron": "Meyhane müşterisi",
   "Thief": "Hırsız",
-  "Zombie": "Zombi"
+  "Zombie": "Zombi",
+  "Wings": "Kanatlar",
+  "Feathered": "Tüylü",
+  "Bat": "Yarasa",
+  "Fairy": "Peri",
+  "Dragon": "Ejderha",
+  "Wing color": "Kanat rengi",
+  "Custom wing hex color": "Kanat renk kodu",
+  "Rest pose": "Dinlenme duruşu",
+  "Open": "Açık",
+  "Folded": "Katlanmış",
+  "Flap": "Çırpma",
+  "Glide": "Süzülme"
 }

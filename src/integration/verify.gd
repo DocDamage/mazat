@@ -60,9 +60,17 @@ func _initialize():
 				if mat is ShaderMaterial and mat.shader and "MToon" in mat.shader.resource_path:
 					toon += 1
 		var blink = player and player.has_animation("blink")
-		if not actor.get("vrm_meta") or actor.find_children("*", "Skeleton3D", true, false).is_empty() or not toon or (model.blink and not blink) or not preview(id, actor, model.light):
+		# Wing flight modes are glTF clips. The companion marks them as loops.
+		var clips := 0
+		var players = actor.find_children("*", "AnimationPlayer", true, false)
+		for clip in model.get("clips", []):
+			for p in players:
+				if p.has_animation(clip) and (not clip.begins_with("Wings ") or p.get_animation(clip).loop_mode == Animation.LOOP_LINEAR):
+					clips += 1
+					break
+		if not actor.get("vrm_meta") or actor.find_children("*", "Skeleton3D", true, false).is_empty() or not toon or (model.blink and not blink) or clips != model.get("clips", []).size() or not preview(id, actor, model.light):
 			failed = true
 		else:
-			print("MAZAT OK ", id, " MToon ", toon, "/", count, " blink ", blink)
+			print("MAZAT OK ", id, " MToon ", toon, "/", count, " blink ", blink, " clips ", clips)
 		actor.free()
 	quit(1 if failed else 0)

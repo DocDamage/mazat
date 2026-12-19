@@ -51,3 +51,37 @@ How the retarget works:
 
 Clips whose id starts with `npc-` show under Character idles in the Motion tab, and those starting
 with `crowd-` under Crowd idles.
+
+## Wings
+
+`wings/build_wings.py` models, paints and rigs the four wing styles (feathered, bat, fairy and dragon)
+and keys their flight modes, then saves `wings/wings.blend`. Everything is built from the script, so
+change the script rather than the .blend. `wings/export_wings.py` writes the editor's data to
+`public/library/wings/`.
+
+```powershell
+blender -b --factory-startup --python art/wings/build_wings.py
+blender -b --factory-startup --python art/wings/export_wings.py
+node art/wings/compose_previews.mjs exports/wing-previews
+blender -b --factory-startup --python art/wings/render_thumbnails.py -- exports/wing-previews
+node tools/library-lock.mjs --update
+```
+
+Pass style names after `--` to rebuild only those styles. The last two steps refresh the trait
+thumbnails in `public/library/pieces/wings-<style>.webp` and need the VRM format add-on.
+`wings/preview_wings.py -- <vrm> <style> <out.png> [mode] [seconds]` renders a quick four-view sheet
+of the Blender wings mounted on any VRM.
+
+How the wings work:
+
+- Each side has 13 bones from `Wing_<side>_Root` on the upper chest out to three finger tips. The
+  root, arm, forearm, hand and the three fingers carry the flight modes. Each finger ends in a
+  two-joint spring chain for the feather and membrane tips.
+- Every style is built against the female starter's upper chest. Mazat measures the back of each
+  body and seats the roots there, and scales the wings with the body's height. Sculpt changes move
+  the roots with the back.
+- The texture is channel paint: red, green and blue mark where the primary, secondary and accent
+  colors go, already shaded, and alpha is coverage. The editor mixes in the three wing colors.
+- Folded, Open, Flap and Glide are keyed in Blender at 30 fps as loops and stored as quaternions per
+  animated bone. The editor previews them in the Motion tab, and every exported VRM carries them as
+  glTF clips named "Wings Folded" and so on, with the chosen rest pose's clip first.

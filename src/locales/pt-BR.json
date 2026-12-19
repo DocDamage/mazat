@@ -306,5 +306,17 @@
   "Sword ready": "Espada em guarda",
   "Tavern patron": "Cliente da taverna",
   "Thief": "Ladrão",
-  "Zombie": "Zumbi"
+  "Zombie": "Zumbi",
+  "Wings": "Asas",
+  "Feathered": "Penas",
+  "Bat": "Morcego",
+  "Fairy": "Fada",
+  "Dragon": "Dragão",
+  "Wing color": "Cor das asas",
+  "Custom wing hex color": "Código de cor das asas",
+  "Rest pose": "Pose de repouso",
+  "Open": "Abertas",
+  "Folded": "Dobradas",
+  "Flap": "Batida",
+  "Glide": "Planar"
 }

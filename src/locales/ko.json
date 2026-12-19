@@ -306,5 +306,17 @@
   "Sword ready": "검 자세",
   "Tavern patron": "선술집 손님",
   "Thief": "도둑",
-  "Zombie": "좀비"
+  "Zombie": "좀비",
+  "Wings": "날개",
+  "Feathered": "깃털",
+  "Bat": "박쥐",
+  "Fairy": "요정",
+  "Dragon": "드래곤",
+  "Wing color": "날개 색상",
+  "Custom wing hex color": "날개 색상 코드",
+  "Rest pose": "기본 자세",
+  "Open": "펼침",
+  "Folded": "접음",
+  "Flap": "날갯짓",
+  "Glide": "활공"
 }

@@ -306,5 +306,17 @@
   "Sword ready": "剣の構え",
   "Tavern patron": "酒場の客",
   "Thief": "盗賊",
-  "Zombie": "ゾンビ"
+  "Zombie": "ゾンビ",
+  "Wings": "翼",
+  "Feathered": "羽毛",
+  "Bat": "コウモリ",
+  "Fairy": "妖精",
+  "Dragon": "ドラゴン",
+  "Wing color": "翼の色",
+  "Custom wing hex color": "翼のカラーコード",
+  "Rest pose": "待機ポーズ",
+  "Open": "開く",
+  "Folded": "たたむ",
+  "Flap": "羽ばたき",
+  "Glide": "滑空"
 }

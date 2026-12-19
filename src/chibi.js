@@ -128,7 +128,10 @@ function retarget(model, map) {
   const bones = vrm.humanoid.humanBones;
   const world = [],
     isHead = new Set();
-  function visit(i, parent, head) {
+  // Wings keep their shape. Each root follows the back and the rest of the
+  // skeleton scales rigidly around it.
+  const wings = { scale: 0.8 * map.s, sides: [] };
+  function visit(i, parent, head, wing) {
     const n = doc.nodes[i];
     head ||= i === bones.head.node;
     if (head) isHead.add(i);
@@ -139,7 +142,17 @@ function retarget(model, map) {
     );
     const old = parent.clone().multiply(local);
     const [x, y, z] = old.elements.slice(12, 15);
-    const next = head
+    if (!wing && !head && /^Wing_[LR]_Root$/.test(n.name ?? "")) {
+      wing = { from: new Vector3(x, y, z), to: new Vector3(...map.body(x, y, z)) };
+      wings.sides[n.name[5] === "L" ? 0 : 1] = wing;
+    }
+    const next = wing
+      ? new Vector3(x, y, z)
+          .sub(wing.from)
+          .multiplyScalar(wings.scale)
+          .add(wing.to)
+          .toArray()
+      : head
       ? map.head(
           x,
           y,
@@ -148,7 +161,7 @@ function retarget(model, map) {
         )
       : map.body(x, y, z);
     world[i] = old.clone().setPosition(...next);
-    for (const c of n.children ?? []) visit(c, old, head);
+    for (const c of n.children ?? []) visit(c, old, head, wing);
   }
   for (const root of doc.scenes[doc.scene ?? 0].nodes)
     visit(root, new Matrix4(), false);
@@ -195,6 +208,7 @@ function retarget(model, map) {
     vrm.lookAt.offsetFromHeadBone = vrm.lookAt.offsetFromHeadBone.map(
       (v) => v * map.headScale,
     );
+  return wings;
 }
 
 // Record the shared cut before jaw sliders and the two different head and
@@ -274,7 +288,7 @@ export function neckSeam(model) {
 export function chibi(model, values) {
   const map = proportions(model, values),
     { doc } = model;
-  retarget(model, map);
+  const wings = retarget(model, map);
   // Studio shares one vertex stream across material partitions. The scalp
   // follows the hair, while the back of the neck blends into the new skull.
   const seen = new Set();
@@ -292,6 +306,25 @@ export function chibi(model, values) {
       if (ids)
         for (const i of stream(model, p.indices))
           ids.add(p.attributes.POSITION + ":" + i);
+    }
+    if (node.name === "Wings" && wings.sides.length === 2) {
+      // Left bones come first in the wing skin, then the right.
+      const half = doc.skins[node.skin].joints.length / 2;
+      for (const p of mesh.primitives) {
+        const pos = stream(model, p.attributes.POSITION),
+          joints = stream(model, p.attributes.JOINTS_0),
+          v = new Vector3();
+        for (let i = 0; i < pos.length / 3; i++) {
+          const side = wings.sides[joints[4 * i] < half ? 0 : 1];
+          v.fromArray(pos, 3 * i)
+            .sub(side.from)
+            .multiplyScalar(wings.scale)
+            .add(side.to)
+            .toArray(pos, 3 * i);
+        }
+        syncBounds(doc.accessors[p.attributes.POSITION], pos);
+      }
+      continue;
     }
     for (const p of mesh.primitives) {
       const a = p.attributes.POSITION;

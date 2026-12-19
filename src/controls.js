@@ -1,4 +1,10 @@
-import { traits, enabled, earDefaults } from "./traits.js";
+import {
+  traits,
+  enabled,
+  earDefaults,
+  wingDefaults,
+  wingPoses,
+} from "./traits.js";
 import {
   builds,
   buildLabel,
@@ -83,7 +89,7 @@ export function resetSection(p, initial, tab) {
       "brow",
     ],
     Hair: ["style", "hair", "locks"],
-    Body: ["tone", "build"],
+    Body: ["tone", "build", "wings", "wingColors", "wingPose"],
     Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints"],
   };
   for (const k of keys[tab])
@@ -229,40 +235,41 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     };
     root.lastElementChild.firstElementChild.after(hex);
   }
-  function earPalette() {
-    const channels = Object.keys(earDefaults);
-    const active = root.dataset.earChannel || channels[0];
+  // Three color channels over a painted default, as for ears and wings.
+  function palette(field, defaults, label, hexLabel) {
+    const channels = Object.keys(defaults);
+    const datasetKey = field + "Channel";
+    const active = root.dataset[datasetKey] || channels[0];
     const strip = node("div", "dye-tabs");
     for (const [index, key] of channels.entries()) {
       const button = node("button", "", channelNames[index]);
-      button.style.setProperty(
-        "--sample",
-        p.earColors?.[key] ?? earDefaults[key],
-      );
+      button.style.setProperty("--sample", p[field]?.[key] ?? defaults[key]);
       button.setAttribute("aria-pressed", String(active === key));
       button.onclick = () => {
-        root.dataset.earChannel = key;
+        root.dataset[datasetKey] = key;
         panel(root, tab, p, lib, parts, change, upload);
       };
       strip.append(button);
     }
     root.append(strip);
     colorPicker(
-      "Ear color",
-      "Custom ear hex color",
-      p.earColors?.[active],
+      label,
+      hexLabel,
+      p[field]?.[active],
       (value) =>
         change((q) => {
-          if (value && value !== earDefaults[active])
-            (q.earColors ??= {})[active] = value;
-          else if (q.earColors) {
-            delete q.earColors[active];
-            if (!Object.keys(q.earColors).length) delete q.earColors;
+          if (value && value !== defaults[active])
+            (q[field] ??= {})[active] = value;
+          else if (q[field]) {
+            delete q[field][active];
+            if (!Object.keys(q[field]).length) delete q[field];
           }
         }),
-      earDefaults[active],
+      defaults[active],
     );
   }
+  const earPalette = () =>
+    palette("earColors", earDefaults, "Ear color", "Custom ear hex color");
   function traitPicker(key) {
     const labels = { none: "None", ...traits[key] };
     options(
@@ -776,6 +783,32 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     if (!sculptEnabled && parts.face && parts.body) {
       heading("Proportions");
       sliders(groups.Body);
+    }
+    if (stock && !lib.importOnly) {
+      heading("Wings");
+      traitPicker("wings");
+      if (enabled(p.wings)) {
+        palette(
+          "wingColors",
+          wingDefaults[p.wings],
+          "Wing color",
+          "Custom wing hex color",
+        );
+        heading("Rest pose");
+        options(
+          Object.entries(wingPoses).map(([value, label]) => ({
+            value,
+            label,
+          })),
+          p.wingPose ?? "open",
+          (value) =>
+            change((q) => {
+              if (value === "open") delete q.wingPose;
+              else q.wingPose = value;
+            }),
+          "build-options",
+        );
+      }
     }
   } else if (tab === "Clothes") {
     if (stock) rack(false);

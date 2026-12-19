@@ -284,6 +284,12 @@ export async function mobileAvatar(bytes) {
     }
   for (const s of doc.skins)
     s.inverseBindMatrices = accessor(s.inverseBindMatrices);
+  // Keep glTF clips such as the wing flight modes.
+  for (const animation of doc.animations ?? [])
+    for (const sampler of animation.samplers) {
+      sampler.input = accessor(sampler.input);
+      sampler.output = accessor(sampler.output);
+    }
   const vrm = doc.extensions.VRMC_vrm;
   if (vrm.meta.thumbnailImage != null)
     vrm.meta.thumbnailImage = keep(images, doc.images, vrm.meta.thumbnailImage);

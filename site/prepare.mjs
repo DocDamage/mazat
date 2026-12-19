@@ -93,6 +93,7 @@ for (const path of [
     "templates",
     "traits",
     "wardrobe",
+    "wings",
   ].map((x) => "src/" + x + ".js"),
   "src/wardrobe.json",
   "src/hairstyles.json",

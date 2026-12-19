@@ -26,6 +26,7 @@ Anime uses `build: "Sculpt"`. New Anime and `build: "PS2"` starters default to A
 - Pick a listed `iris`, optional `eyeColor` as #RRGGBB and numeric `brow`. Check `public/library/features` for swatches.
 - Set only relevant `values` using the exact feature keys. Start with subtle changes in the range −30 to 30. Limits are −100 and 100.
 - Animal ears support optional `earColors` overrides. For example, `{"ears":"dog","earColors":{"primary":"#563323","secondary":"#d68983","tertiary":"#ffe6c3"}}` colors the fur, inner ear and tuft. Omit any channel to keep its original color.
+- Wings come in `feathered`, `bat`, `fairy` and `dragon`. Each style has its own three-color palette (`avatar_options` lists `wingColors`), and `wingColors` overrides any of `primary`, `secondary` and `tertiary` (accent). For example, `{"wings":"dragon","wingColors":{"primary":"#1d3b2a"},"wingPose":"folded"}`. `wingPose` is the rest pose saved in the VRM, `open` by default. Wings use spring bones on their outer joints and carry `Wings Folded`, `Wings Open`, `Wings Flap` and `Wings Glide` glTF animations for engines. The editor previews these under Motion. Check the wings from behind and in motion.
 - Use a fitted garment’s material keys or an imported VRM’s material indices for `tints` (#RRGGBB) or `textures` (base64-encoded UV-matched PNG data without the data URL prefix). Clear those maps when changing outfits. Follow the sibling edit-avatar-item skill for custom surface work.
 
 ### Sculpt

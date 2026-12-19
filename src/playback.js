@@ -1,6 +1,7 @@
 import { t } from "./i18n.js";
 import { Quaternion } from "three";
 import { still } from "./motion.js";
+import { wingModes } from "./traits.js";
 const maleIdle = "studio-243"; // Change wait m
 const automatic = ["relaxed", "happy", "surprised", "sad", "angry"];
 const catalog = globalThis.document?.documentElement?.matches("[data-import-only]")
@@ -8,8 +9,33 @@ const catalog = globalThis.document?.documentElement?.matches("[data-import-only
   : fetch("./library/motion/index.json")
       .then((r) => r.json())
       .catch(() => []);
+const wingIndex = catalog.then(() =>
+  fetch("./library/wings/index.json")
+    .then((r) => r.json())
+    .catch(() => null),
+);
+const wingData = new Map();
+function wingMotion(style) {
+  if (!wingData.has(style))
+    wingData.set(
+      style,
+      wingIndex.then(async (index) => {
+        const entry = index?.styles.find((s) => s.id === style);
+        if (!entry) throw Error("Missing wings");
+        const r = await fetch("./library/wings/" + entry.modes.file);
+        if (!r.ok) throw Error("Missing wing modes");
+        return { index, entry, data: new Float32Array(await r.arrayBuffer()) };
+      }).catch((e) => {
+        wingData.delete(style);
+        throw e;
+      }),
+    );
+  return wingData.get(style);
+}
 const q = new Quaternion(),
-  neutral = new Quaternion();
+  neutral = new Quaternion(),
+  following = new Quaternion(),
+  basis = new Quaternion();
 export function playback() {
   let model,
     clip,
@@ -26,7 +52,80 @@ export function playback() {
     time = 0,
     elapsed = 0,
     next = 4,
-    activeMorph;
+    activeMorph,
+    wings,
+    wingMode,
+    wingChosen = false,
+    wingTime = 0,
+    wingBlend = 1,
+    wingSeq = 0,
+    wingsReady = Promise.resolve();
+  // Flight modes drive the wing bones before the springs update. Switching
+  // crossfades from the current pose.
+  function bindWings() {
+    wings = null;
+    const holder = model?.scene.getObjectByName("Wings");
+    const info = holder?.userData?.mazatWings;
+    if (!info) return;
+    const token = ++wingSeq;
+    wingsReady = wingMotion(info.style)
+      .then(({ index, entry, data }) => {
+        if (token !== wingSeq) return;
+        const bones = index.animated.map((name) =>
+          model.scene.getObjectByName(name),
+        );
+        if (bones.some((b) => !b)) return;
+        wings = {
+          info,
+          index,
+          entry,
+          data,
+          bones,
+          roots: index.animated.map(
+            (name) => index.parents[index.bones.indexOf(name)] < 0,
+          ),
+          rest: bones.map((b) => b.quaternion.clone()),
+          from: bones.map((b) => b.quaternion.clone()),
+        };
+        // Follow the saved rest pose until a flight mode is chosen.
+        if (!wingChosen) wingMode = info.pose;
+        wingBlend = 1;
+      })
+      .catch((e) => console.warn(e));
+  }
+  function restWings() {
+    if (wings)
+      wings.bones.forEach((b, i) => b.quaternion.copy(wings.rest[i]));
+  }
+  function setWingMode(mode) {
+    wingChosen = true;
+    wingMode = mode;
+    wingTime = 0;
+    wingBlend = 0;
+    if (wings) wings.bones.forEach((b, i) => wings.from[i].copy(b.quaternion));
+  }
+  function flyWings(dt) {
+    const mode = wings?.entry.modes[wingMode];
+    if (!mode) return;
+    wingTime += dt;
+    wingBlend = Math.min(1, wingBlend + dt / 0.35);
+    const ease = wingBlend * wingBlend * (3 - 2 * wingBlend);
+    const stride = wings.bones.length * 4;
+    const f =
+      ((wingTime % mode.duration) / mode.duration) * (mode.frames - 1);
+    const a = (mode.offset + Math.floor(f)) * stride,
+      b = Math.min(a + stride, (mode.offset + mode.frames - 1) * stride),
+      u = f % 1;
+    basis.fromArray(wings.info.basis);
+    wings.bones.forEach((bone, i) => {
+      q.fromArray(wings.data, a + 4 * i).slerp(
+        following.fromArray(wings.data, b + 4 * i),
+        u,
+      );
+      if (wings.roots[i]) q.premultiply(basis);
+      bone.quaternion.copy(wings.from[i]).slerp(q, ease);
+    });
+  }
   function resetPose() {
     if (!model) return;
     model.humanoid.resetNormalizedPose();
@@ -38,6 +137,7 @@ export function playback() {
     }
     model.humanoid.update();
     model.expressionManager?.update();
+    if (tPose) restWings();
     model.scene.updateMatrixWorld(true);
     model.springBoneManager?.reset();
   }
@@ -82,6 +182,7 @@ export function playback() {
     activeMorph = null;
     if (!model) {
       track = [];
+      wings = null;
       return;
     }
     model.scene.traverse((o) => {
@@ -93,6 +194,7 @@ export function playback() {
     });
     rest = model.humanoid.getNormalizedBoneNode("hips")?.position.clone();
     bind();
+    bindWings();
     resetPose();
   }
   function frame(dt) {
@@ -156,6 +258,7 @@ export function playback() {
       )
         ex.setValue("blink", Math.sin((Math.PI * (elapsed - next)) / 0.21));
     }
+    flyWings(dt);
     model.update(Math.min(dt, 0.05));
     if (morphs.has(face)) {
       activeMorph = morphs.get(face);
@@ -170,6 +273,8 @@ export function playback() {
     paused = still();
     tPose = false;
     clip = null;
+    wingMode = wings?.info.pose;
+    wingChosen = false;
     resetPose();
     load(body === "Male" ? maleIdle : "kawaii-idle-01");
   }
@@ -208,7 +313,7 @@ export function playback() {
       };
       el.append(h, s);
     }
-    catalog.then((rows) => {
+    Promise.all([catalog, wingsReady]).then(([rows]) => {
       if (!h.isConnected) return;
       const names = new Map();
       const motions = rows.map((x) => {
@@ -237,6 +342,15 @@ export function playback() {
         return [x.id, name + (n > 1 ? " · " + n : ""), group];
       });
       if (motions.length) select("Animation", motions, selected, load);
+      if (wings)
+        select(
+          "Wings",
+          Object.keys(wings.entry.modes)
+            .filter((k) => Object.hasOwn(wingModes, k))
+            .map((k) => [k, wingModes[k]]),
+          wingMode,
+          setWingMode,
+        );
       const presets = (model?.expressionManager?.expressions || []).map((e) => [
         e.expressionName,
         e.expressionName.replace(/^./, (c) => c.toUpperCase()),

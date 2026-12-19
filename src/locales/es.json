@@ -306,5 +306,17 @@
   "Sword ready": "Espada en guardia",
   "Tavern patron": "Cliente de taberna",
   "Thief": "Ladrón",
-  "Zombie": "Zombi"
+  "Zombie": "Zombi",
+  "Wings": "Alas",
+  "Feathered": "Plumas",
+  "Bat": "Murciélago",
+  "Fairy": "Hada",
+  "Dragon": "Dragón",
+  "Wing color": "Color de alas",
+  "Custom wing hex color": "Código de color de alas",
+  "Rest pose": "Pose de reposo",
+  "Open": "Abiertas",
+  "Folded": "Plegadas",
+  "Flap": "Aleteo",
+  "Glide": "Planeo"
 }

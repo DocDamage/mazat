@@ -71,6 +71,15 @@ export function checkLibrary(directory) {
   }
   for (const { id } of json("motion/index.json"))
     requireFile("motion/" + id + ".bin");
+  const wings = json("wings/index.json");
+  for (const s of wings.styles) {
+    const frames = Object.values(s.modes)
+      .filter((m) => m.frames)
+      .reduce((n, m) => n + m.frames, 0);
+    requireFile("wings/" + s.mesh.file, s.mesh.n * 56 + s.mesh.count * 2);
+    requireFile("wings/" + s.texture);
+    requireFile("wings/" + s.modes.file, frames * wings.animated.length * 16);
+  }
   for (const id of brows) requireFile("features/brow-" + id + ".png");
   for (const id of irises) requireFile("features/iris-" + id + ".png");
   if (lib.traitPreviews)

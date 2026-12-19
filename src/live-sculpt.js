@@ -8,24 +8,36 @@ export function liveSculpt(gltf, model, source) {
     vrm = gltf.userData.vrm;
   const body = doc.nodes.find((n) => n.name === "Body");
   const parts = doc.meshes[body.mesh].primitives;
+  const wings = doc.nodes.find((n) => n.name === "Wings" && n.mesh != null);
   const geometry = new Map(),
     skeletons = new Map();
+  let feathers;
   vrm.scene.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     const link = gltf.parser.associations.get(mesh);
     if (link?.meshes === body.mesh && parts[link.primitives])
       geometry.set(mesh.geometry, parts[link.primitives].attributes);
+    if (wings && link?.meshes === wings.mesh)
+      feathers = [mesh.geometry, doc.meshes[wings.mesh].primitives[0].attributes];
     const skin = doc.nodes.find(
       (n) => n.mesh === link?.meshes && n.skin != null,
     )?.skin;
     if (skin != null) skeletons.set(mesh.skeleton, doc.skins[skin]);
   });
   if (geometry.size !== parts.length || !skeletons.size) return;
+  if (wings && !feathers) return;
+  // Sculpt reseats the wing roots and moves their vertices with the back.
+  const roots = wings
+    ? doc.skins[wings.skin].joints
+        .filter((i) => doc.nodes[i].name.endsWith("_Root"))
+        .map((i) => [i, vrm.scene.getObjectByName(doc.nodes[i].name)])
+    : [];
+  if (roots.some(([, bone]) => !bone)) return;
   for (const [skel, skin] of skeletons)
     if (skel.boneInverses.length !== skin.joints.length) return;
   return (bodyType, settings) => {
     resculpt(model, source, bodyType, settings);
-    for (const [g, a] of geometry) {
+    for (const [g, a] of feathers ? [...geometry, feathers] : geometry) {
       const { position, normal } = g.attributes;
       position.array.set(stream(model, a.POSITION));
       normal.array.set(stream(model, a.NORMAL));
@@ -39,6 +51,7 @@ export function liveSculpt(gltf, model, source) {
         .getRawBoneNode(k)
         .position.fromArray(doc.nodes[bone.node].translation);
     }
+    for (const [i, bone] of roots) bone.position.fromArray(doc.nodes[i].translation);
     for (const [skel, skin] of skeletons) {
       const data = bindMatrices(model, skin);
       skel.boneInverses.forEach((m, i) => m.fromArray(data, i * 16));

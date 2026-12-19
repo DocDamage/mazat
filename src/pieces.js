@@ -1,5 +1,6 @@
 import { bald, defaultScalp } from "./hair.js";
 import { accessories } from "./ornaments.js";
+import { addWings } from "./wings.js";
 import { enabled } from "./traits.js";
 import { polish } from "./footwear.js";
 import {
@@ -119,7 +120,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   ];
   const separates = p.outfit === "none" || Object.keys(p.wear || {}).length > 0;
   const adorn = [p.ears, p.facialHair, p.earrings].some(enabled);
-  if (!names.length && !separates && !adorn && !shaved && (p.base === "import" || !color)) return {};
+  const winged = enabled(p.wings);
+  if (!names.length && !separates && !adorn && !winged && !shaved && (p.base === "import" || !color)) return {};
   if (p.base === "import")
     throw Error("Studio parts require a fitted starter.");
   const get = (name) => load("pieces/" + name);
@@ -163,7 +165,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       bufferView: index,
       componentType,
       type,
-      count: buf.length / { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type],
+      count: buf.length / { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type],
     };
     if (type === "VEC3") syncBounds(a, buf);
     return doc.accessors.push(a) - 1;
@@ -486,6 +488,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       rig,
       color,
     });
+  if (winged)
+    await addWings({ model, accessor, textures: maps, p, rig, load });
   // Ears and facial hair are also attached to Hair. Never serialize an
   // empty glTF mesh, or remove the node if it still carries an accessory.
   if (shaved && !wig.primitives.length) {
