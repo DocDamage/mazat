@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using UniGLTF;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine.Rendering;
@@ -10,7 +11,7 @@ using UnityEngine;
 public static class MazatVerify
 {
     [Serializable] class Kit { public Model[] models; }
-    [Serializable] class Model { public string id, style; public Lighting light; }
+    [Serializable] class Model { public string id, style; public string[] clips; public Lighting light; }
     [Serializable] class Lighting { public float azimuth, elevation, intensity; }
 
     // MToon10 uses its own LightMode, skipped by the standard URP forward pass.
@@ -132,6 +133,90 @@ public static class MazatVerify
         if (!EditorSceneManager.SaveScene(scene, path))
             throw new Exception("Could not save " + path);
     }
+
+    // UniVRM leaves glTF clips out of VRM 1.0 imports. Save each one as an
+    // .anim beside the model. Existing files are preserved.
+    static int Clips(Model entry, GameObject asset, string path)
+    {
+        var names = entry.clips ?? new string[0];
+        if (names.Length == 0) return 0;
+        var folder = "Assets/Mazat/" + entry.id + "_Clips";
+        if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Mazat", entry.id + "_Clips");
+        using (var data = new UniGLTF.AutoGltfFileParser(Path.GetFullPath(path)).Parse())
+            foreach (var source in data.GLTF.animations)
+            {
+                var file = $"{folder}/{source.name}.anim";
+                if (File.Exists(file)) continue;
+                var clip = new AnimationClip { name = source.name };
+                foreach (var channel in source.channels)
+                {
+                    if (channel.target.path != "rotation") throw new Exception("Unsupported clip " + source.name);
+                    var sampler = source.samplers[channel.sampler];
+                    // VRM 1.0 import mirrors the X axis.
+                    AnimationImporterUtil.SetAnimationCurve(clip,
+                        AnimationImporterUtil.RelativePathFrom(data.GLTF.nodes, null, data.GLTF.nodes[channel.target.node]),
+                        new[] { "localRotation.x", "localRotation.y", "localRotation.z", "localRotation.w" },
+                        data.GetArrayFromAccessor<float>(sampler.input).ToArray(),
+                        data.FlatternFloatArrayFromAccessor(sampler.output).ToArray(),
+                        sampler.interpolation, typeof(Transform), (q, last) =>
+                        {
+                            var sign = q[0] * last[0] - q[1] * last[1] - q[2] * last[2] + q[3] * last[3] < 0 ? -1 : 1;
+                            return new[] { sign * q[0], -sign * q[1], -sign * q[2], sign * q[3] };
+                        });
+                }
+                clip.EnsureQuaternionContinuity();
+                if (source.name.StartsWith("Weapon Grip ")) clip = Grip(clip, asset, folder);
+                var settings = AnimationUtility.GetAnimationClipSettings(clip);
+                settings.loopTime = true;
+                AnimationUtility.SetAnimationClipSettings(clip, settings);
+                AssetDatabase.CreateAsset(clip, file);
+            }
+        foreach (var name in names)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{folder}/{name}.anim");
+            var keys = clip ? AnimationUtility.GetCurveBindings(clip) : new EditorCurveBinding[0];
+            if (keys.Length == 0 || keys.Any(k => k.type == typeof(Transform) && !asset.transform.Find(k.path)))
+                throw new Exception($"Clip {name} is missing or does not match the skeleton of {entry.id}");
+        }
+        return names.Length;
+    }
+
+    // A Humanoid Animator drives the fingers by muscle and ignores their bone
+    // curves. Read the muscles from the gripping pose and key those.
+    static AnimationClip Grip(AnimationClip bones, GameObject asset, string folder)
+    {
+        var side = bones.name.EndsWith("Right") ? "Right" : "Left";
+        var clip = new AnimationClip { name = bones.name };
+        var actor = UnityEngine.Object.Instantiate(asset);
+        using (var handler = new HumanPoseHandler(actor.GetComponent<Animator>().avatar, actor.transform))
+        {
+            var pose = new HumanPose();
+            // Sampling the clip would skip the fingers as well, so pose them by hand.
+            foreach (var bone in AnimationUtility.GetCurveBindings(bones).GroupBy(k => k.path))
+            {
+                var turn = new Quaternion();
+                foreach (var key in bone)
+                    turn["xyzw".IndexOf(key.propertyName.Last())] = AnimationUtility.GetEditorCurve(bones, key).Evaluate(0);
+                actor.transform.Find(bone.Key).localRotation = turn;
+            }
+            handler.GetHumanPose(ref pose);
+            foreach (var finger in new[] { "Thumb", "Index", "Middle", "Ring", "Little" })
+                foreach (var motion in new[] { "1 Stretched", "Spread", "2 Stretched", "3 Stretched" })
+                {
+                    var muscle = Array.IndexOf(HumanTrait.MuscleName, $"{side} {finger} {motion}");
+                    clip.SetCurve("", typeof(Animator), $"{side}Hand.{finger}.{motion}",
+                        AnimationCurve.Constant(0, bones.length, pose.muscles[muscle]));
+                }
+        }
+        UnityEngine.Object.DestroyImmediate(actor);
+        // Without a mask the clip would also reset the rest of the body.
+        var mask = new AvatarMask();
+        for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+            mask.SetHumanoidBodyPartActive(part, part == (side == "Right" ? AvatarMaskBodyPart.RightFingers : AvatarMaskBodyPart.LeftFingers));
+        AssetDatabase.CreateAsset(mask, AssetDatabase.GenerateUniqueAssetPath($"{folder}/{bones.name}.mask"));
+        return clip;
+    }
+
     public static void Run()
     {
         EnsureOutlinePass();
@@ -149,8 +234,9 @@ public static class MazatVerify
                 m.shader.name == "VRM10/Universal Render Pipeline/MToon10" && !ShaderUtil.ShaderHasError(m.shader));
             if (toon == 0 || toon != mats.Count(m => m && m.shader && m.shader.name.Contains("MToon")))
                 throw new Exception("Missing or incompatible URP MToon10 shader for " + entry.id);
+            var clips = Clips(entry, asset, path);
             Preview(entry, asset);
-            Debug.Log($"MAZAT OK {entry.id} Humanoid, MToon {toon}/{mats.Length}");
+            Debug.Log($"MAZAT OK {entry.id} Humanoid, MToon {toon}/{mats.Length}, clips {clips}");
         }
     }
 }

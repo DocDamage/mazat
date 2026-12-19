@@ -132,7 +132,15 @@ def godot():
                else data.rstrip() + "\n\n[editor_plugins]\n" + settings)
     unpack(archive, "godot-vrm-" + rev + "/", plugins[:2])
     for name in ["plugin.cfg", "godot.gd"]:
-        add_file(root / plugins[2] / name, (kit / name).read_bytes())
+        path = root / plugins[2] / name
+        # Only upgrade known, unmodified companions from earlier kits.
+        if name == "godot.gd" and path.is_file() and digest(path) in {
+                "7971d7a49798b3cf8fd927c007a01532a5ab835d62a05dbc38f9187527bb12f2",
+                "6c807d3205052ba0236feef55a739159ca75a3d9ecd793419c1151eb081f5894"}:
+            require(path.resolve().is_relative_to(root), "Invalid companion path")
+            config(path, (kit / name).read_bytes())
+        else:
+            add_file(path, (kit / name).read_bytes())
     config(project, updated.encode("utf-8"))
     put_models(root / "Mazat")
     args_cli = [editor, "--headless", "--path", str(root)]
@@ -148,16 +156,16 @@ def unreal():
     require(len(projects) == 1, "Select a folder containing one Unreal .uproject")
     project = projects[0]
     cfg = json.loads(project.read_text(encoding="utf-8-sig"))
-    require(sys.platform == "win32" and cfg.get("EngineAssociation") == "5.5",
-            "Automatic VRM4U setup is pinned to Unreal 5.5 on Windows. See README.md for other builds.")
-    editor = engine([Path(os.environ["ProgramFiles"]) / "Epic Games/UE_5.5/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"])
+    require(sys.platform == "win32" and cfg.get("EngineAssociation") == "5.9",
+            "Automatic VRM4U setup is pinned to Unreal 5.9 on Windows. See README.md for other builds.")
+    editor = engine([Path(os.environ["ProgramFiles"]) / "Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"])
     build = json.loads((Path(editor).parents[2] / "Build/Build.version").read_text(encoding="utf-8-sig"))
-    require((build["MajorVersion"], build["MinorVersion"]) == (5, 5),
+    require((build["MajorVersion"], build["MinorVersion"]) == (5, 9),
             "Editor version does not match the project")
     for id in ids:
         require(not (root / "Content/Mazat" / id).exists(), "Destination already exists: " + id)
-    archive = dependency("https://github.com/ruyo/VRM4U/releases/download/v1.2026.12.11/VRM4U_5_5_20261211.zip",
-                         "d46ac131a4d7d791718da4b89871f8002ce48cae2c423e4d1befa9ed133f23bb")
+    archive = dependency("https://github.com/ruyo/VRM4U/releases/download/v1.2026.12.11/VRM4U_5_9_20261211.zip",
+                         "48f6a29c0d8e168a91714c978742c8497b482714c87e7cd305ec1699c28db8be")
     plugins = cfg.setdefault("Plugins", [])
     entry = next((p for p in plugins if p["Name"] == "VRM4U"), None)
     require(not entry or entry.get("Enabled"), "VRM4U was explicitly disabled in this project")
@@ -165,8 +173,10 @@ def unreal():
     if not entry:
         plugins.append({"Name": "VRM4U", "Enabled": True})
         config(project, (json.dumps(cfg, indent=4) + "\n").encode())
+    # VRM4U changes normal maps while they build, which crashes 5.9 unless textures build in order.
     common = [editor, str(project), "-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities",
               "-unattended", "-nosplash", "-NoSound", "-nop4", "-NoLiveCoding", "-d3d12",
+              "-asynctexturecompilation=off",
               "-ExecutePythonScript=" + str(kit / "unreal.py")]
     for phase in ("import", "verify"):
         env["MAZAT_PHASE"] = phase
@@ -206,7 +216,8 @@ def unity():
     # Only upgrade known, unmodified generated verifiers.
     if checker.is_file() and digest(checker) in {
             "d9526b6be1684439c3c916ea4b2a4b748c9c638e12f2545530aba216577b976f",
-            "ca105b8cee2cfacbce69463b8dc2b67ed81dc3f253562e3f34840d583c1ea75b"}:
+            "ca105b8cee2cfacbce69463b8dc2b67ed81dc3f253562e3f34840d583c1ea75b",
+            "2e05aa582569f9f1a6f4b485a13a9466af2e42a12e7b70a70006edd546d92674"}:
         require(checker.resolve().is_relative_to(root), "Invalid verifier path")
         config(checker, source)
     else:

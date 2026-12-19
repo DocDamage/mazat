@@ -16,7 +16,7 @@ const details = {
   agents: ["Edit Characters with AI Agents", "Use Mazat with an AI agent, MCP or the command line. Inspect a VRM file and create character variations from one editable project."],
   engines: ["VRM Game Engine Integration", "Generate integration kits and check VRM materials, rigs and lighting in Unity, Unreal Engine, Godot and Three.js."],
   unity: ["Import VRM into Unity URP", "Use Mazat and UniVRM to bring a VRM 1.0 character into Unity 6 URP. Check outlines, toon shading and the generated preview scene."],
-  unreal: ["Import VRM into Unreal Engine", "Bring a Mazat character into Unreal Engine 5.5 with VRM4U. Compare the Studio skeletal mesh and MToon Lit materials."],
+  unreal: ["Import VRM into Unreal Engine", "Bring a Mazat character into Unreal Engine 5.9 with VRM4U. Compare the Studio skeletal mesh and MToon Lit materials."],
   godot: ["Import VRM into Godot", "Set up a Mazat integration kit for Godot, open the preview scene and verify your VRM character's rig, colors and materials."],
   web: ["Load VRM Characters in Three.js", "Use the Mazat loader with Three.js and three-vrm to render, light and update a rigged avatar in the browser."],
   blender: ["Import a Mazat VRM into Blender", "Open an exported character with the VRM Add-on for Blender, preview its materials and check the rig."],

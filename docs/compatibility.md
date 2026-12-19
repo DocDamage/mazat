@@ -28,7 +28,7 @@ Original project.godot and .uproject configurations are backed up beside the kit
 | Target | Output | Preview |
 | --- | --- | --- |
 | Godot 4.6.x Forward+ | `res://Mazat/<id>.vrm` | Run `<id>_Preview.tscn` with F6. |
-| Unreal 5.5 Windows D3D12 | `/Game/Mazat/<id>/Studio/SK_Studio` | Open the model folder’s MazatPreview map and pilot the CameraActor. |
+| Unreal 5.9 Windows D3D12 | `/Game/Mazat/<id>/Studio/SK_Studio` | Open the model folder’s MazatPreview map and pilot the CameraActor. |
 | Unity 6 URP | `Assets/Mazat/<id>.vrm` | Open the adjacent `<id>_Mazat.unity` scene. |
 | Blender 4.3.2 | `<output>/<id>.blend` | Run the optional blender_preview.py command in any current kit README. No integrate.py step needed. |
 | Three.js r180 npm | `public/mazat` and `src/mazat/loader.mjs` | Serve public at the site root. Call `await previewMazat(id, canvas)`. Use `loadMazat` and `vrm.update(deltaSeconds)` in gameplay. |
@@ -84,3 +84,67 @@ Clothes offers up to five fit sliders per garment: hem length, flare, looseness,
 - `src/fashion/cuts.json` holds the travel of each control. `node tools/fashion/measure.mjs` measures it on both rigs and `--check` reports a stale file. A range stops before hidden skin would show as a hole, or bare skin would cross newly added cloth.
 - The measurement uses the stock bind pose and one garment at a time. Extreme body shapes, deep poses and layered outfits can still clip.
 - Chibi keeps saved values without applying them. Imported VRMs have no garment controls. Sets with boots or straps built in have none either.
+
+## Credits and licenses
+
+An opened VRM keeps its authors, credits, license link, permissions and glTF copyright through every edit and export. Mazat warns when those terms limit use, and integration kits list them per model in manifest.json. Characters built from the library get neutral metadata, since the library files name no authors.
+
+## Limb proportions
+
+Leg, torso, neck and arm length and hand and foot size move the skeleton, the mesh and the clothes together. They bake into the VRM as a new rest pose, so every app shows them. Retargeted animation adapts to the new lengths in the usual way. Feet stay on the ground.
+
+## glTF checks
+
+Mazat runs the Khronos glTF validator on an Anime, a PS2 and a Chibi export in its tests, as VRM and as GLB, and expects no errors. Earlier versions wrote outdated bounds for normals and shared buffer views without a stride. Those descriptions are now correct, and the mesh and texture bytes are the same. The validator does not cover the VRM extensions.
+
+## GLB files
+
+**Model details** exports a GLB next to the VRM. It keeps the skeleton, shape keys, textures and clips, and puts the license terms in `asset.extras.vrmLicense` and the humanoid bone names in `asset.extras.humanoid`.
+
+| Feature | VRM | GLB |
+| --- | --- | --- |
+| Toon shading and outlines | MToon | Left out. Plain lit materials |
+| Spring bones | Yes | Left out |
+| Expressions | Presets | Shape keys only |
+| Humanoid map | Standard | Names in extras only |
+
+The GLB passes the glTF validator. An Anime, a PS2 and a Chibi export loaded in Blender 5.3 and Godot 4.8 on Windows with their bones, shape keys and clips. Unity and Unreal have not been checked.
+
+## Opened animations
+
+Motion can play a .vrma file. It uses body rotations and the height of the hips, scaled to the character's legs. Expressions, gaze and travel across the floor are left out. The clip is for preview and is not saved in the project or the VRM.
+
+## Baked looks
+
+Noir and Clay change the exported textures, so any MToon viewer shows them. Hair tips and decals are baked as well, and stay separate and editable in the project.
+
+## Kit checks on 19 December 2026
+
+Windows, new empty projects. These runs used each kit's own import checks. Renders were compared for Unreal only. The Unity run used an Anime character with bat wings and a sword, a PS2 and a Chibi character.
+
+| Target | Result |
+| --- | --- |
+| Unity 6000.7.0f1 URP 17.7.0 | Passed. Humanoid rigs, MToon on 15 of 15, 13 of 13 and 13 of 13 materials. |
+| Unreal 5.9.0 D3D12 + VRM4U v1.2026.12.11 | Passed import and reopen for Anime with bat wings and a sword, Anime with feathered wings, Anime with a sword, PS2 with bat wings and a sword, and a Chibi. Studio and MToon meshes rendered correctly for all five. |
+| Godot 4.6.3 | Passed for Anime and PS2 characters with bat wings and a sword, Anime with feathered wings, Anime with a sword, and a Chibi without clips. |
+
+### Unreal 5.9
+
+Kits target Unreal 5.9 only. Earlier kits targeted 5.5, and the older results above come from 5.5.4. Two VRM4U problems appear in 5.9, and the installer works around both.
+
+- VRM4U changes normal maps while they compile, which crashes the editor. The installer starts the editor with `-asynctexturecompilation=off`. Use the same option for a manual import.
+- VRM4U numbers mesh parts by first use, so a model with unused materials gets hair, clothes and wings in the wrong materials. The installer imports a copy from `unreal-models/` with the materials in that order and the unused ones removed. It then compares the triangle count of every material with the VRM.
+
+Dark colors look lighter than in 5.5. The 5.5 picture crushed them. In 5.9 the pixels sampled on the Studio mesh match the scene color before tone mapping.
+
+### Wing and grip clips
+
+None of the three importers keeps the glTF clips usable, so the kits rebuild them. The table compares bones in each engine with the poses in the VRM at several times per clip.
+
+| Target | Where the clips are | Largest difference |
+| --- | --- | --- |
+| Godot 4.6.3 | AnimationPlayer nodes named Wings and Weapon Grip Right or Left | Under 1 mm and 0.2° |
+| Unreal 5.9.0 | `/Game/Mazat/<id>/Clips/AS_*` | Under 0.001 cm |
+| Unity 6000.7.0f1 | `Assets/Mazat/<id>_Clips/*.anim` and a mask per grip | Wings none. Fingers under 4°, thumb 19 to 37° |
+
+Godot puts rest keys for every bone a player animates into all of its clips. Each group of bones therefore has its own player. Unity moves Humanoid fingers by muscle, and muscles cannot copy the thumb pose exactly. Only the right-hand grip was measured.

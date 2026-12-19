@@ -4,6 +4,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 import { studioLights, applyMazatStyle } from "./loader.mjs";
 import { readAvatar } from "../avatar.js";
+import { provenance } from "../exporting/provenance.js";
+import { modelMetrics } from "../optimization/metrics.js";
 import { lightings } from "../shading.js";
 import { t } from "../i18n.js";
 import install from "./integrate.py?raw";
@@ -29,12 +31,12 @@ export const targets = {
   },
   unreal: {
     name: "Unreal",
-    version: "5.5 · Windows",
+    version: "5.9 · Windows",
     dependency: "VRM4U · 2026.12.11",
     link: "https://github.com/ruyo/VRM4U/releases/tag/v1.2026.12.11",
     files: { "unreal.py": unreal, "ps2.hlsl": retro },
     notes:
-      "The Windows installer enables VRM4U and generates two skeletal meshes per model. Use /Game/Mazat/<id>/Studio/SK_Studio for the Mazat look and pilot the CameraActor in MazatPreview. Copy its neutral tone curve settings for the game camera. The studio materials use a fixed key direction, fill, shade threshold and view-dependent contours. Edit Direction and Settings in the generated instances to relight them. They approximate MToon and do not receive world lighting or cast shadows onto themselves. For scene lighting or VRM4U-specific effects, use the original SK_<id> with MToon Lit. Keep the post-process animation blueprint. For PS2 use SK_Studio with the generated Kind and Direction parameters. Its faceted lighting is fixed to the portrait axes. Use only the matching Windows 5.5 binary.",
+      "The Windows installer enables VRM4U and generates two skeletal meshes per model. Use /Game/Mazat/<id>/Studio/SK_Studio for the Mazat look and pilot the CameraActor in MazatPreview. Copy its neutral tone curve settings for the game camera. The studio materials use a fixed key direction, fill, shade threshold and view-dependent contours. Edit Direction and Settings in the generated instances to relight them. They approximate MToon and do not receive world lighting or cast shadows onto themselves. For scene lighting or VRM4U-specific effects, use the original SK_<id> with MToon Lit. Keep the post-process animation blueprint. For PS2 use SK_Studio with the generated Kind and Direction parameters. Its faceted lighting is fixed to the portrait axes. Use only the matching Windows 5.9 binary. Reimport from unreal-models/ in this kit, not from models/, and start the editor with -asynctexturecompilation=off for it. Without that option this VRM4U build can crash 5.9 while textures compile.",
   },
   unity: {
     name: "Unity",
@@ -66,11 +68,15 @@ export function handoff(filename, engine) {
 const clipGuide = `
 ## Wing clips
 
-Models with wings carry glTF clips named Wings Folded, Wings Open, Wings Flap and Wings Glide. manifest.json lists each model's clips. They key only the Wing_* bones, loop seamlessly and can play over body animation on a separate layer. Spring bones on the feather and membrane tips follow on their own. Godot imports the clips into the model's AnimationPlayer and the Mazat companion marks them as loops. If another importer drops glTF clips, open the Blender preview .blend, where each clip is an action, and export them from there.
+Models with wings carry glTF clips named Wings Folded, Wings Open, Wings Flap and Wings Glide. manifest.json lists each model's clips. They key only the Wing_* bones, loop seamlessly and can play over body animation on a separate layer. Spring bones on the feather and membrane tips follow on their own. If another importer drops glTF clips, open the Blender preview .blend, where each clip is an action, and export them from there.
+
+- Godot: the Mazat companion fits the clips to the humanoid skeleton, marks them as loops and puts them in an AnimationPlayer named Wings. Expressions stay in the one named AnimationPlayer. Run both at once to blink while flying. Keep the Mazat plugin below the VRM plugin in project.godot.
+- Unreal: each clip is its own sequence, such as Clips/AS_Wings_Flap in the model's folder. Use Layered Blend per Bone from the Wing_L_Root and Wing_R_Root bones to play it over body animation. The installer imports the model from unreal-models/ in this kit. That copy has no clips and no unused materials. Reimporting the original would merge all clips into one sequence and can put materials on the wrong parts.
+- Unity: UniVRM skips the clips, so the installer saves each one as Assets/Mazat/<id>_Clips/<clip>.anim. Play them on an override layer of the Animator Controller.
 
 ## Held weapons
 
-Held items hang from a Weapon_R or Weapon_L socket bone under the hand, with a glTF clip named Weapon Grip Right or Weapon Grip Left. Each clip keys only that hand's fingers, so play it over body animation on a masked layer to close the hand. Hide the Weapon Right or Weapon Left mesh, or parent your own prop to the socket, to swap it. Each socket's +Y axis points out past the thumb and +X away from the forearm. +Z points out of the back of the right hand and into the left palm. Mazat's editor keeps items off the body in its own previews only, so check your animations for overlap.
+Held items hang from a Weapon_R or Weapon_L socket bone under the hand, with a glTF clip named Weapon Grip Right or Weapon Grip Left. Each clip keys only that hand's fingers, so play it over body animation on a masked layer to close the hand. Godot gives each grip its own AnimationPlayer with the clip's name. Unreal has it as Clips/AS_Weapon_Grip_Right or AS_Weapon_Grip_Left. In Unity the grip uses Humanoid finger muscles and needs a layer with the mask of the same name. Muscles cannot copy the thumb exactly, so check it. Hide the Weapon Right or Weapon Left mesh, or parent your own prop to the socket, to swap it. Each socket's +Y axis points out past the thumb and +X away from the forearm. +Z points out of the back of the right hand and into the left palm. Mazat's editor keeps items off the body in its own previews only, so check your animations for overlap.
 `;
 
 function guide(target, models) {
@@ -105,7 +111,7 @@ Use manifest.json for model IDs, file hashes and light direction. Start with ${i
 
 All styles use a 768 × 896 reference. Render PS2 at the viewport resolution with the Mazat shader. Unity and Unreal approximate the lighting. The exact screen dither and hair highlights live in the Three.js loader.
 
-Load each saved model again, verify materials and skeleton, and compare the result with references/. Check skin and eye highlights, fabric hue, transparency and silhouettes. Verify blink where authored, and every clip that manifest.json lists for the model. Existing game lighting, post effects and outline implementations can change the look. Preview animation and environments are separate from the VRM. Do not publish the included personal assets.
+Load each saved model again, verify materials and skeleton, and compare the result with references/. Check skin and eye highlights, fabric hue, transparency and silhouettes. Verify blink where authored, and every clip that manifest.json lists for the model. Existing game lighting, post effects and outline implementations can change the look. Preview animation and environments are separate from the VRM. Each model's license entry in manifest.json lists its stated authors, credits and permissions. Follow them, and keep the metadata in the VRM. Do not publish the included personal assets.
 `;
 }
 
@@ -219,6 +225,8 @@ export async function buildKit(engine, items, progress) {
         light,
         blink: !!vrm.expressions?.preset?.blink,
         clips: (doc.animations ?? []).map((a) => a.name),
+        license: provenance(doc),
+        metrics: modelMetrics(readAvatar(bytes)),
       });
       files["models/" + id + ".vrm"] = bytes;
       files["references/" + id + ".png"] = await reference(

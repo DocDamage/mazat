@@ -60,14 +60,24 @@ func _initialize():
 				if mat is ShaderMaterial and mat.shader and "MToon" in mat.shader.resource_path:
 					toon += 1
 		var blink = player and player.has_animation("blink")
-		# Wing flight modes are glTF clips. The companion marks them as loops.
+		# Wing flight modes are glTF clips. The companion marks them as loops and
+		# moves every track to the humanoid skeleton.
 		var clips := 0
 		var players = actor.find_children("*", "AnimationPlayer", true, false)
 		for clip in model.get("clips", []):
-			for p in players:
-				if p.has_animation(clip) and (not clip.begins_with("Wings ") or p.get_animation(clip).loop_mode == Animation.LOOP_LINEAR):
-					clips += 1
-					break
+			var owners = players.filter(func(p): return p.has_animation(clip))
+			if owners.size() != 1:
+				continue
+			var animation: Animation = owners[0].get_animation(clip)
+			var ok: bool = animation.get_track_count() > 0 and owners[0] != player
+			if clip.begins_with("Wings "):
+				ok = ok and animation.loop_mode == Animation.LOOP_LINEAR
+			for track in animation.get_track_count():
+				var path := animation.track_get_path(track)
+				var target = actor.get_node_or_null(NodePath(path.get_concatenated_names()))
+				ok = ok and target is Skeleton3D and target.find_bone(path.get_concatenated_subnames()) >= 0
+			if ok:
+				clips += 1
 		if not actor.get("vrm_meta") or actor.find_children("*", "Skeleton3D", true, false).is_empty() or not toon or (model.blink and not blink) or clips != model.get("clips", []).size() or not preview(id, actor, model.light):
 			failed = true
 		else:

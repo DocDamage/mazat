@@ -142,7 +142,7 @@ Report before and after counts, file sizes, output paths, comparison renders and
   unreal: [
     "Unreal Engine",
     integrate +
-      `<h3>Unreal 5.5 · Windows D3D12</h3><p>Open the generated <code>MazatPreview</code> map in the model folder under <code>/Game/Mazat/</code>. Pilot the preview camera for the studio view.</p>
+      `<h3>Unreal 5.9 · Windows D3D12</h3><p>Open the generated <code>MazatPreview</code> map in the model folder under <code>/Game/Mazat/</code>. Pilot the preview camera for the studio view.</p>
  <h3>Choose the lighting</h3><p>Use the VRM4U mesh with MToon Lit for moving world lights. The separate <code>Studio/SK_Studio</code> variant uses a fixed key and fill, with a view-dependent contour. World shadows and special VRM effects can differ from the editor.</p>`,
   ],
   godot: [

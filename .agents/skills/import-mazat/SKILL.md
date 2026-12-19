@@ -35,7 +35,7 @@ Append `--editor "/path/to/editor"` for nonstandard Unity or Unreal installation
 
 ### Unreal
 
-- Use Windows Unreal 5.5 D3D12 with VRM4U v1.2026.12.11. Check both import.log and verify.log after the editor restarts. Setup stops on an existing model folder. Keep it and use a fresh test project for comparison.
+- Use Windows Unreal 5.9 D3D12 with VRM4U v1.2026.12.11. Check both import.log and verify.log after the editor restarts. Setup stops on an existing model folder. Keep it and use a fresh test project for comparison.
 - Open `/Game/Mazat/<id>/MazatPreview` and pilot its CameraActor. Use `Studio/SK_Studio` with the supplied camera post process for the closest portrait. The PS2 Studio material uses the portrait axes and a fixed light. Keep the actor's orientation for comparison. Use gamma 2.2 for an LDR scene capture.
 - For dynamic world lighting use the original `SK_<id>` with MToon Lit and its post-process animation blueprint. Auto can select Unlit. Check the skeleton and blueprint again after reopening. The original mesh lacks the Studio PS2 treatment.
 
