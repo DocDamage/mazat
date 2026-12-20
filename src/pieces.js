@@ -13,6 +13,7 @@ import {
 } from "./wardrobe.js";
 import { starterWear } from "./catalog.js";
 import { buildLocks } from "./strands.js";
+import { accentMap, accentMaterial, buildGroom } from "./groom.js";
 import { packAvatar } from "./avatar.js";
 import { bounds, syncBounds, stream } from "./fit.js";
 import { decode, convertIndexedToRgb, encode } from "fast-png";
@@ -290,11 +291,51 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       },
     });
   }
+  // Braids, twists and locs are woven from guides. Beads, ties and cloth get
+  // their own materials.
+  async function addGroom({ groom }) {
+    const data = JSON.parse(new TextDecoder().decode(await get(groom.file)));
+    const head = doc.skins[node("Hair").skin].joints.findIndex(
+      (i) => doc.nodes[i].name === "J_Bip_C_Head",
+    );
+    if (head < 0) throw Error("Missing scalp joint");
+    for (const [key, { pos, normal, uv, index }] of Object.entries(buildGroom(data, p.build))) {
+      let material = mat;
+      if (key !== "hair") {
+        const cloth = key === "wrap";
+        material = doc.materials.push(
+          accentMaterial("Mazat · " + (cloth ? "Headwrap" : "Beads and ties"), cloth ? [0.66, 0.5, 0.52] : [0.62, 0.5, 0.52]),
+        ) - 1;
+        maps.set(material, cloth ? await get(groom.wrap) : accentMap(color));
+      }
+      const count = pos.length / 3,
+        joints = new Uint16Array(count * 4),
+        weights = new Float32Array(count * 4);
+      for (let i = 0; i < count; i++) {
+        joints[4 * i] = head;
+        weights[4 * i] = 1;
+        for (let k = 0; k < 3; k++) pos[3 * i + k] = pos[3 * i + k] * scale + shift[k];
+      }
+      wig.primitives.push({
+        ...(p.build === "PS2" ? { extras: { mazatLock: true } } : {}),
+        material,
+        indices: accessor(index, "SCALAR", index.BYTES_PER_ELEMENT === 4 ? 5125 : 5123),
+        attributes: {
+          POSITION: accessor(pos, "VEC3"),
+          NORMAL: accessor(normal, "VEC3"),
+          TEXCOORD_0: accessor(uv, "VEC2"),
+          JOINTS_0: accessor(joints, "VEC4", 5123),
+          WEIGHTS_0: accessor(weights, "VEC4"),
+        },
+      });
+    }
+  }
   const wig = doc.meshes[node("Hair").mesh],
     mat = wig.primitives[0].material;
   if (p.locks?.AllHair || p.locks?.Front || p.locks?.Back) wig.primitives = [];
   for (const row of rows)
     if (row.shape) await append(wig, mat, row.shape, true);
+    else if (row.groom) await addGroom(row);
   const garments = rows.filter((row) => row.parts);
   const tank = rig === "Rimor" && garments.find((r) => r.id === "InnerTop-003");
   if (tank) {
@@ -511,13 +552,16 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
     doc.meshes.splice(removed, 1);
     for (const n of doc.nodes) if (n.mesh > removed) n.mesh--;
   }
-  const cap = !shaved && color && catalog.find(
+  // A style can bring its own scalp with partings. A chosen scalp still wins.
+  const styled = !p.locks?.Base && rows.find((r) => r.groom && r.cap);
+  const cap = !shaved && color && (styled || catalog.find(
     (r) => r.id === (p.locks?.Base || defaultScalp) && r.cap,
-  );
+  ));
   return {
     packed: packAvatar(doc, chunks, size),
     maps,
     cap: cap && (await get(cap.cap)),
+    parted: !!(cap && styled),
     garments,
     suitMaterial,
     collar,

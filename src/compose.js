@@ -339,12 +339,14 @@ function midtoneLevel(data, stride) {
   }
   return 1;
 }
-function dye(png, hex, key, mode) {
+function dye(png, hex, key, mode, skin) {
   if (key && dyed.has(key)) return dyed.get(key);
   const { width, height, channels, data, depth } = decode(png);
   if (depth !== 8 || channels < 3)
     throw Error("Choose an RGB or RGBA PNG for recoloring.");
   const rgb = hex.match(/\w\w/g).map((c) => parseInt(c, 16));
+  // Partings in a styled scalp are marked in red and show the skin.
+  const bare = skin?.match(/\w\w/g).map((c) => parseInt(c, 16));
   const fabric = mode === "cloth";
   const level = fabric ? midtoneLevel(data, channels) : 1;
   for (let i = 0; i < data.length; i += channels) {
@@ -363,6 +365,12 @@ function dye(png, hex, key, mode) {
       const lift = Math.min(0.72, Math.max(0, light - level) * 0.8);
       for (let k = 0; k < 3; k++)
         data[i + k] = Math.round(rgb[k] * value + (255 - rgb[k]) * lift);
+      continue;
+    }
+    if (mode === "parted") {
+      const shade = data[i + 1] / 255;
+      for (let k = 0; k < 3; k++)
+        data[i + k] = Math.round(rgb[k] * shade + (bare ?? [222, 170, 140])[k] * chroma);
       continue;
     }
     const gleam = mode === "eyes" ? Math.max(0, light - 0.77 - chroma) * 4 : 0;
@@ -656,7 +664,7 @@ export async function compose(p, lib, load, beforeSculpt) {
     if (color && p.locks?.AllHair !== bald && /_HairBack_/.test(name)) {
       image = fitted.cap;
       paint = color.color;
-      mode = "scalp";
+      mode = fitted.parted ? "parted" : "scalp";
     }
     if (/_EyeIris_/.test(name)) {
       if (p.iris) image = await load("features/iris-" + p.iris + ".png");
@@ -691,6 +699,7 @@ export async function compose(p, lib, load, beforeSculpt) {
           : [p.outfit, p.base, p.iris, p.hair, p.brow, p.tone, i, mode, paint]
               .join("/"),
         mode,
+        skin?.color,
       );
     }
     if (key && image) {

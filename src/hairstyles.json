@@ -64,6 +64,47 @@
       "Twisted bun": ["AllHair-9d94523aea539770", "AllHair-6663486c46780d87", "AllHair-7bd28acb70063242", "AllHair-99d0f2bc1a95ccf2"],
       "Coiled bun": ["AllHair-d8ef7bb1655122d1", "AllHair-a521431fa87c7624"],
       "Double buns": ["AllHair-235"]
+    },
+    "Protective braids": {
+      "Cornrows": ["AllHair-cornrows"],
+      "Stitch braids": ["AllHair-stitch-braids"],
+      "Box braids": ["AllHair-box-braids"],
+      "Knotless braids": ["AllHair-knotless-braids"],
+      "Fulani braids": ["AllHair-fulani-braids"],
+      "Boho braids": ["AllHair-boho-braids"],
+      "French curl braids": ["AllHair-french-curl-braids"],
+      "Pigtail braids": ["AllHair-pigtail-braids"],
+      "Classic ponytail braid": ["AllHair-ponytail-braid"],
+      "Braided crown": ["AllHair-braided-crown"]
+    },
+    "Twists and locs": {
+      "Flat twists": ["AllHair-flat-twists"],
+      "Two-strand twists": ["AllHair-two-strand-twists"],
+      "Senegalese twists": ["AllHair-senegalese-twists"],
+      "Marley twists": ["AllHair-marley-twists"],
+      "Passion twists": ["AllHair-passion-twists"],
+      "Jumbo twists": ["AllHair-jumbo-twists"],
+      "Faux locs": ["AllHair-faux-locs"],
+      "Goddess locs": ["AllHair-goddess-locs"],
+      "Butterfly locs": ["AllHair-butterfly-locs"]
+    },
+    "Protective updos": {
+      "Bantu knots": ["AllHair-bantu-knots"],
+      "Bun": ["AllHair-bun-chignon"],
+      "Braided chignon": ["AllHair-braided-chignon"],
+      "Low bun": ["AllHair-low-bun"],
+      "Double puffs": ["AllHair-double-puffs"],
+      "Space buns": ["AllHair-space-buns"],
+      "Bubble ponytail": ["AllHair-bubble-ponytail"],
+      "Slicked-back": ["AllHair-slicked-back"],
+      "Faux hawk": ["AllHair-faux-hawk"],
+      "Headwrap": ["AllHair-headwrap"]
+    },
+    "Curls, wigs and weaves": {
+      "Flexi rods": ["AllHair-flexi-rods"],
+      "Drawstring ponytail": ["AllHair-drawstring-ponytail"],
+      "Weave": ["AllHair-weave"],
+      "Wig": ["AllHair-wig"]
     }
   },
   "Front": {

@@ -4,13 +4,15 @@ import { readFileSync } from "node:fs";
 import recorded from "./compatibility.json" with { type: "json" };
 import saved from "./projects-v1.json" with { type: "json" };
 import { readAvatar } from "../src/avatar.js";
-import { compose } from "../src/compose.js";
+import { compose, imageAt } from "../src/compose.js";
 import { wardrobeCatalog, normalizeOutfit } from "../src/wardrobe.js";
 import { bald, normalizeHair, hairStyle } from "../src/hair.js";
 import { clothes, styles } from "../src/pieces.js";
 import { presets, shadingFor, ranges } from "../src/shading.js";
+import { sculptStarter } from "../src/catalog.js";
 import { templates, fromTemplate } from "../src/templates.js";
 import { buildLocks } from "../src/strands.js";
+import { accents, buildGroom } from "../src/groom.js";
 
 const load = (file) => new Uint8Array(readFileSync("public/library/" + file));
 const json = (file) => JSON.parse(new TextDecoder().decode(load(file)));
@@ -34,7 +36,7 @@ test("every released item still resolves in its saved slot or has a migration", 
     const known = r.parts ? recorded.wear : recorded.locks;
     assert.ok(known[r.slot]?.includes(r.id), r.id + record);
     if (r.family) assert.ok(pieces.has(r.family), r.id + " needs its base cut");
-    if (r.shape) assert.notEqual(hairStyle(r).order, Infinity, r.id + " needs a style label");
+    if (r.shape || r.groom) assert.notEqual(hairStyle(r).order, Infinity, r.id + " needs a style label");
   }
   for (const key of ["wear", "locks"]) {
     for (const [slot, ids] of Object.entries(recorded[key])) {
@@ -85,6 +87,54 @@ test("all hair and both body fits have valid buffers, triangles and skin weights
       }
     }
   }
+});
+
+test("braids, twists and locs weave into valid meshes on every build", () => {
+  const grooms = rows.filter(r => r.groom);
+  assert.equal(grooms.length, 33);
+  for (const row of grooms) {
+    const data = json("pieces/" + row.groom.file);
+    for (const c of data.cords)
+      assert.ok(!c.m || c.m === "wrap" || accents.includes(c.m), row.id + " " + c.m);
+    const sizes = ["Sculpt", "Chibi", "PS2"].map(mode => {
+      const parts = buildGroom(data, mode);
+      assert.equal(Boolean(parts.wrap), Boolean(row.groom.wrap), row.id + " needs its cloth");
+      let triangles = 0;
+      for (const mesh of Object.values(parts)) {
+        const n = mesh.pos.length / 3;
+        assert.ok(n && mesh.normal.length === n * 3 && mesh.uv.length === n * 2, row.id);
+        assert.ok(mesh.pos.every(Number.isFinite) && mesh.normal.every(Number.isFinite) &&
+          mesh.uv.every(Number.isFinite) && mesh.index.every(i => i < n), row.id + " " + mode);
+        triangles += mesh.index.length / 3;
+      }
+      return triangles;
+    });
+    assert.ok(sizes[0] < 35000 && sizes[1] < 20000 && sizes[2] < 15000, row.id + " is too heavy: " + sizes);
+    assert.ok(sizes[0] > sizes[1] && sizes[1] > sizes[2], row.id + " needs less detail on small builds");
+  }
+});
+
+test("a woven style brings its own scalp, beads and cloth on both bodies", async () => {
+  for (const base of ["Yvette-Proto", "Rimor"])
+    for (const [id, extra] of [["fulani-braids", /Beads and ties/], ["headwrap", /Headwrap/]]) {
+      const start = { ...sculptStarter(base), hair: "Black", tone: 27 };
+      const worn = { ...start, locks: { AllHair: "AllHair-" + id } };
+      const read = async p => {
+        const m = readAvatar(await compose(p, lib, async file => load(file)));
+        const { doc } = m;
+        const hair = doc.meshes[doc.nodes.find(n => n.name === "Hair").mesh].primitives;
+        return { doc, hair, cap: imageAt(m, doc.materials.findIndex(x => /_HairBack_/.test(x.name))) };
+      };
+      const a = await read(worn);
+      assert.ok(a.hair.some(q => extra.test(a.doc.materials[q.material].name)), base + " " + id);
+      if (id === "headwrap") continue;
+      // Partings show skin, so the scalp follows the skin tone. A scalp the
+      // user picked wins over the style's own.
+      const b = await read({ ...worn, tone: 10 });
+      assert.notDeepEqual(a.cap, b.cap, base);
+      const c = await read({ ...worn, locks: { ...worn.locks, Base: "Base-001" } });
+      assert.notDeepEqual(a.cap, c.cap, base);
+    }
 });
 
 async function roundTrip(project) {

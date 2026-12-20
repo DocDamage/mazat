@@ -79,6 +79,7 @@ for (const path of [
     "footwear",
     "geometry",
     "grips",
+    "groom",
     "hair",
     "layers",
     "markings",

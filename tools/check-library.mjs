@@ -49,6 +49,8 @@ export function checkLibrary(directory) {
     const files = [
       r.zone?.file,
       r.shape?.file,
+      r.groom?.file,
+      r.groom?.wrap,
       r.cap,
       ...(r.mask ?? []),
       ...(r.layers ?? []),

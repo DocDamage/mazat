@@ -142,3 +142,34 @@ How the garments are built:
   shorts. Outerwear sits well clear of tops, because layering only moves tops outside bottoms.
 - Maps are painted a light neutral, so tints and dye zones (primary, secondary and accent) set the
   colors.
+
+## Protective hairstyles
+
+The 33 protective styles (cornrows, box braids, twists, locs, knots, puffs, buns, ponytails, a wig, a
+weave and a headwrap) are stored as guide paths and woven into braids, twists and curls by
+`src/groom.js` when a character is built. One guide file serves both bodies and the Anime, Chibi and PS2
+builds, which use fewer segments.
+
+```powershell
+node art/hair/build_hair.mjs cornrows box-braids
+node art/hair/preview.mjs exports/hair-previews cornrows box-braids
+node art/hair/make_thumbnails.mjs cornrows box-braids
+node tools/record-compatibility.mjs
+node tools/library-lock.mjs --update
+```
+
+Leave the names out to do all of them. `--keep-caps` on the build skips repainting the scalps when only
+the shapes changed. A changed scalp gets a new file name, so delete the old PNG before updating the lock.
+`preview.mjs` draws front, side and back without Blender and takes `--body Male`, `--build Chibi` and
+`--tone`. Thumbnails need Blender with the VRM format add-on, on PATH or in `BLENDER`.
+
+- `hair/styles.mjs` has one entry per style. `hair/kit.mjs` holds the shared moves: `hang` a strand from
+  the scalp past the shoulders, `slick` hair to a tie, `coil` a bun, `tie` and `babyHairs`.
+- `hair/head.mjs` measures both stock heads and shoulders, so strands stay clear of either body.
+- The build prints triangles for Anime, Chibi and PS2. Tests allow 35,000, 20,000 and 15,000. Strands that
+  mostly lie under others are marked `u` and get a cheaper mesh. A longer `p` (the weave's repeat) is the
+  quickest way to lighten a style with many fine braids.
+- `hair/cap.mjs` paints each scalp. Gray is the hair's shade and red marks a parting, which the composer
+  fills with the character's skin tone. A scalp chosen under Hairline replaces it.
+- New names go in `src/hairstyles.json`, and new group names in every file of `src/locales`.
+- These styles follow the head and have no spring bones, like the other swapped hair.
