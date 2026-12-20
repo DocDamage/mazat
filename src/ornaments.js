@@ -1,4 +1,5 @@
 import { enabled, earDefaults } from "./traits.js";
+import { makeHat } from "./hats.js";
 import * as T from "three";
 import { encode } from "fast-png";
 const { sqrt, sin, cos, PI, abs, pow, exp } = Math,
@@ -7,7 +8,7 @@ const V = (...a) => new T.Vector3(...a);
 const mix = (a, b, k) =>
   a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(k, 1)));
 const rgb = (h) => h.match(/../g).map((x) => parseInt(x, 16));
-export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
+export function accessories({ doc, wig, accessor, textures, p, rig, color, scalp }) {
   const male = rig === "Rimor" || rig === "Tio",
     scale = male ? 1.14 : 1;
   const hair = doc.nodes.find((n) => n.name === "Hair" && n.mesh != null);
@@ -23,7 +24,7 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
   let P = [],
     U = [],
     I = [];
-  function flush(material) {
+  function flush(material, headwear = false) {
     const count = P.length / 3,
       joints = new Uint16Array(count * 4),
       weights = new Float32Array(count * 4);
@@ -37,6 +38,8 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
     g.computeVertexNormals();
     wig.push({
       material,
+      // The hat builder already reduces PS2 contours. Keep fine trim intact.
+      ...(headwear ? { extras: { mazatLock: true } } : {}),
       indices: acc(new Uint16Array(I), 1),
       attributes: {
         POSITION: acc(g.attributes.position.array, 3),
@@ -106,6 +109,7 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
     textures.set(k, encode({ data, width: size, height: size, channels: 3 }));
     return k;
   }
+  if (enabled(p.hat)) makeHat(p, scalp, surface, material, flush);
   if (enabled(p.ears)) {
     // Preserve the painted contrast of each region and the original
     // palette when the corresponding channel has no override.

@@ -87,7 +87,13 @@
       "AllHair-9ea8c7a9062d1391",
       "AllHair-a521431fa87c7624",
       "AllHair-a5e131cedde06917",
+      "AllHair-caesar",
+      "AllHair-curtains",
       "AllHair-d8ef7bb1655122d1",
+      "AllHair-ivy",
+      "AllHair-quiff",
+      "AllHair-ronin",
+      "AllHair-tempest",
       "Bald"
     ],
     "Back": [
@@ -869,7 +875,9 @@
       "Tops-26c1db2e2c035ca5",
       "Tops-49d69e9e862956a6",
       "Tops-735751d39ad2a2ad",
+      "Tops-Combat",
       "Tops-Default",
+      "Tops-Henley",
       "Tops-Initial_010",
       "Tops-Initial_020",
       "Tops-Initial_030",
@@ -885,7 +893,9 @@
       "Tops-Initial_1001",
       "Tops-Initial_1002",
       "Tops-Initial_1003",
+      "Tops-Oxford",
       "Tops-Pleated",
+      "Tops-Polo",
       "Tops-a853f872f136a357",
       "Tops-e287794606997548",
       "Tops-fc7132b292ca6c9f"
@@ -899,5 +909,14 @@
     "AccessoryLeg": [
       "AccessoryLeg-Pleated"
     ]
-  }
+  },
+  "hats": [
+    "beanie",
+    "beret",
+    "cap",
+    "officer",
+    "ranger",
+    "sun",
+    "witch"
+  ]
 }

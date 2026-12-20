@@ -898,4 +898,6 @@ h3 small {
 .trait-grid button.option:has(img){display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px}
 .trait-grid .option img{display:block;width:100%;aspect-ratio:1.22;object-fit:contain;background:radial-gradient(ellipse,#c7c4c7,#aaa8b7);border-radius:7px}
 .trait-grid .option span{position:static;display:block;white-space:normal;padding:6px 3px;line-height:1.3}
+.trait-grid.hat-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.hat-grid .option span {font-size:11px; padding:5px 1px}
 .trait-grid .option:hover {background:color-mix(in srgb,currentColor 15%,transparent)}

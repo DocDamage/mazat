@@ -1,4 +1,4 @@
-import { traits, enabled, earDefaults } from "./traits.js";
+import { traits, enabled, earDefaults, hatDefaults } from "./traits.js";
 import {
   builds,
   buildLabel,
@@ -85,7 +85,7 @@ export function resetSection(p, initial, tab) {
     ],
     Hair: ["style", "hair", "locks"],
     Body: ["tone", "build"],
-    Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints"],
+    Clothes: ["hat", "hatColors", "earrings", "toenails", "outfit", "wear", "textures", "tints"],
   };
   for (const k of keys[tab])
     if (initial[k] === undefined) delete p[k];
@@ -259,38 +259,42 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       hexInput("Custom eyebrow hex color", tint, choose),
     );
   }
-  function earPalette() {
-    const channels = Object.keys(earDefaults);
-    const active = root.dataset.earChannel || channels[0];
+  function accessoryPalette(kind) {
+    const hat = kind === "hat";
+    const defaults = hat ? hatDefaults[p.hat] : earDefaults;
+    const field = kind + "Colors";
+    const channel = kind + "Channel";
+    const channels = Object.keys(defaults);
+    const active = root.dataset[channel] || channels[0];
     const strip = node("div", "dye-tabs");
     for (const [index, key] of channels.entries()) {
       const button = node("button", "", channelNames[index]);
       button.style.setProperty(
         "--sample",
-        p.earColors?.[key] ?? earDefaults[key],
+        p[field]?.[key] ?? defaults[key],
       );
       button.setAttribute("aria-pressed", String(active === key));
       button.onclick = () => {
-        root.dataset.earChannel = key;
+        root.dataset[channel] = key;
         panel(root, tab, p, lib, parts, change, upload);
       };
       strip.append(button);
     }
     root.append(strip);
     colorPicker(
-      "Ear color",
-      "Custom ear hex color",
-      p.earColors?.[active],
+      hat ? "Hat color" : "Ear color",
+      hat ? "Custom hat hex color" : "Custom ear hex color",
+      p[field]?.[active],
       (value) =>
         change((q) => {
-          if (value && value !== earDefaults[active])
-            (q.earColors ??= {})[active] = value;
-          else if (q.earColors) {
-            delete q.earColors[active];
-            if (!Object.keys(q.earColors).length) delete q.earColors;
+          if (value && value !== defaults[active])
+            (q[field] ??= {})[active] = value;
+          else if (q[field]) {
+            delete q[field][active];
+            if (!Object.keys(q[field]).length) delete q[field];
           }
         }),
-      earDefaults[active],
+      defaults[active],
     );
   }
   function traitPicker(key) {
@@ -307,6 +311,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       p[key] || "none",
       (value) =>
         change((q) => {
+          if (key === "hat" && value !== q.hat) delete q.hatColors;
           if (value === "none") delete q[key];
           else q[key] = value;
         }),
@@ -314,7 +319,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     );
   }
   function rack(hair) {
-    const tabs = hair ? styles : { ...clothes, Earrings: "Earrings" },
+    const tabs = hair ? styles : { ...clothes, Hats: "Hats", Earrings: "Earrings" },
       field = hair ? "locks" : "wear",
       defaultSlot = hair ? "AllHair" : "Tops";
     const shaved = hair && p.locks?.AllHair === bald;
@@ -328,6 +333,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     for (const [key, label] of order) {
       if (shaved && key === "Base") continue;
       if (
+        key !== "Hats" &&
         key !== "Earrings" &&
         key !== defaultSlot &&
         !lib.pieces?.some((x) => x.slot === key)
@@ -335,7 +341,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         continue;
       const b = node(
         "button",
-        chosen[key] || (key === "Earrings" && enabled(p.earrings))
+        chosen[key] || (key === "Hats" && enabled(p.hat)) || (key === "Earrings" && enabled(p.earrings))
           ? "filled"
           : "",
         label,
@@ -343,6 +349,8 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       b.setAttribute("aria-pressed", slot === key);
       b.onclick = () => {
         delete root.dataset.material;
+        if (!hair && (key === "Hats" || slot === "Hats"))
+          parts.cameraView?.(key === "Hats" ? "face" : "full");
         root.dataset[field] = key;
         root.scrollTop = 0;
         panel(root, tab, p, lib, parts, change, upload);
@@ -350,6 +358,13 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       row.append(b);
     }
     root.append(row);
+    if (slot === "Hats") {
+      heading("Hats");
+      traitPicker("hat");
+      root.lastElementChild.classList.add("hat-grid");
+      if (enabled(p.hat)) accessoryPalette("hat");
+      return;
+    }
     if (slot === "Earrings") {
       heading("Earrings");
       traitPicker("earrings");
@@ -669,7 +684,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       root.append(tabs);
       if (section !== "features") {
         traitPicker(section);
-        if (section === "ears" && enabled(p.ears)) earPalette();
+        if (section === "ears" && enabled(p.ears)) accessoryPalette("ear");
         root.scrollTop = scroll;
         return;
       }
@@ -811,7 +826,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
   } else if (tab === "Clothes") {
     if (stock) rack(false);
     const slot = root.dataset.wear;
-    if (slot === "Earrings") return;
+    if (slot === "Earrings" || slot === "Hats") return;
     const selected = stock && lib.pieces?.find((r) => r.id === p.wear?.[slot]);
     const variants = finishes(lib.pieces || [], selected, stock?.body);
     if (variants.length > 1) {

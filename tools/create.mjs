@@ -101,7 +101,7 @@ export async function availableOptions() {
     irises,
     features,
     usage:
-      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones or fantasySkinTones, hair label, iris name, brow number, browColor (#RRGGBB or hair to follow hair color), eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB.",
+      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones or fantasySkinTones, hair label, iris name, brow number, browColor (#RRGGBB or hair to follow hair color), eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. Use hat for headwear and hatColors to override primary, secondary and tertiary colors as #RRGGBB. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB.",
   };
 }
 export async function createCharacter(input, stem = "avatar") {
@@ -169,6 +169,7 @@ export async function createCharacter(input, stem = "avatar") {
       key !== "sculpt" &&
       !Object.hasOwn(traits, key) &&
       key !== "earColors" &&
+      key !== "hatColors" &&
       key !== "toenails" &&
       key !== "nipples" &&
       !(key === "source" && recipe.base === "import")

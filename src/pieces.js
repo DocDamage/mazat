@@ -118,7 +118,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
     ...(shaved ? [] : Object.entries(p.locks || {})),
   ];
   const separates = p.outfit === "none" || Object.keys(p.wear || {}).length > 0;
-  const adorn = [p.ears, p.facialHair, p.earrings].some(enabled);
+  const adorn = [p.ears, p.facialHair, p.earrings, p.hat].some(enabled);
   if (!names.length && !separates && !adorn && !shaved && (p.base === "import" || !color)) return {};
   if (p.base === "import")
     throw Error("Studio parts require a fitted starter.");
@@ -480,6 +480,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
     accessories({
       doc,
       wig: wig.primitives,
+      scalp,
       accessor,
       textures: maps,
       p,

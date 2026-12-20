@@ -428,7 +428,11 @@ function switching(category) {
   refreshPanel();
   if (changed) animateIn($("controls"));
   if (category !== "Shading")
-    viewer.cameraView(["Face", "Hair"].includes(category) ? "face" : "full");
+    viewer.cameraView(
+      ["Face", "Hair"].includes(category) ||
+      (category === "Clothes" && $("controls").dataset.wear === "Hats" && recipe.base !== "import")
+        ? "face" : "full",
+    );
 }
 for (const [name, icon] of Object.entries({
   Face: "smile",
@@ -492,7 +496,7 @@ worker.onmessage = async ({
       parts.build !== recipe.build ||
       parts.outfit !== recipe.outfit ||
       parts.wear !== wear;
-    parts = { ...nextParts, wear, build: recipe.build, outfit: recipe.outfit };
+    parts = { ...nextParts, wear, build: recipe.build, outfit: recipe.outfit, cameraView: viewer.cameraView };
     $("workspace").classList.remove("pending");
     output = editable;
     loaded = true;

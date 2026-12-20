@@ -1,4 +1,6 @@
 import { bald, normalizeHair } from "./hair.js";
+import { tuckHair } from "./hats.js";
+import { enabled } from "./traits.js";
 import { markings } from "./markings.js";
 import { fitShoes } from "./footwear.js";
 import { neckSeam } from "./chibi.js";
@@ -664,6 +666,7 @@ export async function compose(p, lib, load, beforeSculpt) {
     shape(model, p.values);
     if (p.wear?.Bottoms) fitDrape(model, false);
   }
+  if (!imported && enabled(p.hat)) tuckHair(model, p.hat);
   if (p.build === "Chibi") {
     chibi(model, p.values);
     weld?.();

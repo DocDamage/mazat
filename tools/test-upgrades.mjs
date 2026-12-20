@@ -8,6 +8,7 @@ import { compose } from "../src/compose.js";
 import { wardrobeCatalog, normalizeOutfit } from "../src/wardrobe.js";
 import { bald, normalizeHair, hairStyle } from "../src/hair.js";
 import { clothes, styles } from "../src/pieces.js";
+import { traits } from "../src/traits.js";
 import { presets, shadingFor, ranges } from "../src/shading.js";
 import { templates, fromTemplate } from "../src/templates.js";
 import { buildLocks } from "../src/strands.js";
@@ -23,6 +24,10 @@ test("app and lockfile versions agree", () => {
   assert.equal(JSON.parse(readFileSync("package.json")).version,
     JSON.parse(readFileSync("package-lock.json")).packages[""].version,
     "Bump the app with npm version so the lockfile agrees");
+});
+
+test("saved hats are still available", () => {
+  assert.deepEqual(Object.keys(traits.hat).sort(), recorded.hats);
 });
 
 test("every released item still resolves in its saved slot or has a migration", () => {
