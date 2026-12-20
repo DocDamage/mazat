@@ -142,6 +142,20 @@ function neck(png, tone, tint) {
   skins.set(key, result);
   return result;
 }
+// Coils use U for local curl depth, from occluded roots to small glints.
+function coilColor(color, strength) {
+  const base = color.color.match(/\w\w/g).map((c) => parseInt(c, 16));
+  const data = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = (i - 128) / 127;
+    for (let k = 0; k < 3; k++) {
+      const value = base[k];
+      const gain = t < 0 ? value * 0.52 * strength / 100 : 27 + value * 0.23;
+      data[3 * i + k] = Math.min(255, Math.max(0, Math.round(value + gain * t)));
+    }
+  }
+  return encode({ width: 256, height: 1, channels: 3, data });
+}
 function strandColor(png, color, strength) {
   if (strength === 100) return png;
   const key = "strand/" + color.color + "/" + strength;
@@ -326,6 +340,13 @@ function dye(png, hex, key, mode) {
       data[i] = rgb[0];
       data[i + 1] = rgb[1];
       data[i + 2] = rgb[2];
+      continue;
+    }
+    if (mode === "fade") {
+      // Match the root of the shell. The lower scalp UVs taper to the nape.
+      const slope = Math.max(0, Math.min(1, (i / data.length - 0.66) * 4));
+      for (let k = 0; k < 3; k++)
+        data[i + k] = Math.round(rgb[k] * 0.93 + (255 - rgb[k]) * 0.095 * slope);
       continue;
     }
     const light = Math.max(data[i], data[i + 1], data[i + 2]) / 255;
@@ -566,7 +587,8 @@ export async function compose(p, lib, load, beforeSculpt) {
         toon.outlineWidthMode = "worldCoordinates";
         toon.outlineWidthFactor = 0.0006;
       }
-      if (color)
+      if (color && !imported && m.extras?.mazatCoils) image = coilColor(color, shading?.hair ?? 100);
+      else if (color)
         image = strandColor(
           await load(color.file),
           color,
@@ -577,7 +599,9 @@ export async function compose(p, lib, load, beforeSculpt) {
     if (color && p.locks?.AllHair !== bald && /_HairBack_/.test(name)) {
       image = fitted.cap;
       paint = color.color;
-      mode = "scalp";
+      mode = !imported && doc.materials.some((mat) => mat.extras?.mazatCoils)
+        ? "fade"
+        : "scalp";
     }
     if (/_EyeIris_/.test(name)) {
       if (p.iris) image = await load("features/iris-" + p.iris + ".png");

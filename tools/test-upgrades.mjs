@@ -72,7 +72,11 @@ test("all hair and both body fits have valid buffers, triangles and skin weights
       assert.ok(triangles.every(i => i < n), file);
       const attributes = new Float32Array(bytes.buffer, 0, n * 8);
       assert.ok(attributes.every(Number.isFinite), file);
-      if (row.shape) {
+      if (row.shape?.coils) {
+        for (let i = 3 * n; i < 6 * n; i += 3)
+          assert.ok(Math.abs(Math.hypot(...attributes.subarray(i, i + 3)) - 1) < 0.001, file);
+        assert.ok(attributes.subarray(6 * n).every(x => x >= 0 && x <= 1), file);
+      } else if (row.shape) {
         assert.equal(n % 5, 0, file);
         for (const mode of ["Sculpt", "Chibi", "PS2"]) {
           const mesh = buildLocks(attributes.subarray(0, n * 3), attributes.subarray(n * 6),
@@ -104,6 +108,25 @@ async function roundTrip(project) {
     assert.equal(doc.asset.extras.mazatBuild, project.build);
   return doc;
 }
+
+test("coiled cuts keep their own ramp, rig and optional extra locks across exports", async () => {
+  const cuts = rows.filter(r => r.shape?.coils);
+  assert.ok(cuts.length >= 3);
+  for (const [i, build] of ["Sculpt", "Chibi", "PS2"].entries()) {
+    const extra = rows.find(r => r.slot === "Ahoge" && r.shape);
+    const locks = { AllHair: cuts[i].id, Ahoge: extra.id };
+    const doc = await roundTrip({
+      ...fromTemplate("mika"), build, locks, hair: "Black",
+      values: { hairLength: 40, hairVolume: -35 },
+    });
+    const hair = doc.nodes.find(n => n.name === "Hair");
+    const primitives = doc.meshes[hair.mesh].primitives;
+    const coils = primitives.filter(q => doc.materials[q.material].extras?.mazatCoils);
+    assert.equal(coils.length, 1, build);
+    assert.ok(doc.accessors[coils[0].attributes.WEIGHTS_0].count > 0);
+    assert.ok(primitives.length > 1);
+  }
+});
 
 test("v1 projects from the original release and current templates export rigged VRMs", async () => {
   const seen = new Set();

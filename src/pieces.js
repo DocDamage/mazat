@@ -173,7 +173,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const scalp = bounds(model, /_HairBack_/);
   const scale = scalp.max[0] / 0.0961;
   const shift = [0, scalp.max[1] - 1.658 * scale, scalp.min[2] + 0.139 * scale];
-  async function append(mesh, material, { file, n, count }, hair = false, row) {
+  async function append(mesh, material, { file, n, count, coils }, hair = false, row) {
     const data = await get(file);
     const f = (offset, size) =>
       new Float32Array(data.buffer, data.byteOffset + offset, size);
@@ -185,12 +185,19 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       index;
     let j, w;
     if (hair) {
-      ({ pos, normal, uv, index } = buildLocks(
-        pos,
-        uv,
-        p.build === "Chibi",
-        p.build === "PS2",
-      ));
+      if (coils) {
+        // The curls share a continuous surface. Only the guide-based cuts
+        // need strand extrusion. Keep cached source buffers in scalp space.
+        pos = pos.slice();
+        index = u(n * 32, count);
+      } else {
+        ({ pos, normal, uv, index } = buildLocks(
+          pos,
+          uv,
+          p.build === "Chibi",
+          p.build === "PS2",
+        ));
+      }
       n = pos.length / 3;
       const head = doc.skins[node("Hair").skin].joints.findIndex(
         (i) => doc.nodes[i].name === "J_Bip_C_Head",
@@ -262,7 +269,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       }
     }
     mesh.primitives.push({
-      ...(hair && p.build === "PS2" ? { extras: { mazatLock: true } } : {}),
+      ...(hair && !coils && p.build === "PS2" ? { extras: { mazatLock: true } } : {}),
       material,
       indices: accessor(
         index,
@@ -281,8 +288,21 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const wig = doc.meshes[node("Hair").mesh],
     mat = wig.primitives[0].material;
   if (p.locks?.AllHair || p.locks?.Front || p.locks?.Back) wig.primitives = [];
-  for (const row of rows)
-    if (row.shape) await append(wig, mat, row.shape, true);
+  for (const row of rows) {
+    if (!row.shape) continue;
+    let material = mat;
+    if (row.shape.coils) {
+      // Keep any extra bangs, flyaways or ties on the strand texture.
+      if (rows.some((r) => r.shape && !r.shape.coils)) {
+        const copy = structuredClone(doc.materials[mat]);
+        copy.name += " Coils";
+        material = doc.materials.push(copy) - 1;
+      }
+      const m = doc.materials[material];
+      m.extras = { ...m.extras, mazatCoils: true };
+    }
+    await append(wig, material, row.shape, true);
+  }
   const garments = rows.filter((row) => row.parts);
   const tank = rig === "Rimor" && garments.find((r) => r.id === "InnerTop-003");
   if (tank) {

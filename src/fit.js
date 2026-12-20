@@ -348,6 +348,9 @@ export function shape(model, values) {
       if (visited.has(index)) continue;
       visited.add(index);
       const positions = stream(model, index);
+      const coils = doc.materials[p.material].extras?.mazatCoils
+        ? stream(model, p.attributes.TEXCOORD_0)
+        : null;
       const browIds = new Set();
       if (node.name === "Face")
         for (const q of mesh.primitives)
@@ -419,6 +422,12 @@ export function shape(model, values) {
             Math.max(0, Math.min(1, z / 0.095)) *
             v("bust") *
             0.044;
+        } else if (coils) {
+          // V blends from the fixed hairline to the free crown.
+          const free = coils[(i / 3) * 2 + 1];
+          positions[i] += x * v("hairVolume") * free * 0.085;
+          positions[i + 1] += unit * free * free * v("hairLength") * 0.016;
+          positions[i + 2] += (z + 0.032) * v("hairVolume") * free * 0.075;
         } else if (node.name === "Hair") {
           const w = Math.max(
             0,

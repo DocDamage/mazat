@@ -82,16 +82,7 @@ function design([key, , , palette, hem], mask = false) {
   function disk(x, y, r, n = 1) {
     add(`<circle cx="${x}" cy="${y}" r="${r}" fill="${color(n)}"/>`);
   }
-  function button(x, y, r) {
-    let old = zone;
-    disk(x + 0.3, y + 1, r + 1, 0.58);
-    zone = 2;
-    disk(x, y, r, 0.68);
-    disk(x, y - 0.4, r - 0.55, 1.34);
-    disk(x, y, r - 1.2);
-    for (const dx of [-1, 1]) disk(x + dx, y, 0.63, 0.34);
-    zone = old;
-  }
+
   const combat = key === "Combat",
     polo = key === "Polo",
     oxford = key === "Oxford",
@@ -108,6 +99,12 @@ function design([key, , , palette, hem], mask = false) {
     poly("M351 383L364 389 383 410 369 401Z", 0.93);
     poly("M367 532Q389 524 416 523L383 528Z", 0.935);
     poly("M271 552L307 566 295 564Z", 0.94);
+  } else if (henley) {
+    // Delicate crease accents only. Let the sleeve and deltoid respond to the key light.
+    line("M354 379Q352 470 356 605", 1, 0.84);
+    poly("M351 383L364 389 383 410 369 401Z", 0.93);
+    poly("M378 559Q411 534 455 531L419 540 400 550 417 550Z", 0.92);
+    poly("M216 528Q275 548 307 571L275 556 288 558Z", 0.92);
   } else {
     // Tapered side panels, anime-style folds under the arms and at the hip.
     poly(
@@ -130,8 +127,13 @@ function design([key, , , palette, hem], mask = false) {
   zone = combat ? 1 : 0;
   block(arm, 0, 510 - arm, 211);
   block(508, 0, 5, 211);
-  line("M0 184L372 184", 1, 0.71);
-  if (!oxford && !polo) {
+  line("M0 184L372 184", 1, henley ? 0.87 : 0.71);
+  if (henley) {
+    poly("M211 185L205 151 219 176Z", 0.935);
+    poly("M145 185L176 173 159 183Z", 0.94);
+    poly("M296 171L319 158 308 168Z", 0.95);
+  }
+  if (combat) {
     poly("M82 105L133 88 119 98 197 97 130 107Z", 1.08);
     poly("M105 12L165 35 130 29 184 62 151 49Z", 0.82);
     poly("M318 180L326 158 363 123 340 157 353 149 334 167Z", 0.84);
@@ -174,17 +176,23 @@ function design([key, , , palette, hem], mask = false) {
     poly("M163 21L175 9H207L223 22V66L210 79H175L163 67Z", 0.69);
     poly("M165 22L176 11H206L221 23V65L209 77H176L165 66Z", 0.9);
     line("M168 23L177 14H205L218 24V64L208 74H177L168 64Z", 1, 0.66, "2 3");
-    block(0, 0, 77, 210, 0.73);
-    block(42, 0, 29, 210, 1.1);
-    block(71, 0, 3, 210, 0.46);
-    block(40, 114, 28, 60, 0.69, 4);
-    block(44, 118, 20, 52, 1.03, 3);
-    disk(55, 128, 6, 0.44);
+    // Only u=51..76 is visible on the outside of the cuff. Keep the
+    // fastening and stitch work inside that strip on both sleeves.
+    block(0, 0, 77, 210, 0.68);
+    block(51, 0, 24, 210, 0.95);
+    block(52, 0, 0.9, 210, 1.14);
+    block(74, 0, 1.2, 210, 0.64);
+    block(77, 0, 0.85, 210, 1.18);
+    block(54, 79, 18, 53, 0.76, 2);
+    line("M56 82V129H70V82Z", 0.68, 0.92, "1.3 1.5");
+    poly("M54 164V113L58 108H68L72 113V164Z", 0.55);
+    poly("M55 163V114L59 109H67L71 114V163Z", 1.09);
+    line("M57 161V115L60 112H66L69 115V161Z", 0.72, 0.79);
+    disk(63, 121, 5.3, 0.5);
     zone = 2;
-    disk(55, 128, 4);
-    mirror = false;
-    zone = 1;
-    mirror = true;
+    disk(63, 121, 4.1, 0.82);
+    disk(63, 120.5, 3.45, 1.09);
+    line("M61 119h4", 0.84, 1.38);
     zone = 0;
     poly("M332 401L371 399L395 430L407 544L426 587H319Z", 0.76);
     line("M374 406L398 437L409 539 428 580", 1.2, 1.36);
@@ -225,12 +233,18 @@ function design([key, , , palette, hem], mask = false) {
       mirror = false;
     } else {
       zone = 1;
-      block(0, 0, 72, 209);
-      block(69, 0, 2, 209, 0.62);
-      block(73, 0, 1, 209, 0.93);
-      button(55, 157, 5.5);
-      line("M72 65L122 64L139 68L124 74H72Z", 1, 0.67);
-      button(117, 69, 3.7);
+      block(0, 0, 77, 209, 0.87);
+      block(51, 0, 25, 209);
+      block(52.6, 0, 0.76, 209, 0.83);
+      block(73.5, 0, 0.75, 209, 0.8);
+      block(76, 0, 1, 209, 0.68);
+      line("M51 161H70L76 155", 1, 0.64);
+      line("M53 158H69L74 153", 0.78, 0.82);
+      zone = 0;
+      poly("M76 145H119L126 151L119 157H76Z", 1.065);
+      line("M77 145H119L126 151L119 157H77", 0.92, 0.74);
+      line("M78 148H117L121 151L117 154H78", 0.63, 0.87, "1 1.5");
+      line("M63 136V151", 1.3, 0.64);
       zone = 0;
       poly("M202 218H320L352 318L201 312Z", 1.07);
       line("M201 312L355 318", 1.64, 0.7);
@@ -343,7 +357,9 @@ function fasten(key, scale, data, index) {
   const rows = polo
     ? [295, 327, 355]
     : [295, 347, 381, 432, 473, 512, 552, 591];
-  for (const y of rows) {
+  const placements = rows.map((y) => [512, y]);
+  if (!polo) placements.push([63, 143], [961, 143]);
+  for (const [x, y] of placements) {
     let found = false;
     for (let f = 0; f < size; f += 3) {
       const ids = index.slice(f, f + 3);
@@ -351,7 +367,7 @@ function fasten(key, scale, data, index) {
         (i) => new Vector3(1024 * uv[2 * i], 1024 * uv[2 * i + 1], 0),
       );
       const b = Triangle.getBarycoord(
-        new Vector3(512, y, 0),
+        new Vector3(x, y, 0),
         ...pts,
         new Vector3(),
       );
@@ -419,7 +435,80 @@ function fasten(key, scale, data, index) {
       found = true;
       break;
     }
-    if (!found) throw new Error(key + " missing placket at " + y);
+    if (!found) throw new Error(key + " missing fastening at " + x + ", " + y);
+  }
+}
+
+// The original sleeve ends sit over the base of the hand, with some
+// vertices mostly bound to fingers. Refit the rings on each arm and let
+// the forearm carry the cuff. Keep a small wrist influence at the edge.
+function tailorCuffs([positions, normals, uv, joints, weights], key, rig) {
+  const male = rig === "Rimor",
+    knit = key === "Henley",
+    oxford = key === "Oxford";
+  const mm = male ? 0.001 : 0.0008;
+  const centerY = male ? 1.421 : 1.227,
+    centerZ = male ? -0.027 : -0.024;
+  const radius = knit ? 42 : oxford ? 44 : 46;
+  const wrap = (u) => Math.round(Math.min(u, 1 - u) * 1024);
+  for (const side of [-1, 1]) {
+    const sample = (u) => {
+      const i =
+        positions.findIndex(
+          (x, j) =>
+            j % 3 === 0 &&
+            Math.sign(x) === side &&
+            wrap(uv[(j / 3) * 2]) === u &&
+            Math.round(uv[(j / 3) * 2 + 1] * 1024) === 107,
+        ) / 3;
+      if (i < 0) throw new Error(key + " missing sleeve ring");
+      return joints[4 * i];
+    };
+    const arm = sample(90),
+      wrist = sample(51);
+    for (let i = 0; i < uv.length / 2; i++) {
+      const k = 3 * i,
+        u = wrap(uv[2 * i]);
+      if (
+        u > 145 ||
+        uv[2 * i + 1] * 1024 > 209 ||
+        Math.sign(positions[k]) !== side
+      )
+        continue;
+      // 40 is the inner rim, 51 the outer rim. The wider socket at 76
+      // allows the stitched band to meet the softer upper sleeve.
+      const angle = ((1024 * uv[2 * i + 1] - 107) * Math.PI) / 99;
+      const band = u <= 76;
+      const ease = band ? 1 : Math.max(0, (145 - u) / 69);
+      const blend = ease * ease * (3 - 2 * ease);
+      const length = knit ? 36 : oxford ? 44 : 40;
+      const edge = knit ? 643 : oxford ? 648 : 647;
+      const t = Math.max(0, (u - 51) / 25);
+      const r =
+        radius +
+        (u < 51 ? -4 : 0) +
+        Math.min(1, t) * (knit ? 4 : 2.5) +
+        Math.max(0, t - 1) * 1.6;
+      const x =
+        u < 40
+          ? edge - length
+          : u <= 51
+            ? edge
+            : band
+              ? edge - length * t
+              : edge - length - 1.3 * (u - 76);
+      const y = u < 40 ? 0 : Math.cos(angle) * r;
+      const z = u < 40 ? 0 : Math.sin(angle) * (r + 2);
+      const target = [side * x * mm, centerY + y * mm, centerZ + z * mm];
+      for (let j = 0; j < 3; j++)
+        positions[k + j] += blend * (target[j] - positions[k + j]);
+      // Remove finger influences. A shared binding across the opening
+      // also keeps the cuff button circular when the wrist flexes.
+      if (!band && u > 116) continue;
+      const turn = Math.max(0, 1 - t) * 0.14;
+      joints.splice(i * 4, 4, arm, wrist, 0, 0);
+      weights.splice(i * 4, 4, 1 - turn, turn, 0, 0);
+    }
   }
 }
 
@@ -470,14 +559,7 @@ function shape([key, , source, , hem], rig, id) {
         d = Math.abs(x);
       const u = Math.round(1024 * uv[2 * i]),
         v = Math.round(1024 * uv[2 * i + 1]);
-      if (knit) {
-        // A trim sleeve flowing into a deeper, narrower knitted cuff.
-        const band = clamp((d - 0.593) / 0.028);
-        y -= 0.003 * arm;
-        y += (1.423 - y) * band * 0.055;
-        z += (-0.026 - z) * band * 0.055;
-        x += side * 0.008 * band;
-      }
+      if (knit) y -= 0.003 * arm;
       const standing = Math.abs(u - 512) < 126 && v >= 166 && v <= 208;
       if (line) {
         // The stand turns out above the open V, with the folded edge and
@@ -554,6 +636,7 @@ function shape([key, , source, , hem], rig, id) {
     data[0][3 * ids.get(i)] = -half;
     data[0][3 * j] = half;
   }
+  if (key !== "Polo") tailorCuffs(data, key, rig);
   if (key === "Polo" || key === "Oxford") fasten(key, unit, data, index);
   const name = id + "-0" + rig + ".bin";
   const streams = data.map((values, i) =>
