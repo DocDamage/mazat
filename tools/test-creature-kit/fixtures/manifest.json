@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "id": "fixture",
+  "name": "Test fixture (not game artwork)",
+  "capabilities": {
+    "ground": true,
+    "flight": false,
+    "swim": false,
+    "mount": false
+  },
+  "config": {
+    "walkSpeed": 2,
+    "runSpeed": 8,
+    "flightSpeed": 30,
+    "swimSpeed": 5,
+    "acceleration": 10,
+    "turnSpeed": 1.8,
+    "radius": 0.4,
+    "maxRiderMass": 150,
+    "stallSpeed": 5,
+    "takeoffSpeed": 8,
+    "hover": false
+  },
+  "sockets": {
+    "seat": {
+      "node": "seat",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "clips": {
+    "idle": {
+      "name": "idle",
+      "loop": true
+    },
+    "walk": {
+      "name": "walk",
+      "loop": true
+    },
+    "trot": {
+      "name": "trot",
+      "loop": true
+    },
+    "gallop": {
+      "name": "gallop",
+      "loop": true
+    },
+    "jump": {
+      "name": "jump",
+      "loop": false
+    },
+    "land": {
+      "name": "land",
+      "loop": false
+    }
+  },
+  "license": {
+    "author": "Generated test fixture",
+    "license": "CC0-1.0",
+    "source": "make-test-fixture.py"
+  }
+}

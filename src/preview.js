@@ -7,6 +7,8 @@ import { fitDistance, orbitPositions } from "./render/camera-poses.js";
 import { labCloth } from "./cloth.js";
 import { energy } from "./energy.js";
 import { playback } from "./playback.js";
+import { CreaturePreview } from "./creatures/three/runtime.js";
+import { creaturePanel } from "./creatures/three/panel.js";
 import { still } from "./motion.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -134,6 +136,26 @@ export function preview(canvas, clipFailed) {
   }
   relight();
   const motion = playback(clipFailed);
+  const creatures = new CreaturePreview(scene);
+  function frameCreature() {
+    const structure = creatures.structures.root;
+    if (!creatures.asset && !structure) return false;
+    const box = new T.Box3();
+    if (creatures.asset) box.expandByObject(creatures.asset.root);
+    if (structure) box.expandByObject(structure);
+    if (model) box.expandByObject(model.scene);
+    const size = box.getSize(new T.Vector3());
+    const center = box.getCenter(new T.Vector3());
+    const distance = fitDistance(size.toArray(), camera.fov, camera.aspect);
+    move = null;
+    controls.maxDistance = Math.max(7, distance * 3);
+    camera.far = Math.max(60, distance * 5);
+    camera.updateProjectionMatrix();
+    controls.target.copy(center);
+    camera.position.copy(center).add(new T.Vector3(0, distance * 0.18, distance));
+    controls.update();
+    return true;
+  }
   let height = 1.65,
     chibi = false,
     frame = "full",
@@ -209,9 +231,11 @@ export function preview(canvas, clipFailed) {
     const dt = Math.min(clock.getDelta(), 0.25);
     if (move) move();
     controls.update();
-    motion.frame(dt);
+    if (!motion.paused() && !still()) creatures.advance(dt);
+    motion.frame(dt, still() ? undefined : () => creatures.pose());
     // After the pose and springs, so it follows this frame's final bones.
     tissue?.update(dt, motion.snaps());
+    if (!motion.paused() && !still()) creatures.deform(Math.min(dt, 0.05));
     render(camera, still() ? 0 : dt);
   }
   function render(view, dt = 0) {
@@ -224,6 +248,7 @@ export function preview(canvas, clipFailed) {
       cloth.restore();
       aura.restore();
       dressed = energized = false;
+      creatures.setModel(null);
       motion.setModel(null);
       scene.remove(model.scene);
       VRMUtils.deepDispose(model.scene);
@@ -252,8 +277,9 @@ export function preview(canvas, clipFailed) {
       }
     },
     reshape(body, settings, meta) {
+      if (creatures.physics.blocking("rider")) return false;
       const done = reshape?.(body, settings);
-      if (done) tissue?.rebind(meta);
+      if (done) { tissue?.rebind(meta); creatures.collision.clear(); creatures.refitPhysics(); }
       return done;
     },
     // Apply edited soft-tissue controls to the running simulation.
@@ -281,6 +307,7 @@ export function preview(canvas, clipFailed) {
       resize();
       scene.add(model.scene);
       motion.setModel(model, chibi);
+      creatures.setModel(model);
       // Initialize MToon texture transforms and alpha cutouts even when paused.
       model.update(0);
       tissue = softTissue(gltf, readTissueMeta(gltf.parser.json));
@@ -358,6 +385,12 @@ export function preview(canvas, clipFailed) {
     },
     cameraView,
     ...motion,
+    creatures,
+    frameSharedScene: frameCreature,
+    panel(el, ...args) {
+      motion.panel(el, ...args);
+      creaturePanel(el, creatures, frameCreature);
+    },
     pose() {
       motion.pose();
       cameraView();
@@ -372,6 +405,7 @@ export function preview(canvas, clipFailed) {
     close() {
       move = null;
       revision++;
+      creatures.destroy();
       renderer.setAnimationLoop(null);
       dispose();
 

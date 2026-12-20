@@ -1,0 +1,8 @@
+import {finite,vec,sub,dot,clamp,len,add,mul} from './core.js';
+export function segmentDistance(p,a,b){[p,a,b].forEach(vec);const d=sub(b,a),n=dot(d,d),t=n?clamp(dot(sub(p,a),d)/n,0,1):0;return len(sub(p,add(a,mul(d,t))))}
+export class Attack {
+ constructor({windup,active,recovery,damage,radius}){this.windup=finite(windup,0,10);this.active=finite(active,.001,10);this.recovery=finite(recovery,0,10);this.damage=finite(damage,0);this.radius=finite(radius,0,20);this.time=0;this.hit=new Set();this.done=false}
+ step(dt,from,to,targets){finite(dt,0,.1);vec(from);vec(to);if(this.done)return [];const old=this.time;this.time+=dt;const start=Math.max(old,this.windup),end=Math.min(this.time,this.windup+this.active);const hits=[];if(end>start&&dt>0){const a=add(from,mul(sub(to,from),(start-old)/dt)),b=add(from,mul(sub(to,from),(end-old)/dt));for(const target of targets){if(target.id==null||this.hit.has(target.id)||target.friendly)continue;if(segmentDistance(target.position,a,b)<=this.radius+finite(target.radius,0,20)){this.hit.add(target.id);hits.push({id:target.id,damage:this.damage})}}}this.done=this.time>=this.windup+this.active+this.recovery;return hits}
+ cancel(){this.done=true}
+}
+export function petDecision({command='follow',distance=0,threat=false,health=1,ownerMounted=false}){finite(distance,0);finite(health,0,1);if(health===0)return 'down';if(health<.2&&threat)return 'retreat';if(command==='stay')return 'stay';if(command==='attack'&&threat)return 'attack';if(command==='recall')return distance>1?'return':'idle';if(ownerMounted)return distance>4?'followFast':'follow';return distance>12?'catchUp':distance>2?'follow':'idle'}

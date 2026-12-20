@@ -93,6 +93,7 @@ const blade = (mesh, color, rows) =>
 const shapes = {
   sword: {
     grip: "hold",
+    gripSurface: { min: -0.062, max: 0.056, radius: 0.0135 },
     handle: [[0, 0, 0.0134]],
     colors: ["#cfd8e6", "#c79a45", "#4a2d2a", "#9c2f3d"],
     build(m) {
@@ -116,6 +117,7 @@ const shapes = {
   },
   wand: {
     grip: "hold",
+    gripSurface: { min: -0.055, max: 0.055, radius: 0.0113 },
     handle: [[0, 0, 0.0112]],
     colors: ["#f6efe4", "#e3b755", "#f58bb4", "#7fd0f2"],
     build(m) {
@@ -168,6 +170,7 @@ const shapes = {
   // Strapped along the forearm with its point past the fist.
   shield: {
     grip: "hold",
+    gripSurface: { min: -0.056, max: 0.056, radius: 0.0121 },
     handle: [[0, 0, 0.012]],
     colors: ["#c9d1de", "#2f5f9e", "#e0b54c", "#4a2d2a"],
     build(m) {
@@ -202,6 +205,9 @@ export function weaponMesh(id) {
   const mesh = { pos: [], normal: [], uv: [], index: [] };
   shapes[id].build(mesh);
   return mesh;
+}
+export function weaponGripSurface(id) {
+  return shapes[id]?.gripSurface;
 }
 
 function worlds(doc) {

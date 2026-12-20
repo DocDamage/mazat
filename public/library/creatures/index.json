@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "creatures": [
+    {
+      "id": "dragon",
+      "name": "Aetherwing Dragon",
+      "manifest": "dragon/dragon.creature.json",
+      "glb": "dragon/dragon.glb",
+      "bytes": 3741096,
+      "sha256": "876b73c84079e5d9e75abd0be5113e42bc3e00fd8aea128c81ea156e8bd27d9e"
+    },
+    {
+      "id": "griffin",
+      "name": "Stormplume Griffin",
+      "manifest": "griffin/griffin.creature.json",
+      "glb": "griffin/griffin.glb",
+      "bytes": 3072892,
+      "sha256": "b684eb3f868eb4005ef584c2aa1ba105880a032c187ae5f07eb25ead35367caa"
+    },
+    {
+      "id": "horse",
+      "name": "Embercrest Horse",
+      "manifest": "horse/horse.creature.json",
+      "glb": "horse/horse.glb",
+      "bytes": 2146272,
+      "sha256": "6718dcf59febb0df18a161bc851f745fc7d670b130b5d46ef6ba345513015c11"
+    },
+    {
+      "id": "riverdrake",
+      "name": "Tidecoil River Drake",
+      "manifest": "riverdrake/riverdrake.creature.json",
+      "glb": "riverdrake/riverdrake.glb",
+      "bytes": 2775228,
+      "sha256": "45a4693db6af0b56258fd8371ec494246cb8f751b6aeb2b5680b49396883da6b"
+    },
+    {
+      "id": "wolf",
+      "name": "Ashfang Wolf",
+      "manifest": "wolf/wolf.creature.json",
+      "glb": "wolf/wolf.glb",
+      "bytes": 2071996,
+      "sha256": "bfdf1e8d9158b370dc2c7cb63792dee7d10961263e95152382ad9b8a1ffe53f1"
+    }
+  ]
+}

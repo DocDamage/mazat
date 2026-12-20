@@ -1,0 +1,685 @@
+{
+  "version": 1,
+  "id": "dragon",
+  "name": "Aetherwing Dragon",
+  "capabilities": {
+    "ground": true,
+    "flight": true,
+    "swim": true,
+    "mount": true
+  },
+  "config": {
+    "walkSpeed": 2.5,
+    "runSpeed": 9,
+    "flightSpeed": 32,
+    "swimSpeed": 5,
+    "acceleration": 7.0,
+    "turnSpeed": 1.65,
+    "radius": 0.8125,
+    "maxRiderMass": 180,
+    "stallSpeed": 7.68,
+    "takeoffSpeed": 10.88,
+    "hover": false
+  },
+  "sockets": {
+    "mouth": {
+      "node": "Socket_mouth",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "clawR": {
+      "node": "Socket_clawR",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "tailTip": {
+      "node": "Socket_tailTip",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "seat": {
+      "node": "Socket_seat",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "gripL": {
+      "node": "Socket_gripL",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "footL": {
+      "node": "Socket_footL",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "entryL": {
+      "node": "Socket_entryL",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "exitL": {
+      "node": "Socket_exitL",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "catchL": {
+      "node": "Socket_catchL",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "gripR": {
+      "node": "Socket_gripR",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "footR": {
+      "node": "Socket_footR",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "entryR": {
+      "node": "Socket_entryR",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "exitR": {
+      "node": "Socket_exitR",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "catchR": {
+      "node": "Socket_catchR",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "legs": [
+    {
+      "id": "ForeL",
+      "upper": "ForeLUpper",
+      "lower": "ForeLLower",
+      "end": "ForeLFoot",
+      "pole": [
+        0,
+        0,
+        -1
+      ],
+      "phase": 0,
+      "duty": 0.65
+    },
+    {
+      "id": "ForeR",
+      "upper": "ForeRUpper",
+      "lower": "ForeRLower",
+      "end": "ForeRFoot",
+      "pole": [
+        0,
+        0,
+        -1
+      ],
+      "phase": 0.5,
+      "duty": 0.65
+    },
+    {
+      "id": "HindL",
+      "upper": "HindLUpper",
+      "lower": "HindLLower",
+      "end": "HindLFoot",
+      "pole": [
+        0,
+        0,
+        1
+      ],
+      "phase": 0.5,
+      "duty": 0.65
+    },
+    {
+      "id": "HindR",
+      "upper": "HindRUpper",
+      "lower": "HindRLower",
+      "end": "HindRFoot",
+      "pole": [
+        0,
+        0,
+        1
+      ],
+      "phase": 0.0,
+      "duty": 0.65
+    }
+  ],
+  "gaits": {
+    "walk": {
+      "duty": 0.64,
+      "cycleDistance": 1.08265625,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.75,
+        "HindR": 0.25
+      }
+    },
+    "trot": {
+      "duty": 0.5,
+      "cycleDistance": 1.8761599999999998,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.5,
+        "HindR": 0
+      }
+    },
+    "canter": {
+      "duty": 0.44,
+      "cycleDistance": 2.4227272727272724,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.18,
+        "HindL": 0.48,
+        "HindR": 0.62
+      }
+    },
+    "gallop": {
+      "duty": 0.39,
+      "cycleDistance": 3.1433333333333326,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.13,
+        "HindL": 0.51,
+        "HindR": 0.64
+      }
+    },
+    "sprint": {
+      "duty": 0.34,
+      "cycleDistance": 3.9818235294117645,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.11,
+        "HindL": 0.51,
+        "HindR": 0.62
+      }
+    },
+    "backpedal": {
+      "duty": 0.68,
+      "cycleDistance": 0.7054411764705882,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.75,
+        "HindR": 0.25
+      }
+    },
+    "turnLeft": {
+      "duty": 0.65,
+      "cycleDistance": 0.6232,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.75,
+        "HindR": 0.25
+      }
+    },
+    "turnRight": {
+      "duty": 0.65,
+      "cycleDistance": 0.6232,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.75,
+        "HindR": 0.25
+      }
+    },
+    "start": {
+      "duty": 0.65,
+      "cycleDistance": 0.902,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.75,
+        "HindR": 0.25
+      }
+    },
+    "stop": {
+      "duty": 0.65,
+      "cycleDistance": 0.902,
+      "phases": {
+        "ForeL": 0,
+        "ForeR": 0.5,
+        "HindL": 0.75,
+        "HindR": 0.25
+      }
+    }
+  },
+  "clips": {
+    "idle": {
+      "name": "idle",
+      "loop": true
+    },
+    "walk": {
+      "name": "walk",
+      "loop": true
+    },
+    "trot": {
+      "name": "trot",
+      "loop": true
+    },
+    "canter": {
+      "name": "canter",
+      "loop": true
+    },
+    "gallop": {
+      "name": "gallop",
+      "loop": true
+    },
+    "sprint": {
+      "name": "sprint",
+      "loop": true
+    },
+    "backpedal": {
+      "name": "backpedal",
+      "loop": true
+    },
+    "turnLeft": {
+      "name": "turnLeft",
+      "loop": true
+    },
+    "turnRight": {
+      "name": "turnRight",
+      "loop": true
+    },
+    "start": {
+      "name": "start",
+      "loop": false
+    },
+    "stop": {
+      "name": "stop",
+      "loop": false
+    },
+    "jump": {
+      "name": "jump",
+      "loop": false
+    },
+    "land": {
+      "name": "land",
+      "loop": false
+    },
+    "rear": {
+      "name": "rear",
+      "loop": false
+    },
+    "stumble": {
+      "name": "stumble",
+      "loop": false
+    },
+    "mountAccept": {
+      "name": "mountAccept",
+      "loop": false
+    },
+    "dismountAccept": {
+      "name": "dismountAccept",
+      "loop": false
+    },
+    "alert": {
+      "name": "alert",
+      "loop": true
+    },
+    "sit": {
+      "name": "sit",
+      "loop": false
+    },
+    "lie": {
+      "name": "lie",
+      "loop": false
+    },
+    "sleep": {
+      "name": "sleep",
+      "loop": true
+    },
+    "wake": {
+      "name": "wake",
+      "loop": false
+    },
+    "play": {
+      "name": "play",
+      "loop": false
+    },
+    "affection": {
+      "name": "affection",
+      "loop": true
+    },
+    "sniff": {
+      "name": "sniff",
+      "loop": true
+    },
+    "eat": {
+      "name": "eat",
+      "loop": true
+    },
+    "drink": {
+      "name": "drink",
+      "loop": true
+    },
+    "hurt": {
+      "name": "hurt",
+      "loop": false
+    },
+    "stagger": {
+      "name": "stagger",
+      "loop": false
+    },
+    "down": {
+      "name": "down",
+      "loop": false
+    },
+    "getUp": {
+      "name": "getUp",
+      "loop": false
+    },
+    "takeoff": {
+      "name": "takeoff",
+      "loop": false
+    },
+    "flap": {
+      "name": "flap",
+      "loop": true
+    },
+    "glide": {
+      "name": "glide",
+      "loop": true
+    },
+    "hover": {
+      "name": "hover",
+      "loop": true
+    },
+    "bankLeft": {
+      "name": "bankLeft",
+      "loop": true
+    },
+    "bankRight": {
+      "name": "bankRight",
+      "loop": true
+    },
+    "dive": {
+      "name": "dive",
+      "loop": true
+    },
+    "recover": {
+      "name": "recover",
+      "loop": false
+    },
+    "rollLeft": {
+      "name": "rollLeft",
+      "loop": false
+    },
+    "rollRight": {
+      "name": "rollRight",
+      "loop": false
+    },
+    "loop": {
+      "name": "loop",
+      "loop": false
+    },
+    "ascend": {
+      "name": "ascend",
+      "loop": true
+    },
+    "brake": {
+      "name": "brake",
+      "loop": false
+    },
+    "flare": {
+      "name": "flare",
+      "loop": false
+    },
+    "airCatch": {
+      "name": "airCatch",
+      "loop": false
+    },
+    "airRelease": {
+      "name": "airRelease",
+      "loop": false
+    },
+    "enterWater": {
+      "name": "enterWater",
+      "loop": false
+    },
+    "surfaceIdle": {
+      "name": "surfaceIdle",
+      "loop": true
+    },
+    "surfaceSwim": {
+      "name": "surfaceSwim",
+      "loop": true
+    },
+    "surfaceFast": {
+      "name": "surfaceFast",
+      "loop": true
+    },
+    "submergedIdle": {
+      "name": "submergedIdle",
+      "loop": true
+    },
+    "submergedSwim": {
+      "name": "submergedSwim",
+      "loop": true
+    },
+    "submergedSprint": {
+      "name": "submergedSprint",
+      "loop": true
+    },
+    "swimDive": {
+      "name": "swimDive",
+      "loop": true
+    },
+    "swimAscend": {
+      "name": "swimAscend",
+      "loop": true
+    },
+    "swimTurnLeft": {
+      "name": "swimTurnLeft",
+      "loop": true
+    },
+    "swimTurnRight": {
+      "name": "swimTurnRight",
+      "loop": true
+    },
+    "breach": {
+      "name": "breach",
+      "loop": false
+    },
+    "exitWater": {
+      "name": "exitWater",
+      "loop": false
+    },
+    "shakeDry": {
+      "name": "shakeDry",
+      "loop": false
+    },
+    "bite": {
+      "name": "bite",
+      "loop": false
+    },
+    "claw": {
+      "name": "claw",
+      "loop": false
+    },
+    "tailSwipe": {
+      "name": "tailSwipe",
+      "loop": false
+    },
+    "kick": {
+      "name": "kick",
+      "loop": false
+    },
+    "stomp": {
+      "name": "stomp",
+      "loop": false
+    },
+    "pounce": {
+      "name": "pounce",
+      "loop": false
+    },
+    "swimBite": {
+      "name": "swimBite",
+      "loop": false
+    },
+    "diveStrike": {
+      "name": "diveStrike",
+      "loop": false
+    },
+    "breathStart": {
+      "name": "breathStart",
+      "loop": false
+    },
+    "breathLoop": {
+      "name": "breathLoop",
+      "loop": true
+    },
+    "breathEnd": {
+      "name": "breathEnd",
+      "loop": false
+    }
+  },
+  "license": {
+    "author": "MAZAT procedural creature factory (original generated geometry and motion)",
+    "license": "CC0-1.0",
+    "source": "Generated locally by create-creature.py; no third-party meshes or textures"
+  },
+  "authoring": {
+    "rig": "dragon_Rig",
+    "collection": "MAZAT_dragon",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "detail": "medium",
+    "height": 2.05,
+    "bodyLength": 4.1,
+    "width": 1.25,
+    "animationSampleStep": 2
+  }
+}

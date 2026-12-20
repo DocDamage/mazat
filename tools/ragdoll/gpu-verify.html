@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAZAT WebGPU verification</title>
+<script type="importmap">{"imports":{"three":"../../node_modules/three/build/three.module.js","three/addons/":"../../node_modules/three/examples/jsm/"}}</script>
+<style>body{font:16px system-ui;margin:2rem;max-width:78rem}pre{white-space:pre-wrap;background:#eee;padding:1rem}button{padding:.6rem}</style>
+<h1>MAZAT WebGPU verification</h1>
+<p>Run on localhost or HTTPS. This checks a real WebGPU adapter, not the Node software emulator. A full rendered project benchmark is a separate acceptance requirement.</p>
+<button id="run">Run checks</button>
+<pre id="result">Ready.</pre>
+<script type="module" src="./gpu-browser-verify.mjs"></script>
+</html>

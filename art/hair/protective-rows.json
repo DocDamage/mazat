@@ -1,0 +1,122 @@
+[
+  {
+    "id": "AllHair-box-braids",
+    "slot": "AllHair",
+    "label": "Box braids",
+    "shape": {
+      "file": "AllHair-box-braids.bin",
+      "n": 11880,
+      "count": 55296
+    }
+  },
+  {
+    "id": "AllHair-knotless-braids",
+    "slot": "AllHair",
+    "label": "Knotless braids",
+    "shape": {
+      "file": "AllHair-knotless-braids.bin",
+      "n": 11880,
+      "count": 55296
+    }
+  },
+  {
+    "id": "AllHair-cornrows",
+    "slot": "AllHair",
+    "label": "Cornrows",
+    "shape": {
+      "file": "AllHair-cornrows.bin",
+      "n": 4185,
+      "count": 19440
+    }
+  },
+  {
+    "id": "AllHair-two-strand-twists",
+    "slot": "AllHair",
+    "label": "Two-strand twists",
+    "shape": {
+      "file": "AllHair-two-strand-twists.bin",
+      "n": 7920,
+      "count": 36864
+    }
+  },
+  {
+    "id": "AllHair-flat-twists",
+    "slot": "AllHair",
+    "label": "Flat twists",
+    "shape": {
+      "file": "AllHair-flat-twists.bin",
+      "n": 2790,
+      "count": 12960
+    }
+  },
+  {
+    "id": "AllHair-faux-locs",
+    "slot": "AllHair",
+    "label": "Faux locs",
+    "shape": {
+      "file": "AllHair-faux-locs.bin",
+      "n": 3960,
+      "count": 18432
+    }
+  },
+  {
+    "id": "AllHair-bantu-knots",
+    "slot": "AllHair",
+    "label": "Bantu knots",
+    "shape": {
+      "file": "AllHair-bantu-knots.bin",
+      "n": 2220,
+      "count": 10368
+    }
+  },
+  {
+    "id": "AllHair-braided-updo",
+    "slot": "AllHair",
+    "label": "Braided updo",
+    "shape": {
+      "file": "AllHair-braided-updo.bin",
+      "n": 5205,
+      "count": 24192
+    }
+  },
+  {
+    "id": "AllHair-fulani-braids",
+    "slot": "AllHair",
+    "label": "Fulani braids",
+    "shape": {
+      "file": "AllHair-fulani-braids.bin",
+      "n": 7155,
+      "count": 33264
+    }
+  },
+  {
+    "id": "AllHair-crown-braid",
+    "slot": "AllHair",
+    "label": "Crown braid",
+    "shape": {
+      "file": "AllHair-crown-braid.bin",
+      "n": 975,
+      "count": 4608
+    }
+  },
+  {
+    "id": "AllHair-passion-twists",
+    "slot": "AllHair",
+    "label": "Passion twists",
+    "shape": {
+      "file": "AllHair-passion-twists.bin",
+      "n": 7920,
+      "count": 36864
+    }
+  },
+  {
+    "id": "AllHair-braided-bob",
+    "slot": "AllHair",
+    "label": "Braided bob",
+    "shape": {
+      "file": "AllHair-braided-bob.bin",
+      "n": 11880,
+      "count": 55296
+    }
+  }
+]

@@ -1,0 +1,13 @@
+.mazat-structure-studio{width:min(1100px,95vw);max-width:95vw;height:min(780px,90vh);max-height:90vh;padding:16px;color:#e8e9ea;background:#202226;border:1px solid #62676d;border-radius:12px}
+.mazat-structure-studio::backdrop{background:#0009}
+.mazat-structure-studio>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.mazat-structure-layout{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);height:calc(100% - 65px);gap:16px}
+.mazat-structure-layout aside{overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+.mazat-structure-layout label{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mazat-structure-layout input,.mazat-structure-layout select{max-width:170px;background:#292c32;color:inherit;border:1px solid #62676d;padding:5px;border-radius:5px}
+.mazat-structure-position{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.mazat-structure-position label{display:grid}.mazat-structure-position input{width:75px}
+.mazat-structure-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mazat-structure-viewport{position:relative;min-height:250px;overflow:hidden;border:1px solid #555;border-radius:6px}
+.mazat-structure-viewport canvas{display:block;width:100%;height:100%}
+@media(max-width:650px){.mazat-structure-layout{grid-template-columns:1fr;grid-template-rows:minmax(150px,1fr) minmax(220px,1fr)}}

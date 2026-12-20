@@ -1,0 +1,8 @@
+import {vec,len,sub,add,mul,mix,smooth,finite,cross} from './core.js';
+export class RiderLink {
+ constructor(){this.state='free';this.elapsed=0;this.seat=null;this.owner=null}
+ begin({riderId,seat,position,velocity,duration=.65,maxDistance=2,clear}){if(this.state!=='free'||seat.owner||!riderId||typeof clear!=='function')return false;vec(position);vec(velocity);vec(seat.position);finite(duration,.1,5);finite(maxDistance,0,20);if(len(sub(position,seat.position))>maxDistance||!clear(position,seat.position))return false;seat.owner=riderId;this.owner=riderId;this.seat=seat;this.start=[...position];this.velocity=[...velocity];this.duration=duration;this.elapsed=0;this.state='mounting';return true}
+ tick(dt,clear){finite(dt,0,.1);if(this.state==='free')return null;if(!this.seat||this.seat.owner!==this.owner){this.abort();return null}const target=vec(this.seat.position);if(this.state==='mounted')return {position:[...target],weight:1};this.elapsed+=dt;const t=smooth(this.elapsed/this.duration),position=mix(add(this.start,mul(this.velocity,this.elapsed*(1-t))),target,t);if(!clear(this.last??this.start,position)){this.abort();return null}this.last=position;if(this.elapsed>=this.duration)this.state='mounted';return {position,weight:t}}
+ release({linear,angular,offset,impulse=[0,0,0],clear}){if(this.state!=='mounted')return null;[linear,angular,offset,impulse].forEach(vec);const position=add(this.seat.position,offset);if(!clear(this.seat.position,position))return null;const velocity=add(add(linear,cross(angular,offset)),impulse);this.abort();return {position,velocity}}
+ abort(){if(this.seat?.owner===this.owner)this.seat.owner=null;this.seat=null;this.owner=null;this.state='free';this.last=null;this.elapsed=0}
+}

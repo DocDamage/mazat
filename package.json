@@ -8,7 +8,7 @@
     "build": "npm run site:build",
     "deploy": "node site/deploy.mjs",
     "preview": "npm run site:preview",
-    "test": "node --test tools/test-reports.mjs tools/test-metadata.mjs tools/test-locales.mjs tools/test-wardrobe-fit.mjs tools/test-wings.mjs tools/test-weapons.mjs tools/test-lighting.mjs tools/test-muscles.mjs tools/test-anatomy.mjs tools/test-soft-tissue.mjs tools/test-upgrades.mjs tools/test-fashion.mjs tools/test-state.mjs tools/test-proportions.mjs tools/test-materials.mjs tools/test-generation.mjs tools/test-exports.mjs tools/test-animation.mjs",
+    "test": "node --test tools/test-reports.mjs tools/test-metadata.mjs tools/test-locales.mjs tools/test-wardrobe-fit.mjs tools/test-wings.mjs tools/test-weapons.mjs tools/test-lighting.mjs tools/test-muscles.mjs tools/test-anatomy.mjs tools/test-soft-tissue.mjs tools/test-upgrades.mjs tools/test-fashion.mjs tools/test-state.mjs tools/test-proportions.mjs tools/test-materials.mjs tools/test-generation.mjs tools/test-exports.mjs tools/test-animation.mjs && npm run test:creatures && npm run test:kinds && node --test tools/test-complete/interop.test.mjs",
     "validate": "node tools/validate.mjs",
     "compatibility:record": "node tools/record-compatibility.mjs",
     "mcp": "node tools/mcp.js",
@@ -17,7 +17,10 @@
     "site:prepare": "npm run library:check && node site/prepare.mjs",
     "site:dev": "npm run site:prepare && vite site --config site/vite.config.mjs",
     "site:build": "npm run site:prepare && vite build site --config site/vite.config.mjs && node site/metadata.mjs && node site/check.mjs",
-    "site:preview": "vite preview site --config site/vite.config.mjs"
+    "site:preview": "vite preview site --config site/vite.config.mjs",
+    "test:creatures": "node --test tools/test-creature-kit/*.test.js",
+    "test:kinds": "node --test tools/test-kinds/kinds.test.js",
+    "test:complete": "npm run test:creatures && npm run test:kinds && node --test tools/test-complete/interop.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.1",

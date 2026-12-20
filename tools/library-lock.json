@@ -4,6 +4,11 @@
     "bytes": 92441444,
     "sha256": "f6fb52497b4688df162760d7d9edccf7441ef5bb80271a07767622cf7f3ec7a1"
   },
+  "creatures": {
+    "files": 11,
+    "bytes": 13857919,
+    "sha256": "394ca832c201a52ae0519d3a52d86766781d9650d8b95f9cf47c433d06b4398e"
+  },
   "features": {
     "files": 18,
     "bytes": 1025787,
@@ -58,6 +63,11 @@
     "files": 7942,
     "bytes": 845481846,
     "sha256": "d05cb8bad5de56461e6fdf7237a45bb3fb17c9aabf972283f46f9f7dfc30af30"
+  },
+  "structures": {
+    "files": 19,
+    "bytes": 264173,
+    "sha256": "45ae8d698641b193e71d7a0298f03b597818f893f50b844b95a06566c0da8004"
   },
   "templates": {
     "files": 36,

@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { registerStructureTools } from "./kinds/mcp-structures.mjs";
 import { readAvatar, replaceTextures } from "../src/avatar.js";
 import { offsetSurface } from "../src/geometry.js";
 import { fashionControls } from "../src/fashion/fit.js";
@@ -33,6 +34,7 @@ import { generate, maxBatch, measure, patch, toGlb } from "./batch.mjs";
 import { sections } from "../src/generation/variant.js";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const server = new McpServer({ name: "anime-avatar-api", version: "0.1.0" });
+registerStructureTools(server, root);
 const reply = (value) => ({
   content: [{ type: "text", text: JSON.stringify(value, null, 2) }],
 });

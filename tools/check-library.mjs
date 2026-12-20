@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { checkStructures } from "./kinds/check-structures.mjs";
 import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cast, brows, irises } from "../src/catalog.js";
@@ -19,7 +20,7 @@ export function checkLibrary(directory) {
       if (
         d.isSymbolicLink() ||
         d.name.startsWith(".") ||
-        /\.avatar\.json$|\.vrm$|\.zip$|^recent(s|[-_ ]characters)?(\.json)?$/i.test(
+        /\.(avatar|structure|creature-project)\.json$|\.vrm$|\.zip$|^recent(s|[-_ ]characters)?(\.json)?$/i.test(
           d.name,
         )
       )
@@ -33,6 +34,7 @@ export function checkLibrary(directory) {
       "Shared editor requires public/library/index.json. Use a complete checkout of the team repository.",
     );
   walk(root);
+  checkStructures(root);
   function requireFile(key, bytes) {
     if (!inventory.has(key)) errors.push("Missing " + key);
     else if (bytes != null && statSync(resolve(root, key)).size !== bytes)

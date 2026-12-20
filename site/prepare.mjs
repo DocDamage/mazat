@@ -47,6 +47,7 @@ const editor = await build({
     outDir: out + "web/studio",
     emptyOutDir: true,
     copyPublicDir: false,
+    rollupOptions: { input: ["index.html", "arena.html"] },
   },
 });
 const zip = {};
@@ -67,6 +68,23 @@ for (const path of [
   "tools/create.mjs",
   "tools/mcp.js",
   "tools/batch.mjs",
+  "src/kinds/index.js",
+  "src/kinds/creature.js",
+  "src/kinds/structure/schema.js",
+  "src/kinds/structure/hash.js",
+  "src/kinds/structure/glb.js",
+  "src/kinds/structure/build.js",
+  "src/kinds/structure/starter.js",
+  "src/kinds/structure/physics-world.js",
+  "src/creatures/physics-workers/world-registry.js",
+  "tools/kinds/build-starter.mjs",
+  "tools/kinds/export-structure.mjs",
+  "tools/kinds/import-piece.mjs",
+  "tools/kinds/mcp-structures.mjs",
+  "src/integration/godot-structures/structure_world.gd",
+  "src/integration/godot-structures/destructible_piece.gd",
+  "src/integration/godot-structures/verify_structures.gd",
+  "src/integration/godot-structures/mazat_toon.gdshader",
   "examples/anime.json",
   ...[
     "avatar",
@@ -122,6 +140,7 @@ for (const path of [
   ".agents/skills/create-avatar/SKILL.md",
   ".agents/skills/edit-avatar-item/SKILL.md",
   ".agents/skills/import-mazat/SKILL.md",
+  ".agents/skills/create-structure/SKILL.md",
   "docs/compatibility.md",
 ])
   zip[path] = new Uint8Array(read(path));

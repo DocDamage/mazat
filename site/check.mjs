@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { readAvatar } from "../src/avatar.js";
 import { siteURL } from "./release.js";
@@ -18,8 +19,15 @@ const expected = readdirSync("public/library", { recursive: true })
   .filter(path => !(stock && path.startsWith("stock/data/")) &&
     statSync("public/library/" + path).isFile());
 assert.equal(resources.length, expected.length);
-for (const path of expected) {
-  assert(readFileSync(dir + library + path).equals(readFileSync("public/library/" + path)),path);
+const libraryBatchSize = 12;
+for (let offset = 0; offset < expected.length; offset += libraryBatchSize) {
+  await Promise.all(expected.slice(offset, offset + libraryBatchSize).map(async path => {
+    const [published, reviewed] = await Promise.all([
+      readFile(dir + library + path),
+      readFile("public/library/" + path),
+    ]);
+    assert.ok(published.equals(reviewed), path);
+  }));
 }
 if (stock) {
   assert(readFileSync(dir+"studio/index.html", "utf8").includes("/mazat/"+stock+"/public/library/"));
@@ -53,7 +61,7 @@ for (const file of files) {
   if (file.startsWith(library)) continue;
   assert.match(
     file,
-    /^(?:index\.html|demo\/[a-z]+\.vrm|docs\/[a-z]+\/index\.html|robots\.txt|sitemap\.xml|mazat\.jpg|icon-(?:32|180|512)\.png|(?:studio\/)?assets\/[\w.-]+|studio\/(?:index\.html|(?:Sol|Rio|Luna)\.vrm))$/,
+    /^(?:index\.html|demo\/[a-z]+\.vrm|docs\/[a-z]+\/index\.html|robots\.txt|sitemap\.xml|mazat\.jpg|icon-(?:32|180|512)\.png|(?:studio\/)?assets\/[\w.-]+|studio\/(?:(?:index|arena)\.html|(?:Sol|Rio|Luna)\.vrm))$/,
   );
   assert.doesNotMatch(file, /^assets\/scene-(13|15|18|25|41)-/);
   assert.doesNotMatch(file, /mazat.*\.png|pinimg|shotboard/i);
@@ -80,7 +88,7 @@ for (const { id, style } of demoCast) {
 for (const name of Object.keys(pack)) {
   assert.doesNotMatch(
     name,
-    /(^|\/)(\.\.|exports|library|public|node_modules)\/|\.(avatar\.json|vroid)$/i,
+    /(^|\/)(\.\.|exports|library|public|node_modules)\/|\.((avatar|structure|creature-project)\.json|vroid)$/i,
   );
   if (/\.(m?js|css|html)$/.test(name)) {
     const src = new TextDecoder().decode(pack[name]);
@@ -103,6 +111,7 @@ assert.match(
   readFileSync(dir + "studio/index.html", "utf8"),
   /data-samples="Sol Rio Luna"/,
 );
+assert.ok(readFileSync(dir + "studio/arena.html").equals(pack["dist/arena.html"]));
 for (const name of files.filter((n) => n.startsWith("studio/assets/")))
   assert.ok(
     readFileSync(dir + name).equals(pack[name.replace("studio/", "dist/")]),
@@ -128,6 +137,7 @@ for (const [name] of presets) {
 }
 for (const required of [
   "dist/index.html",
+  "dist/arena.html",
   "LICENSE",
   "launch.py",
   "NOTICES.txt",

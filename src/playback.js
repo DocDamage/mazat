@@ -315,7 +315,7 @@ export function playback(failed = () => {}) {
           (clip.data[a + j] * (1 - u) + clip.data[b + j] * u);
     }
   }
-  function frame(dt) {
+  function frame(dt, poseOverride, { updateVrm = true } = {}) {
     if (!model || paused || tPose) return;
     time += dt;
     elapsed += dt;
@@ -350,7 +350,9 @@ export function playback(failed = () => {}) {
         ex.setValue("blink", Math.sin((Math.PI * (elapsed - next)) / 0.21));
     }
     flyWings(dt);
-    model.update(Math.min(dt, 0.05));
+    poseOverride?.();
+    if (updateVrm) model.update(Math.min(dt, 0.05));
+    else model.humanoid.update();
     if (morphs.has(face)) {
       activeMorph = morphs.get(face);
       for (const [o, i] of activeMorph) o.morphTargetInfluences[i] = 1;
@@ -371,7 +373,7 @@ export function playback(failed = () => {}) {
       if (model) aimHand(side);
     }
     resetPose();
-    load(body === "Male" ? maleIdle : "kawaii-idle-01");
+    return load(body === "Male" ? maleIdle : "kawaii-idle-01");
   }
   function panel(el, sync, items = []) {
     el.replaceChildren();

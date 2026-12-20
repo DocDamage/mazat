@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mazat Crowd Arena</title>
+  <style>
+    body { margin: 0; display: grid; grid-template-rows: auto 1fr; height: 100dvh; background: #201e24; color: #f6f1ea; font: 15px system-ui; }
+    header, form { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+    header { padding: .65rem 1rem; }
+    canvas { display: block; width: 100%; height: 100%; min-height: 0; touch-action: none; }
+    button, select, a { font: inherit; }
+    a { color: #ffd3a5; }
+    output { flex-basis: 100%; }
+  </style>
+  <header>
+    <a href="./">Studio</a>
+    <form>
+      <label>Physics <select name="profile">
+        <option value="hybrid">Adaptive hybrid</option>
+        <option value="cpu">CPU only</option>
+        <option value="workers">Workers</option>
+        <option value="gpu">Workers + forced GPU</option>
+      </select></label>
+      <label>Pairs <select name="pairs">
+        <option selected>1</option><option>2</option><option>4</option><option>6</option><option>8</option>
+      </select></label>
+      <label>Workers <select name="workers">
+        <option selected>2</option><option>4</option><option>6</option><option>8</option>
+      </select></label>
+      <label>Scene <select name="scenario">
+        <option value="animated">Animated</option>
+        <option value="mixed">Mixed</option>
+        <option value="all-active">All falling</option>
+        <option value="water">Water</option>
+        <option value="structure">Structure</option>
+      </select></label>
+      <button>Load scene</button>
+    </form>
+    <label>Pair <select id="actor" aria-label="Active pair"></select></label>
+    <button type="button" data-command="mount">Mount</button>
+    <button type="button" data-command="dismount">Dismount</button>
+    <button type="button" data-command="fall">Fall</button>
+    <button type="button" data-command="recover">Recover</button>
+    <button type="button" data-command="move">Walk / stop</button>
+    <button type="button" data-command="structure">Change wall state</button>
+    <output id="status" aria-live="polite">Loading arena…</output>
+  </header>
+  <canvas id="arena" aria-label="Mazat crowd arena"></canvas>
+  <script type="module" src="./src/creatures/three/crowd-arena.js"></script>
+</html>

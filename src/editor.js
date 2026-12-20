@@ -1,4 +1,5 @@
 import { version as appVersion } from "../package.json" with { type: "json" };
+import { mountStructureStudio } from "./kinds/structure/studio.js";
 import { normalizeHair } from "./hair.js";
 import { normalizeOutfit, wardrobeCatalog } from "./wardrobe.js";
 import {
@@ -982,9 +983,18 @@ window.onbeforeunload = (e) => {
   }
 };
 bind("open", () => $("file").click());
+const structureStudio = mountStructureStudio($("open"), {
+  preview: async (project, index, load) => {
+    if (!viewer?.creatures) throw Error("Open an avatar project before previewing a mixed scene.");
+    const result = await viewer.creatures.loadStructure(project, index, load);
+    if (result) viewer.frameSharedScene();
+    return result;
+  },
+});
 async function openFile(file) {
   if (!file) return;
   try {
+    if (/\.structure\.json$/i.test(file.name)) { await structureStudio.open(JSON.parse((await file.text()).replace(/^\uFEFF/, ""))); return; }
     if (/\.vrm$/i.test(file.name)) {
       const model = readAvatar(new Uint8Array(await file.arrayBuffer()));
       if (
