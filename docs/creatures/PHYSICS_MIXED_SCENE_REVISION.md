@@ -25,10 +25,10 @@ Body geometry correction maps a limited world-space displacement back through th
 
 ## Using the mixed scene
 
-1. After applying the complete kit, open a real avatar in MAZAT, then Motion → Load library creature if desired. The mixed scene can also be used with the avatar alone.
-2. Motion panel: select a .structure.json project (or leave empty for starter wall), choose Structure X offset in metres, click Load structure into arena. The default +6 m offset avoids spawn overlap and affects **only** preview geometry/colliders, not source project or Godot export.
+1. After applying the complete kit, open a real avatar in MAZAT, then choose a creature in Pets or Mounts if desired. The mixed scene can also be used with the avatar alone.
+2. Structures section: select a .structure.json project (or leave empty for starter wall), choose Distance in metres, click Add structure. The default +6 m offset avoids spawn overlap and affects **only** preview geometry/colliders, not source project or Godot export.
 3. Alternatively, open Structures, author or open a project, and click **Preview with avatar / creature**. This validates and loads the same project into the main preview then closes the modal. Framing includes structure, avatar and creature.
-4. Choose a structure instance and intact/damaged/fractured state in Motion; apply. Visible GLB and collision state change together. An unsafe overlapping change is rejected. Ground/water and state survive creature removal and environment changes. Remove structure explicitly to dispose shared GLBs. Full viewer destruction clears both.
+4. Choose a piece and intact/damaged/fractured state in Structures; apply. Visible GLB and collision state change together. An unsafe overlapping change is rejected. Ground/water and state survive creature removal and environment changes. Remove structure explicitly to dispose shared GLBs. Full viewer destruction clears both.
 5. Actual native Godot uses exported V8 sidecars/native world; runtime fracture state changes in browser select preauthored state GLBs (no browser debris rigid-body simulation or automatic structural damage system). For engine gameplay, use existing native destructible-piece API. Do not equate browser preview with native gameplay simulation.
 
 ## Executed tests on the inspected-source fixture and bundled assets

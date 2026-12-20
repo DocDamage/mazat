@@ -535,5 +535,22 @@
   "Choose a .vrma animation file.": ".vrmaアニメーションファイルを選んでください。",
   "This animation file is too large.": "このアニメーションファイルは大きすぎます。",
   "This animation does not move a humanoid.": "このアニメーションには人型の動きがありません。",
-  "Choose an animation up to 3 minutes long.": "3分以内のアニメーションを選んでください。"
+  "Choose an animation up to 3 minutes long.": "3分以内のアニメーションを選んでください。",
+  "Pets": "ペット",
+  "Mounts": "乗り物",
+  "Structures": "建造物",
+  "Creature": "クリーチャー",
+  "Opened file": "開いたファイル",
+  "Follow character": "キャラクターについていく",
+  "Riding": "騎乗",
+  "Get on": "乗る",
+  "Get off": "降りる",
+  "Movement": "移動",
+  "Open Structure Studio": "建造物スタジオを開く",
+  "Add structure": "建造物を追加",
+  "Remove structure": "建造物を削除",
+  "Open crowd arena": "群衆アリーナを開く",
+  "Not available right now.": "今は使用できません。",
+  "Choose a creature to add it beside your character.": "クリーチャーを選ぶと、キャラクターの横に追加されます。",
+  "Choose a creature to ride.": "乗るクリーチャーを選んでください。"
 }

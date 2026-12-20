@@ -535,5 +535,22 @@
   "Choose a .vrma animation file.": "Escolha um arquivo de animação .vrma.",
   "This animation file is too large.": "Este arquivo de animação é grande demais.",
   "This animation does not move a humanoid.": "Esta animação não move um humanoide.",
-  "Choose an animation up to 3 minutes long.": "Escolha uma animação de até 3 minutos."
+  "Choose an animation up to 3 minutes long.": "Escolha uma animação de até 3 minutos.",
+  "Pets": "Pets",
+  "Mounts": "Montarias",
+  "Structures": "Estruturas",
+  "Creature": "Criatura",
+  "Opened file": "Arquivo aberto",
+  "Follow character": "Seguir personagem",
+  "Riding": "Montaria",
+  "Get on": "Montar",
+  "Get off": "Desmontar",
+  "Movement": "Movimento",
+  "Open Structure Studio": "Abrir estúdio de estruturas",
+  "Add structure": "Adicionar estrutura",
+  "Remove structure": "Remover estrutura",
+  "Open crowd arena": "Abrir arena de multidões",
+  "Not available right now.": "Não disponível agora.",
+  "Choose a creature to add it beside your character.": "Escolha uma criatura para colocá-la ao lado do personagem.",
+  "Choose a creature to ride.": "Escolha uma criatura para montar."
 }

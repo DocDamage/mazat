@@ -535,5 +535,22 @@
   "Choose a .vrma animation file.": "请选择 .vrma 动画文件。",
   "This animation file is too large.": "此动画文件过大。",
   "This animation does not move a humanoid.": "此动画不含人形骨骼动作。",
-  "Choose an animation up to 3 minutes long.": "请选择不超过 3 分钟的动画。"
+  "Choose an animation up to 3 minutes long.": "请选择不超过 3 分钟的动画。",
+  "Pets": "宠物",
+  "Mounts": "坐骑",
+  "Structures": "建筑",
+  "Creature": "生物",
+  "Opened file": "已打开的文件",
+  "Follow character": "跟随角色",
+  "Riding": "骑乘",
+  "Get on": "骑上",
+  "Get off": "下来",
+  "Movement": "移动",
+  "Open Structure Studio": "打开建筑工作室",
+  "Add structure": "添加建筑",
+  "Remove structure": "移除建筑",
+  "Open crowd arena": "打开群体竞技场",
+  "Not available right now.": "当前不可用。",
+  "Choose a creature to add it beside your character.": "选择一个生物，将它放在角色旁边。",
+  "Choose a creature to ride.": "选择要骑乘的生物。"
 }

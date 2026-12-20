@@ -8,7 +8,7 @@ import { labCloth } from "./cloth.js";
 import { energy } from "./energy.js";
 import { playback } from "./playback.js";
 import { CreaturePreview } from "./creatures/three/runtime.js";
-import { creaturePanel } from "./creatures/three/panel.js";
+import { companionPanel, resetCompanions } from "./creatures/three/panel.js";
 import { still } from "./motion.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -387,10 +387,10 @@ export function preview(canvas, clipFailed) {
     ...motion,
     creatures,
     frameSharedScene: frameCreature,
-    panel(el, ...args) {
-      motion.panel(el, ...args);
-      creaturePanel(el, creatures, frameCreature);
+    companions(el, section, options) {
+      companionPanel(el, section, creatures, { frame: frameCreature, ...options });
     },
+    resetCompanions: (section) => resetCompanions(section, creatures),
     pose() {
       motion.pose();
       cameraView();

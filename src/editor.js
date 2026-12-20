@@ -59,6 +59,9 @@ import {
   Zap,
   Dices,
   FileBox,
+  PawPrint,
+  ChessKnight,
+  Castle,
 } from "lucide";
 import { templates as characters, fromTemplate } from "./templates.js";
 import { builds, buildLabel, usesSculpt } from "./physiques.js";
@@ -75,6 +78,7 @@ import { modelMetrics, overBudget } from "./optimization/metrics.js";
 import { glbLosses, glbProfile } from "./exporting/profiles.js";
 import { sections, varyCharacter, randomCharacter } from "./generation/variant.js";
 import { checkSeed } from "./generation/seed.js";
+import { companionSections } from "./creatures/three/panel.js";
 import { readVrma } from "./animation/vrma.js";
 import { zipSync } from "fflate";
 import { exportTissue, tissueMeta } from "./soft-tissue.js";
@@ -132,6 +136,9 @@ const icons = {
   Lightbulb,
   Contrast,
   Zap,
+  PawPrint,
+  ChessKnight,
+  Castle,
 };
 const webSamples = document.documentElement.dataset.samples;
 const decorate = () => createIcons({ icons });
@@ -453,6 +460,7 @@ function refreshPanel() {
       Shading: true,
       Lighting: true,
       Motion: true,
+      ...Object.fromEntries(companionSections.map((name) => [name, true])),
     };
     for (const btn of $("categories").children)
       btn.hidden = !available[btn.dataset.tab];
@@ -498,6 +506,13 @@ function refreshPanel() {
     $("controls").prepend(open, note);
     return;
   }
+  if (companionSections.includes(tab)) {
+    viewer.companions($("controls"), tab, {
+      refresh: () => companionSections.includes(tab) && refreshPanel(),
+      openStudio: () => structureStudio.open(),
+    });
+    return;
+  }
   panel($("controls"), tab, recipe, lib, parts, change, upload, {
     test: viewer.testTissue,
     refresh: refreshPanel,
@@ -510,6 +525,8 @@ function switching(category) {
   $("controls").scrollTop = 0;
   refreshPanel();
   if (changed) animateIn($("controls"));
+  // Keep a creature or building in view instead of closing in on the character.
+  if (companionSections.includes(category) && viewer.frameSharedScene()) return;
   if (!["Shading", "Lighting"].includes(category))
     viewer.cameraView(["Face", "Hair"].includes(category) ? "face" : "full");
 }
@@ -521,6 +538,9 @@ for (const [name, icon] of Object.entries({
   Shading: "eclipse",
   Lighting: "lightbulb",
   Motion: "activity",
+  Pets: "paw-print",
+  Mounts: "chess-knight",
+  Structures: "castle",
 })) {
   const btn = document.createElement("button");
   btn.innerHTML = '<i data-lucide="' + icon + '"></i>' + name;
@@ -711,6 +731,8 @@ bind("reset", () =>
     ? (viewer.reset(findModel(recipe.base)?.body),
       syncPlayback(),
       refreshPanel())
+    : companionSections.includes(tab)
+    ? (viewer.resetCompanions(tab), refreshPanel(), viewer.cameraView("full"))
     : change((q) => resetSection(q, initial, tab)),
 );
 $("name").oninput = () => change((q) => (q.name = $("name").value), "name");

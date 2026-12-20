@@ -535,5 +535,22 @@
   "Choose a .vrma animation file.": "Bir .vrma animasyon dosyası seçin.",
   "This animation file is too large.": "Bu animasyon dosyası çok büyük.",
   "This animation does not move a humanoid.": "Bu animasyon insansı bir iskeleti hareket ettirmiyor.",
-  "Choose an animation up to 3 minutes long.": "En fazla 3 dakikalık bir animasyon seçin."
+  "Choose an animation up to 3 minutes long.": "En fazla 3 dakikalık bir animasyon seçin.",
+  "Pets": "Evcil hayvanlar",
+  "Mounts": "Binekler",
+  "Structures": "Yapılar",
+  "Creature": "Yaratık",
+  "Opened file": "Açılan dosya",
+  "Follow character": "Karakteri takip et",
+  "Riding": "Binicilik",
+  "Get on": "Bin",
+  "Get off": "İn",
+  "Movement": "Hareket",
+  "Open Structure Studio": "Yapı stüdyosunu aç",
+  "Add structure": "Yapı ekle",
+  "Remove structure": "Yapıyı kaldır",
+  "Open crowd arena": "Kalabalık arenasını aç",
+  "Not available right now.": "Şu anda kullanılamıyor.",
+  "Choose a creature to add it beside your character.": "Karakterinin yanına eklemek için bir yaratık seç.",
+  "Choose a creature to ride.": "Binmek için bir yaratık seç."
 }

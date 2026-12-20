@@ -48,7 +48,7 @@ It writes public/library/creatures/{id}/{id}.glb and {id}.creature.json, plus in
 
 MAZAT's site/prepare.mjs copies public/library to the studio build. Branch tools/check-library.mjs inventories additional files and library-lock.mjs hashes all folders. Do not bypass the reviewed library lock. Full build and browser test still required on the current actual repository checkout. If the branch has changed reconcile anchors and paths before applying.
 
-Open an existing MAZAT VRM, animation panel. Choose built-in creature in the library selector or manually import GLB and manifest. Resume animation. The audition selector plays each available creature action in place independently of locomotion; select Live movement to return to runtime control. Cannot audition while actively controlling rider or attacking; reset rider first. Preview controls still allow motion, mount/dismount, air roll/loop, water, combat target and follow.
+Open an existing MAZAT VRM, then Pets or Mounts in the sidebar. Choose built-in creature in the Creature list or manually import GLB and manifest. Resume animation. The audition selector plays each available creature action in place independently of locomotion; select Live movement to return to runtime control. Cannot audition while actively controlling rider or attacking; reset rider first. Preview controls still allow motion, mount/dismount, air roll/loop, water, combat target and follow.
 
 ## Regenerate assets in Blender 4.3+
 

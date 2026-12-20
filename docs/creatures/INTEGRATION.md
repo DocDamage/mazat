@@ -31,7 +31,7 @@ Inspect AGENTS.md, git status and branch first. Preserve user work. On a clean c
 The installer checks exact anchor uniqueness, project metadata and new-file collisions before writes; idempotent for unchanged installation. It refuses missing anchors instead of guessing. It does not merge conflicting files and is not transactional on filesystem failure: use Git for rollback. No commit or push. Do NOT replace MAZAT's package.json with the standalone package.
 
 Exact source hooks:
-- src/preview.js imports CreaturePreview and creaturePanel, creates runtime with existing scene, advances before motion.frame, hooks rider normalized bone pose before VRM update, appends controls to existing animation panel, releases on model swap/close. Existing renderer, loader, lights, materials, expressions, grips and avatar exports retained.
+- src/preview.js imports CreaturePreview and companionPanel, creates runtime with existing scene, advances before motion.frame, hooks rider normalized bone pose before VRM update, draws the Pets, Mounts and Structures sidebar sections, releases on model swap/close. Existing renderer, loader, lights, materials, expressions, grips and avatar exports retained.
 - src/playback.js changes frame(dt) to frame(dt, poseOverride), invokes optional callback after wing/grip/face posing and before model.update. Existing callers remain valid. Paused and T-pose guards retained.
 - package.json adds test:creatures and appends to current test script. No new MAZAT dependency.
 

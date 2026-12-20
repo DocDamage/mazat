@@ -1033,3 +1033,49 @@ h3 small {
 #variation-locks input {
   margin: 0;
 }
+
+/* Pets, Mounts and Structures */
+.companion-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.companion-files {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.companion-files summary {
+  cursor: pointer;
+}
+#controls .range input:is([type="file"], [type="number"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+.companion-status {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.companion-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--gold);
+  font-size: 13px;
+}
+/* Ten sections do not fit every window. */
+nav {
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+nav button {
+  flex: none;
+}
+@media (max-width: 760px) {
+  nav {
+    overflow: auto hidden;
+    justify-content: flex-start;
+  }
+}
