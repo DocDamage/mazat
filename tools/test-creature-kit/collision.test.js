@@ -112,3 +112,29 @@ test('source live sculpt/tissue updates remain authoritative under the collision
  const after=c.read();assert.ok(before[0].distanceTo(after[0])>.02);
  near(c.geometry.attributes.normal.getY(0),1);c.dispose();assert.equal(m.geometry,original);
 });
+
+test('fitted clothes hold still until something outside the body touches them',()=>{
+ const scene=new T.Scene(),cloth=garment();scene.add(plane(),cloth);const original=cloth.geometry;
+ const rt=new CollisionRuntime({maxMilliseconds:1000,fitted:true});
+ const creature=root=>{const m=plane();m.position.z=root;const g=new T.Group();g.add(m);return g};
+ assert.equal(rt.step({scene},1/60).meshes.length,0);assert.equal(cloth.geometry,original);
+ assert.equal(rt.step({scene},1/60,{creatureRoot:creature(-1)}).meshes.length,0);assert.equal(cloth.geometry,original);
+ // The creature's surface is 8 mm above the cloth, so the cloth is inside it.
+ const touched=rt.step({scene},1/60,{creatureRoot:creature(-.004)});
+ assert.equal(touched.meshes.length,1);assert.ok(!touched.meshes[0].kept);
+ assert.ok(worldVertices(cloth).every(p=>p.z>-.004));
+ rt.step({scene},1/60,{creatureRoot:creature(-1)});assert.equal(cloth.geometry,original);
+});
+test('fitted clothes are never pushed under the skin',()=>{
+ const scene=new T.Scene(),cloth=garment();cloth.position.z=.004;scene.add(plane(),cloth);
+ const rt=new CollisionRuntime({maxMilliseconds:1000,fitted:true}),before=worldVertices(cloth).map(p=>p.clone());
+ const m=plane();m.rotation.y=Math.PI;m.position.z=-.01;const creatureRoot=new T.Group();creatureRoot.add(m);
+ const report=rt.step({scene},1/60,{creatureRoot});
+ assert.equal(report.meshes[0].kept,true);
+ worldVertices(cloth).forEach((p,i)=>near(p.distanceTo(before[i]),0));
+ // Not solved again until it has been clear of the creature.
+ assert.equal(rt.step({scene},1/60,{creatureRoot}).meshes.length,0);
+ m.position.z=-1;rt.captureCreature(creatureRoot);rt.step({scene},1/60,{creatureRoot});
+ m.position.z=-.01;rt.captureCreature(creatureRoot);
+ assert.equal(rt.step({scene},1/60,{creatureRoot}).meshes.length,1);
+});

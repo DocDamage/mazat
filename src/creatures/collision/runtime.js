@@ -42,13 +42,21 @@ export class WorldContactField{
   return depth;
  }
 }
+// Vertices more than 2 mm under the skin.
+const buried=(points,body)=>points.reduce((n,p)=>n+(body.contact(p,null,0)?.target.distanceTo(p)>.002?1:0),0);
 export const solveEquipmentLocal=job=>job.r==='armor'?solveRigid(job.base,job.contacts,job.profile):solveFlexible(job.base,job.state,job.contacts,job.profile,job.topo,job.pin,job.dt,{water:job.water,audit:job.audit});
 export class CollisionRuntime{
- constructor({maxVertices=65536,maxTriangles=192000,maxMilliseconds=12,strictTiming=false}={}){
+ constructor({maxVertices=65536,maxTriangles=192000,maxMilliseconds=12,strictTiming=false,fitted=false}={}){
+  // Clothes that are already fitted to the skin they are worn on. They react
+  // only to what they touch outside the body, and never sink into it.
+  this.fitted=!!fitted;
+  // Fitted clothes that could not be freed, such as under a seated rider. They
+  // keep their shape until that contact ends instead of being solved every frame.
+  this.stuck=new WeakSet();
   this.budget={maxVertices,maxTriangles,maxMilliseconds};this.strictTiming=!!strictTiming;this.entries=new Map();this.fields=new Map();this.enabled=true;this.report={};this.creature=null;
  }
  setEnabled(value){this.enabled=!!value;if(!this.enabled)this.clear()}
- clear(){for(const e of this.entries.values())e.correction.dispose();this.entries.clear();this.fields.clear();this.creature=null;this.creatureRoot=null;this.creatureIssue=null;this.armorField=null;this.report={}}
+ clear(){this.stuck=new WeakSet();for(const e of this.entries.values())e.correction.dispose();this.entries.clear();this.fields.clear();this.creature=null;this.creatureRoot=null;this.creatureIssue=null;this.armorField=null;this.report={}}
  // Capture the real animated mount surface after the creature animation/IK.
  // Reuse per fixed pose across all wrist candidates and render projection.
  cachedField(meshes,name,outward){
@@ -116,10 +124,17 @@ export class CollisionRuntime{
   if(creatureRoot&&this.creatureRoot!==creatureRoot)this.captureCreature(creatureRoot);
   if(this.creatureIssue)report.issues.push(this.creatureIssue);
   if(this.creature)usedTriangles+=this.creature.count;
+  if(this.fitted){
+   const outside=[this.creature,weaponShape?new CapsuleField(weaponShape):null].filter(Boolean),structures=!!this.world?.setStructureState;
+   const touching=m=>(outside.length||structures)&&worldVertices(m).some(p=>outside.some(f=>f.contact(p,null,0))||structures&&this.world.ragdollContacts(p.toArray(),0).some(c=>c.material==='structure'));
+   for(const r of ['armor','cloth','hair'])groups[r]=groups[r].filter(m=>{if(touching(m))return !this.stuck.has(m);this.stuck.delete(m);return false});
+   for(const [m,e] of this.entries)if(!['armor','cloth','hair'].some(r=>groups[r].includes(m))){e.correction.dispose();this.entries.delete(m)}
+   if(!groups.armor.length&&!groups.cloth.length&&!groups.hair.length&&!(this.strictTiming&&groups.weapon.length)){report.ms=performance.now()-start;this.report=report;return report}
+  }
   const body=field(groups.body,'avatar skin',true),weapon=field(groups.weapon,'held equipment',false);
   if(!body)report.issues.push('visible skin missing or over budget; hidden/trimmed body requires a fitted collision proxy');
   const bodyHeight=body?.root?.bounds.getSize(v()).y??1.7,scale=T.MathUtils.clamp(bodyHeight/1.7,.55,1.4);
-  const solids=[body,this.creature,weapon,weaponShape?new CapsuleField(weaponShape):null,this.world?new WorldContactField(this.world):null].filter(Boolean);
+  const solids=[this.fitted?null:body,this.creature,weapon,weaponShape?new CapsuleField(weaponShape):null,this.world?new WorldContactField(this.world):null].filter(Boolean);
   // Plates first, clothing second, hair last. For each role, only previous
   // layers act as obstacles; authored layer tags can order same-role shells.
   for(const r of ['armor','cloth','hair']){
@@ -135,7 +150,10 @@ export class CollisionRuntime{
     let e=this.entries.get(m);
     if(!e){e={correction:new SkinCorrection(m),state:{}};e.topo=topology(m.geometry);e.pin=pins(m);this.entries.set(m,e)}
     const base=e.correction.read(e.base);e.base=base;const contacts=[...solids,...layerFields];
-    const result=yield {r,base,state:e.state,contacts,profile,topo:e.topo,pin:e.pin,dt,water,audit:r==='armor'};
+    if(this.fitted)e.state={};
+    let result=yield {r,base,state:e.state,contacts,profile,topo:e.topo,pin:e.pin,dt,water,audit:r==='armor'};
+    const kept=this.fitted&&body&&buried(result.points,body)>buried(base,body)+n*.01;
+    if(kept){result={...result,points:base};this.stuck.add(m)}
     const {auditedWorld,...info}=yield {write:true,correction:e.correction,base,solved:result.points};
     let final=result;
     if(r!=='armor'){
@@ -145,7 +163,7 @@ export class CollisionRuntime{
      e.state.points=output.map(p=>p.clone());
     }
     report.vertices+=n;report.residual+=final.residual;report.maxDepth=Math.max(report.maxDepth,final.maxDepth);
-    report.meshes.push({name:m.name,role:r,vertices:n,moved:final.moved,residual:final.residual,maxDepth:final.maxDepth,maxStretch:final.maxStretch,...info});
+    report.meshes.push({name:m.name,role:r,vertices:n,moved:final.moved,residual:final.residual,maxDepth:final.maxDepth,maxStretch:final.maxStretch,...(kept?{kept}:{}),...info});
     if(info.unsupported||info.singular)report.issues.push(m.name+': skin inverse unsupported or singular');
     if(final.maxStretch>1.25)report.issues.push(m.name+': edge stretch exceeds 25%; revise pins, weights or pose');
     // The actually corrected mesh becomes an obstacle for later outer layers.

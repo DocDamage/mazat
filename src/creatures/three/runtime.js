@@ -22,7 +22,7 @@ import {pairingProfile,canTransfer,isAir,airborneExit} from '../rider/pairing.js
 import {MANEUVERS} from '../flight-maneuvers.js';
 export class CreaturePreview{
  constructor(scene,{physicsFactory=handlers=>new PhysicsDirector(handlers),world=arena({bounds:100}),strictTiming=false,actorId=id=>id,spawn=[2,0,0]}={}){
-   this.scene=scene;this.collision=new CollisionRuntime({strictTiming});this.physics=physicsFactory({
+   this.scene=scene;this.collision=new CollisionRuntime({strictTiming,fitted:true});this.physics=physicsFactory({
      onEvent:e=>{if(e.type==='injury')this.health[e.actor]=e.health;this.events.push(e.actor+':'+e.type+(e.region?' '+e.region:''))},
      onFall:e=>this.onPhysicalFall(e),onRecovered:e=>this.onPhysicalRecovery(e)
    },this);this.actorId=actorId;this.spawn=spawn;this.ticket=0;this.asset=null;this.fixed=new FixedStep();
@@ -359,6 +359,7 @@ export class CreaturePreview{
  deform(dt){
    // Called AFTER VRM.update AND existing MAZAT tissue update (body/garment buffers).
    if(!this.controlRider)this.physics.observe('rider',dt,this.world);
+   if(!this.asset&&!this.structures.root){this.collision.clear();return this.collision.report}
    if(this.asset&&this.collision.creatureRoot!==this.asset.root)this.collision.captureCreature(this.asset.root);
    return this.collision.step(this.model,dt,{creatureRoot:this.asset?.root,...this.equipmentOptions()});
  }
