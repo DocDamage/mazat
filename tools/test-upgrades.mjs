@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import recorded from "./compatibility.json" with { type: "json" };
 import saved from "./projects-v1.json" with { type: "json" };
 import { readAvatar } from "../src/avatar.js";
-import { compose } from "../src/compose.js";
+import { compose, imageAt } from "../src/compose.js";
 import { wardrobeCatalog, normalizeOutfit } from "../src/wardrobe.js";
 import { bald, normalizeHair, hairStyle } from "../src/hair.js";
 import { clothes, styles } from "../src/pieces.js";
@@ -109,22 +109,35 @@ async function roundTrip(project) {
   return doc;
 }
 
-test("coiled cuts keep their own ramp, rig and optional extra locks across exports", async () => {
-  const cuts = rows.filter(r => r.shape?.coils);
-  assert.ok(cuts.length >= 3);
-  for (const [i, build] of ["Sculpt", "Chibi", "PS2"].entries()) {
-    const extra = rows.find(r => r.slot === "Ahoge" && r.shape);
-    const locks = { AllHair: cuts[i].id, Ahoge: extra.id };
-    const doc = await roundTrip({
-      ...fromTemplate("mika"), build, locks, hair: "Black",
-      values: { hairLength: 40, hairVolume: -35 },
-    });
-    const hair = doc.nodes.find(n => n.name === "Hair");
-    const primitives = doc.meshes[hair.mesh].primitives;
-    const coils = primitives.filter(q => doc.materials[q.material].extras?.mazatCoils);
-    assert.equal(coils.length, 1, build);
-    assert.ok(doc.accessors[coils[0].attributes.WEIGHTS_0].count > 0);
-    assert.ok(primitives.length > 1);
+test("coiled cuts share the strand texture and keep their rig across exports", async () => {
+  const cuts = ["AllHair-high-short", "AllHair-afro-short"];
+  const extra = rows.find(r => r.slot === "Ahoge" && r.shape);
+  const hair = "Medium Brown";
+  for (const build of ["Sculpt", "Chibi", "PS2"]) {
+    // Each build may downsample or tint its atlas. Compare with a strand
+    // cut exported through the same preset and build, not the raw PNG.
+    const reference = readAvatar(await compose({
+      ...fromTemplate("mika"), build, hair, locks: { AllHair: "AllHair-caesar" },
+    }, lib, async file => load(file)));
+    const head = reference.doc.nodes.find(n => n.name === "Hair");
+    const first = reference.doc.meshes[head.mesh].primitives[0];
+    const source = imageAt(reference, first.material);
+    assert.ok(source?.length);
+    for (const AllHair of cuts) {
+      const model = readAvatar(await compose({
+        ...fromTemplate("mika"), build, locks: { AllHair, Ahoge: extra.id }, hair,
+        values: { hairLength: 40, hairVolume: -35 },
+      }, lib, async file => load(file)));
+      const { doc } = model;
+      const node = doc.nodes.find(n => n.name === "Hair");
+      const primitives = doc.meshes[node.mesh].primitives;
+      const coils = primitives.filter(q => q.extras?.mazatCoils);
+      assert.equal(coils.length, 1, build);
+      const [shell] = coils;
+      assert.ok(doc.accessors[shell.attributes.WEIGHTS_0].count > 0);
+      assert.ok(primitives.some(q => q !== shell && q.material === shell.material));
+      assert.deepEqual(imageAt(model, shell.material), source, build + " " + AllHair);
+    }
   }
 });
 

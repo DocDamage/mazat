@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 
-const { abs, sin, cos, PI, max, min, sqrt } = Math;
+const { sin, cos, PI, max, min } = Math;
 const clamp = (x) => max(0, min(1, x));
 const mix = (a, b, t) => a + (b - a) * t;
 function smooth(a, b, x) {
@@ -12,13 +12,11 @@ function smooth(a, b, x) {
 }
 const cuts = [
   ["high-short", "Short high top", 1675],
-  ["high-medium", "Medium high top", 1715],
   ["afro-short", "Short afro", 1694],
 ];
 
 function cut([name, label, height]) {
   const round = name === "afro-short";
-  const tall = name === "high-medium";
   const points = [],
     normals = [],
     uv = [],
@@ -38,21 +36,20 @@ function cut([name, label, height]) {
       43 * back -
       32 * Math.exp(-((z - 0.375) ** 2) / 0.009) -
       (round ? 5 : 0);
-    const h = tall ? 8 : 0;
     // Half width, half depth, height. Collapse first row inside the scalp.
     const profile = [
       [89, 96, edge + 4],
       [96, 106, edge],
       [98, 107, edge + 6],
-      [99, 108, mix(edge, 1615, 0.44)],
+      [99, 108, mix(edge, round ? 1606 : 1615, 0.38)],
       [
         round ? 106 : 99,
         round ? 118 : 109,
-        mix(edge, round ? 1598 : 1615, 0.76),
+        mix(edge, round ? 1606 : 1615, 0.7),
       ],
       ...(round
         ? [
-            [111, 123, 1597],
+            [111, 123, 1606],
             [111, 124, 1631],
             [99, 113, 1657],
             [78, 92, 1679],
@@ -60,10 +57,10 @@ function cut([name, label, height]) {
             [19, 24, 1697],
           ]
         : [
-            [98 + h * 0.22, 109 + h * 0.22, 1615],
-            [95 + h * 0.57, 105 + h * 0.57, height - 37],
-            [90 + h, 100 + h, height - 16],
-            [79 + h, 89 + h, height - 5],
+            [98, 109, 1615],
+            [95, 105, height - 37],
+            [90, 100, height - 16],
+            [79, 89, height - 5],
             [61, 71, height - 1],
             [29, 34, height],
           ]),
@@ -100,10 +97,7 @@ function cut([name, label, height]) {
         param(1) * z * r +
         nape * taper * 30 +
         forehead * 1.25 +
-        front *
-          (tall ? 2 : 1) *
-          smooth(0.08, 0.39, t) *
-          (1 - smooth(0.45, 0.73, t)),
+        front * smooth(0.08, 0.39, t) * (1 - smooth(0.45, 0.73, t)),
     );
   }
 
@@ -114,7 +108,7 @@ function cut([name, label, height]) {
     return seed / 4294967296;
   }
   const centers = [];
-  const size = round ? 19 : tall ? 14 : 13;
+  const size = round ? 23 : 16;
   let distance = 0;
   for (let i = 1; i <= 300; i++) {
     const t = i / 300;
@@ -127,55 +121,38 @@ function cut([name, label, height]) {
       const a = (2 * PI * (j + offset + 0.57 * (random() - 0.5))) / n;
       centers.push({
         c: surface(a, clamp(t + (random() - 0.5) * 0.033)),
-        r: size * (0.45 + 0.32 * random()),
-        light: random(),
+        r: size * (0.57 + 0.21 * random()),
+        lift: 0.8 + 0.4 * random(),
       });
     }
   }
   function curl(v, axis, t) {
-    const { x, y, z } = v;
-    const volume = smooth(0.15, round ? 0.395 : 0.47, t);
-    let d = Infinity,
-      next = Infinity,
-      main;
-    for (const center of centers) {
-      const dist = v.distanceToSquared(center.c) / (center.r * center.r);
-      if (dist < d) {
-        next = d;
-        d = dist;
-        main = center;
-      } else next = min(next, dist);
+    // Shape rounded clumps with overlapping lobes. A smooth maximum
+    // keeps their valleys shallow and avoids spiky Voronoi ridges.
+    let bump = 0;
+    for (const { c, r, lift } of centers) {
+      const d = v.distanceToSquared(c) / (r * r);
+      if (d >= 1) continue;
+      // Round the tips and roll off tangentially into the shared shell.
+      const lobe = lift * (1 - d) ** 2 * (1 + 1.15 * d);
+      const blend = max(0, 0.14 - Math.abs(lobe - bump));
+      bump = max(bump, lobe) + (blend * blend) / 0.56;
     }
-    const u = sqrt(d),
-      gap = smooth(0.01, 0.54, next - d);
-    const noise =
-      sin(x * 0.6 + y * 0.41) * sin(z * 0.57 - x * 0.38) +
-      0.51 * cos(x * 0.88 + y * 0.33 + z * 0.54);
-    const bump = clamp(1 - u * 0.75) * (0.75 + 0.25 * gap);
-    const lift = round ? 12 : tall ? 6.2 : 4.6;
+    const volume = smooth(0.16, round ? 0.415 : 0.49, t);
     const height =
       volume *
-      (lift * (bump - 0.24) + noise * 0.68) *
-      (0.43 + 0.57 * smooth(1600, 1630, y));
-    const band = smooth(0.13, 0.4, t);
-    const shine =
-      max(0, 1 - abs(u - 0.59) * 5) * main.light * smooth(-2, 5, y - main.c.y);
-    const shade =
-      0.438 -
-      0.14 * band +
-      volume *
-        (0.26 * bump +
-          0.11 * gap +
-          0.65 * shine +
-          0.058 * noise -
-          0.19 * (1 - gap));
-    uv.push(max(0.02, min(0.98, shade)), smooth(0.22, 0.76, t));
+      (round ? 11.8 : 8.2) *
+      (bump - 0.12) *
+      (0.69 + 0.31 * smooth(1580, 1620, v.y));
+    // Project the standard hair texture across the entire cut. No
+    // curl colour, occlusion or highlights are encoded in the UVs.
+    uv.push(0.57 + v.x / 610, smooth(0.22, 0.76, t));
     normals.push(...axis.toArray());
     points.push(
       ...v.addScaledVector(axis, height).multiplyScalar(0.001).toArray(),
     );
   }
-  // Resample along the arc so the taller crown has equally defined curls.
+  // Resample along the arc to keep the spacing consistent at the crown.
   const steps = [0];
   let arc = 0;
   for (let k = 1; k <= 240; k++) {
@@ -211,10 +188,7 @@ function cut([name, label, height]) {
   for (let i = 0; i < normals.length; i += 3) {
     soft
       .fromArray(normals, i)
-      .lerp(
-        new Vector3().fromArray(g.attributes.normal.array, i),
-        round ? 0.52 : 0.34,
-      )
+      .lerp(new Vector3().fromArray(g.attributes.normal.array, i), 0.96)
       .normalize()
       .toArray(normals, i);
   }

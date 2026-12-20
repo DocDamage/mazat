@@ -348,7 +348,7 @@ export function shape(model, values) {
       if (visited.has(index)) continue;
       visited.add(index);
       const positions = stream(model, index);
-      const coils = doc.materials[p.material].extras?.mazatCoils
+      const coils = p.extras?.mazatCoils
         ? stream(model, p.attributes.TEXCOORD_0)
         : null;
       const browIds = new Set();

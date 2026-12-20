@@ -4,6 +4,8 @@ export const bald = "Bald";
 export const defaultScalp = "Base-Default";
 
 export function normalizeHair(project) {
+  if (project.locks?.AllHair === "AllHair-high-medium")
+    return { ...project, locks: { ...project.locks, AllHair: "AllHair-high-short" } };
   if (project.locks?.AllHair !== "AllHair-3ca2030c14e052a4") return project;
   return { ...project, locks: { ...project.locks, AllHair: "AllHair-229" } };
 }

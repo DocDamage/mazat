@@ -269,7 +269,11 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       }
     }
     mesh.primitives.push({
-      ...(hair && !coils && p.build === "PS2" ? { extras: { mazatLock: true } } : {}),
+      ...(coils
+        ? { extras: { mazatCoils: true } }
+        : hair && p.build === "PS2"
+          ? { extras: { mazatLock: true } }
+          : {}),
       material,
       indices: accessor(
         index,
@@ -288,21 +292,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const wig = doc.meshes[node("Hair").mesh],
     mat = wig.primitives[0].material;
   if (p.locks?.AllHair || p.locks?.Front || p.locks?.Back) wig.primitives = [];
-  for (const row of rows) {
-    if (!row.shape) continue;
-    let material = mat;
-    if (row.shape.coils) {
-      // Keep any extra bangs, flyaways or ties on the strand texture.
-      if (rows.some((r) => r.shape && !r.shape.coils)) {
-        const copy = structuredClone(doc.materials[mat]);
-        copy.name += " Coils";
-        material = doc.materials.push(copy) - 1;
-      }
-      const m = doc.materials[material];
-      m.extras = { ...m.extras, mazatCoils: true };
-    }
-    await append(wig, material, row.shape, true);
-  }
+  for (const row of rows)
+    if (row.shape) await append(wig, mat, row.shape, true);
   const garments = rows.filter((row) => row.parts);
   const tank = rig === "Rimor" && garments.find((r) => r.id === "InnerTop-003");
   if (tank) {
