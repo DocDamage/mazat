@@ -69,7 +69,7 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color, scalp
         }
       }
   }
-  function material(name, w, shade, paint) {
+  function material(name, w, shade, paint, size = name.includes("ears") ? 256 : 64) {
     const m = {
       name,
       extras: { ornament: true, beard: name.includes("Whiskers") },
@@ -98,8 +98,7 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color, scalp
       },
     };
     const k = doc.materials.push(m) - 1;
-    const size = name.includes("ears") ? 256 : 64,
-      data = new Uint8Array(size * size * 3);
+    const data = new Uint8Array(size * size * 3);
     for (let j = 0; j < size; j++)
       for (let i = 0; i < size; i++)
         data.set(

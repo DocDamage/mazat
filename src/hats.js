@@ -47,6 +47,26 @@ export function tuckHair(model, hat) {
   }
 }
 
+// Tile a small rib-knit swatch around the turned cuff. Each pair of
+// columns is a raised rib, with V-shaped stitches catching the light.
+function knit(x, y) {
+  const rib = 8 * x;
+  const needle = 2 * rib;
+  const t = abs(needle - Math.floor(needle) - 0.5) * 2;
+  const stitch = 12 * y - 0.48 * t;
+  const grain = cos(tau * stitch);
+  const gap = max(0, cos(tau * rib)) ** 5;
+  const ridge = 1 - 0.22 * gap + 0.042 * cos(tau * (rib - 0.35));
+  return (
+    ridge *
+    (1 -
+      0.09 * t * t * t +
+      0.057 * grain +
+      0.049 * sin(tau * needle) +
+      0.039 * max(0, grain) ** 4)
+  );
+}
+
 export function makeHat(p, scalp, surface, material, flush) {
   const hat = p.hat;
   const { unit, y, z, tilt } = frame(scalp, hat);
@@ -60,11 +80,21 @@ export function makeHat(p, scalp, surface, material, flush) {
     [1, 0.67, 1.22, 0.4].map((k) => tone(c, k)),
   );
   palette.push([255, 244, 206], [51, 33, 42], [255, 255, 246], [112, 65, 50]);
+  const knitted = hat === "beanie";
   const mat = material(
     "Mazat · " + traits.hat[hat],
     0.00048,
     [0.62, 0.56, 0.68],
-    (u, v) => palette[Math.floor(u * 4) + 4 * Math.floor(v * 4)],
+    (u, v) =>
+      knitted && v >= 0.25
+        ? v < 0.53
+          ? tone(
+              colors.primary,
+              1 + 0.25 * (knit((u - 0.02) / 0.96, (v - 0.27) / 0.24) - 1),
+            )
+          : tone(colors.secondary, knit((u - 0.02) / 0.96, (v - 0.56) / 0.42))
+        : palette[Math.floor(u * 4) + 4 * Math.floor(v * (knitted ? 16 : 4))],
+    knitted ? 256 : 64,
   );
   // Palette rows: cloth, contrasting band, trim, neutral details.
   const main = 0,
@@ -89,7 +119,12 @@ export function makeHat(p, scalp, surface, material, flush) {
         point.multiplyScalar(unit);
         point.y += y;
         point.z += z;
-        return [point, ((col % 4) + 0.5) / 4, (Math.floor(col / 4) + 0.5) / 4];
+        if (typeof col === "function") return [point, ...col(u, v, i, j)];
+        return [
+          point,
+          ((col % 4) + 0.5) / 4,
+          (Math.floor(col / 4) + 0.5) / (knitted ? 16 : 4),
+        ];
       },
       flip,
       wrap,
@@ -472,63 +507,166 @@ export function makeHat(p, scalp, surface, material, flush) {
     flower(V(-42, 12, 131), 12, cream, cream);
   }
   if (hat === "cap") {
-    visor(78);
-    const cap = (a, b) => dome(a, 111 * sin(b), 118 * cos(b));
-    patch(48, 12, main, (u, v) => cap(u * tau, (v * PI) / 2), false, true);
+    // A low, six-panel crown. The bill bends down toward the temples,
+    // with a slim bound edge and two rows of topstitching.
+    const cap = (a, b) => {
+      const r = 114 * cos(b) * (1 + 0.009 * cos(a * 6) * cos(b));
+      return dome(a, 101 * sin(b), r, r * 1.123);
+    };
+    patch(60, 12, main, (u, v) => cap(u * tau, (v * PI) / 2), false, true);
     profile([
-      [-3, 118],
-      [0, 119, deep],
-      [4, 119, band],
-      [5, 118, light],
+      [-3, 112],
+      [-2, 116, deep],
+      [3.5, 116, band],
+      [5, 113, shade],
     ]);
+    const bill = (u, v, bias) => {
+      const t = 2 * u - 1,
+        a = 1.08 * t;
+      const x = sin(a) * 110;
+      const root = 124 * cos(a);
+      const end =
+        205 - 19 * t * t - 37 * t ** 6 - (149 - 124 * cos(1.08)) * t ** 14;
+      const drop = ((end - root) * v) / 81;
+      const arch = x / 94;
+      return V(
+        x,
+        1.2 + bias - 16 * drop - (21 * v * (1 - t ** 14) + 2) * arch ** 2,
+        root * (1 - v) + end * v,
+      );
+    };
+    patch(48, 7, deep, (u, v) => bill(u, v, -3.8));
+    patch(48, 1, gold, (u, v) => bill(u, 1, -3.8 + v * 1.35));
+    patch(48, 1, band, (u, v) => bill(u, 1, -2.45 + v * 2.45));
+    patch(48, 7, band, (u, v) => bill(u, v, 0), true);
+    for (const step of [5, 10]) {
+      patch(
+        48,
+        1,
+        light,
+        (u, v) =>
+          bill(
+            0.5 + (u - 0.5) * (1 - step * 0.003),
+            1 - (step + 0.86 * v) / 81,
+            0.5,
+          ),
+        true,
+      );
+    }
     for (let i = 0; i < 6; i++) {
       const a = ((i + 0.5) * tau) / 6;
-      cord((t) => cap(a, (t * PI) / 2), 0.9, shade, 16);
-      bead(cap((i * tau) / 6, 1.03), 3, 3, 3, band, 0, 6);
+      cord((t) => cap(a, 0.041 + t * 1.51), 0.84, shade, 18);
+      const vent = cap((i * tau) / 6, 0.98);
+      bead(vent, 3.3, 2.6, 3.3, band, 0, 8);
+      bead(
+        vent.clone().add(vent.clone().normalize().multiplyScalar(1.5)),
+        2,
+        1.7,
+        2,
+        lining,
+        0,
+        8,
+      );
     }
-    bead(V(0, 111, 0), 9, 4, 9, band);
-    const emblem = (pt) => {
-      pt.z +=
-        132 * Math.sqrt(max(0.01, 1 - (pt.x / 118) ** 2 - (pt.y / 111) ** 2));
-      return pt;
+    bead(V(0, 101, 0), 8.2, 4.2, 8.2, band);
+    // The piping shares an edge with the inset star so it cannot shimmer
+    // against the embroidery in a moving close-up.
+    const emblem = (u, i, radius, height) => {
+      const r = radius * (i % 2 ? 0.37 : 1),
+        x = sin(tau * u) * r,
+        y = 43 + cos(tau * u) * r;
+      return V(
+        x,
+        y,
+        height + 128 * Math.sqrt(1 - (x / 114) ** 2 - (y / 101) ** 2),
+      );
     };
-    star(V(0, 47, 2), 27, band, emblem);
-    star(V(0, 47, 5), 20, gold, emblem);
-    star(V(18, 61, 2), 8, shine, emblem);
+    patch(
+      8,
+      2,
+      gold,
+      (u, v, i) => emblem(u, i, 18 * v, 4.5 - 1.7 * v),
+      false,
+      true,
+    );
+    patch(
+      8,
+      1,
+      band,
+      (u, v, i) => emblem(u, i, 18 + 6 * v, 2.8 - 0.6 * v),
+      false,
+      true,
+    );
+    patch(8, 1, band, (u, v, i) => emblem(u, i, 24, 2.2 - 4 * v), false, true);
+    star(V(17, 55, 2), 7, shine, (pt) => {
+      pt.z += 128 * Math.sqrt(1 - (pt.x / 114) ** 2 - (pt.y / 101) ** 2);
+      return pt;
+    });
   }
   if (hat === "beanie") {
-    profile(
-      [
-        [0, 117],
-        [40, 118, main],
-        [79, 107, main],
-        [109, 85, main],
-        [124, 51, main],
-        [129, 0, main],
-      ],
-      (a, v) => {
-        const t = max(0, (v.y - 75) / 55);
-        v.y -= 6 * t * cos(a * 6) * min(1, hypot(v.x, v.z) / 55);
-        v.x -= 15 * t;
-        v.z -= 33 * t;
-        return v;
-      },
-    );
-    profile([
-      [-4, 117],
-      [-2, 122, deep],
-      [3, 124, band],
-      [37, 124, band],
-      [41, 122, light],
-      [42, 117, band],
-    ]);
-    for (let i = 0; i < 68; i++)
-      patch(1, 1, deep, (u, v) =>
-        dome(((i + 0.115 * u) * tau) / 68, 3 + v * 33, 124.4),
+    const crown = [
+      [0, 117],
+      [40, 118],
+      [62, 114],
+      [81, 106],
+      [96, 97],
+      [109, 85],
+      [118, 70],
+      [124, 51],
+      [127, 27],
+      [128, 0],
+    ];
+    for (let panel = 0; panel < 8; panel++)
+      patch(
+        8,
+        crown.length - 1,
+        (u, v, i, j) => [
+          0.02 + 0.96 * u,
+          0.27 + 0.24 * (1 - j / (crown.length - 1)),
+        ],
+        (u, _, i, j) => {
+          const a = (tau * (panel + u)) / 8;
+          const [h, r] = crown[j],
+            v = dome(a, h, r);
+          const t = max(0, (v.y - 75) / 55);
+          v.y -= 3 * t * cos(a * 6) * min(1, hypot(v.x, v.z) / 55);
+          v.x -= 15 * t;
+          v.z -= 33 * t;
+          return v;
+        },
       );
-    patch(10, 1, lining, (u, v) => dome(0.16 + 0.34 * u, 4 + 31 * v, 126));
-    patch(10, 1, main, (u, v) => dome(0.17 + 0.32 * u, 6 + 27 * v, 127));
-    star(dome(0.33, 20, 129), 11, gold);
+    // Fold the lower edge around to the outside and curl the upper lip in.
+    // Duplicate the seam so both UV ends sample the same rib.
+    const rows = [
+      [0, 116],
+      [-3.5, 119],
+      [-2, 123],
+      [2, 125],
+      [7, 126],
+      [34, 126],
+      [39, 125],
+      [42, 123],
+      [43, 119],
+      [41, 116],
+    ];
+    const cuffCols = 128;
+    for (let panel = 0; panel < 8; panel++)
+      patch(
+        cuffCols / 8,
+        rows.length - 1,
+        (u, v, i, j) => [
+          0.02 + 0.96 * u,
+          0.56 + 0.42 * (1 - (rows[j][0] + 4) / 47),
+        ],
+        (u, v, i, j) => {
+          const [h, r] = rows[j];
+          return dome((tau * (panel + u)) / 8, h, r + (i % 2 ? 0.35 : 0));
+        },
+      );
+    patch(14, 1, lining, (u, v) => dome(0.15 + 0.35 * u, 2 + 33 * v, 127.5));
+    patch(14, 1, main, (u, v) => dome(0.16 + 0.33 * u, 4 + 29 * v, 128));
+    patch(14, 1, deep, (u, v) => dome(0.16 + 0.33 * u, 6 + 25 * v, 128.5));
+    star(dome(0.325, 19, 130), 10.5, gold);
   }
   flush(mat, true);
 }
