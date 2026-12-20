@@ -90,6 +90,7 @@ for (const path of [
     "physiques",
     "ps2",
     "ps2-occlusion",
+    "races",
     "sculpt",
     "shading",
     "soft-tissue",

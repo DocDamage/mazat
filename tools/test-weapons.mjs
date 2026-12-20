@@ -8,8 +8,8 @@ import { fromTemplate } from "../src/templates.js";
 import { stream } from "../src/fit.js";
 import { bindMatrices, resculpt, sculptSource } from "../src/sculpt.js";
 import { fingerBones, gripLabels, gripPose } from "../src/grips.js";
-import { traits, validateTraits } from "../src/traits.js";
-import { weaponMesh } from "../src/weapons.js";
+import { traits, validateTraits, weaponGroups } from "../src/traits.js";
+import { weaponMesh, weaponShape } from "../src/weapons.js";
 import { weaponClearance } from "../src/clearance.js";
 import { project } from "../src/catalog.js";
 import { packAvatar } from "../src/avatar.js";
@@ -61,7 +61,7 @@ function checkWeapon(model, id, hand = "right") {
   let nearest = Infinity;
   for (let i = 0; i < pos.length; i += 3)
     nearest = Math.min(nearest, new Vector3().fromArray(pos, i).distanceTo(grip));
-  assert.ok(nearest < 0.04, "handle in the palm");
+  assert.ok(nearest < 0.04, `${id} handle in the palm: ${nearest}`);
   const clip = doc.animations.find((a) => a.name === "Weapon Grip " + (hand === "left" ? "Left" : "Right"));
   assert.deepEqual(
     clip.channels.map((c) => c.target.node).sort(),
@@ -102,6 +102,21 @@ test("weapons sit in the right hand on every build", async () => {
       checkWeapon(await make(id, build, { weapon }), weapon),
     ),
   );
+});
+
+test("every item in the arsenal sits in a hand, and glowing parts glow", async () => {
+  const ids = Object.keys(traits.weapon);
+  assert.deepEqual(Object.values(weaponGroups).flat().sort(), [...ids].sort());
+  for (let i = 0; i < ids.length; i += 2) {
+    const [weapon, offhand = ids[0]] = ids.slice(i, i + 2);
+    const model = await make(i % 4 ? "elio" : "mika", "Sculpt", { weapon, offhand });
+    checkWeapon(model, weapon);
+    checkWeapon(model, offhand, "left");
+    for (const id of [weapon, offhand]) {
+      const material = model.doc.materials.find((m) => m.extras?.mazatWeapon === id);
+      assert.equal(Boolean(material.emissiveTexture), Boolean(weaponShape(id).glow), id);
+    }
+  }
 });
 
 test("each hand holds its own item, mirrored", async () => {

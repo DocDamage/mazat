@@ -135,6 +135,10 @@ export const fantasyTones = [
   [122, "#843641"],
   [123, "#949aad"],
   [124, "#474b59"],
+  // Orc green, tiefling crimson and drake scarlet.
+  [125, "#7fa452"],
+  [126, "#c24a3f"],
+  [127, "#9e2f2c"],
 ].map(([value, color]) => ({ value, color, label: color }));
 
 // Deeper human tones than the numbered library holds.

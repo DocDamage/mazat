@@ -9,8 +9,8 @@
 // Vite dev server.
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, readdirSync, statSync, watch } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { createReadStream, existsSync, readdirSync, statSync, watch } from "node:fs";
+import { extname, isAbsolute, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -237,6 +237,17 @@ watch(fashion, { recursive: true }, (_, name) => {
 });
 
 // ---------------------------------------------------------------- vite -----
+const library = resolve(cwd, "public/library");
+const types = {
+  ".json": "application/json",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".bin": "application/octet-stream",
+  ".vrm": "model/gltf-binary",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+};
 vite = await createServer({
   configFile: false,
   root: cwd,
@@ -254,6 +265,17 @@ vite = await createServer({
     {
       name: "mazat-workshop",
       configureServer(server) {
+        // Vite lists public files once and is not watching the library, so a
+        // garment built after start-up would fall through to index.html.
+        // Serve the library straight from disk, never cached.
+        server.middlewares.use("/library/", (req, res, next) => {
+          const name = decodeURIComponent(req.url.split("?")[0]);
+          const file = resolve(library, "." + name);
+          if (!file.startsWith(library + sep) || !existsSync(file) || !statSync(file).isFile()) return next();
+          res.setHeader("Content-Type", types[extname(file).toLowerCase()] ?? "application/octet-stream");
+          res.setHeader("Cache-Control", "no-store");
+          createReadStream(file).pipe(res);
+        });
         server.middlewares.use("/__workshop/mcp/" + token, async (req, res) => {
           const mcp = tools();
           const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

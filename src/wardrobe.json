@@ -444,5 +444,8 @@
   "Onepiece-bandeau-bikini": ["Bandeau bikini set","Top","Bottoms"],
   "Onepiece-halter-bikini": ["Halter bikini set","Top","Neck strap","Bottoms"],
   "Onepiece-halter-monokini": ["Halter cutout monokini","Suit","Neck strap"],
-  "Onepiece-resort-halter-dress": ["Halter resort dress","Bodice","Skirt","Sash","Neck strap"]
+  "Onepiece-resort-halter-dress": ["Halter resort dress","Bodice","Skirt","Sash","Neck strap"],
+  "Onepiece-hero-regent": ["Regent hero suit"],
+  "Onepiece-hero-vanguard": ["Vanguard hero suit"],
+  "Onepiece-hero-volt": ["Volt hero suit"]
 }

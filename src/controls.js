@@ -5,8 +5,10 @@ import {
   wingDefaults,
   wingPoses,
   wingGroups,
+  weaponGroups,
   traitImage,
 } from "./traits.js";
+import { beastDefaults, hornDefaults, skinEars, tailDefaults } from "./races.js";
 import {
   builds,
   buildLabel,
@@ -120,6 +122,11 @@ export function resetSection(p, initial, tab) {
     Face: [
       "ears",
       "earColors",
+      "horns",
+      "hornColors",
+      "tusks",
+      "beast",
+      "beastColors",
       "facePaint",
       "facialHair",
       "iris",
@@ -129,7 +136,7 @@ export function resetSection(p, initial, tab) {
       "browColor",
     ],
     Hair: ["style", "hair", "locks", "hairTips"],
-    Body: ["tone", "build", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
+    Body: ["tone", "build", "tail", "tailColors", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
     Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
   };
   for (const k of keys[tab])
@@ -510,6 +517,25 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     }
     root.append(row);
     return wingGroups[active];
+  }
+  // The same tabs for either hand, each remembering its own.
+  function weaponTabs(slot) {
+    const names = Object.keys(weaponGroups);
+    const own = names.find((g) => weaponGroups[g].includes(p[slot]));
+    const key = slot + "Group";
+    const active = root.dataset[key] || own || names[0];
+    const row = node("div", "slot-tabs");
+    for (const name of names) {
+      const b = node("button", name === own ? "filled" : "", name);
+      b.setAttribute("aria-pressed", String(name === active));
+      b.onclick = () => {
+        root.dataset[key] = name;
+        panel(root, tab, p, lib, parts, change, upload, tissue);
+      };
+      row.append(b);
+    }
+    root.append(row);
+    return weaponGroups[active];
   }
   function traitPicker(key, ids = Object.keys(traits[key])) {
     const labels = {
@@ -1037,6 +1063,9 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       for (const [key, label] of Object.entries({
         features: "Features",
         ears: "Ears",
+        horns: "Horns",
+        tusks: "Tusks",
+        beast: "Beast head",
         facePaint: "Face paint",
         facialHair: "Facial hair",
       })) {
@@ -1052,7 +1081,11 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       root.append(tabs);
       if (section !== "features") {
         traitPicker(section);
-        if (section === "ears" && enabled(p.ears)) earPalette();
+        if (section === "ears" && enabled(p.ears) && !skinEars.has(p.ears)) earPalette();
+        if (section === "horns" && enabled(p.horns))
+          palette("hornColors", hornDefaults[p.horns], "Horn color", "Custom horn hex color");
+        if (section === "beast" && enabled(p.beast))
+          palette("beastColors", beastDefaults[p.beast], "Muzzle color", "Custom muzzle hex color");
         root.scrollTop = scroll;
         return;
       }
@@ -1234,9 +1267,13 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     }
     if (stock && !lib.importOnly) {
       heading("Held in right hand");
-      traitPicker("weapon");
+      traitPicker("weapon", weaponTabs("weapon"));
       heading("Held in left hand");
-      traitPicker("offhand");
+      traitPicker("offhand", weaponTabs("offhand"));
+      heading("Tail");
+      traitPicker("tail");
+      if (enabled(p.tail))
+        palette("tailColors", tailDefaults[p.tail], "Tail color", "Custom tail hex color");
       heading("Wings");
       traitPicker("wings", wingTabs());
       if (enabled(p.wings)) {

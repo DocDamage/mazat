@@ -1,4 +1,5 @@
 import { enabled, earDefaults } from "./traits.js";
+import { skinEars } from "./races.js";
 import * as T from "three";
 import { encode } from "fast-png";
 const { sqrt, sin, cos, PI, abs, pow, exp } = Math,
@@ -106,7 +107,8 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
     textures.set(k, encode({ data, width: size, height: size, channels: 3 }));
     return k;
   }
-  if (enabled(p.ears)) {
+  // Elf and orc ears are skin, built in races.js.
+  if (enabled(p.ears) && !skinEars.has(p.ears)) {
     // Preserve the painted contrast of each region and the original
     // palette when the corresponding channel has no override.
     const tone = (key) => {
@@ -304,7 +306,8 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
     }
     flush(gold);
   }
-  const kind = p.facialHair;
+  const braided = p.facialHair === "braided";
+  const kind = braided ? "full" : p.facialHair;
   if (!["thick", "handlebar", "medium", "full"].includes(kind)) return;
   const c = rgb((color || "#342427").slice(1));
   const mat = material(
@@ -415,5 +418,46 @@ export function accessories({ doc, wig, accessor, textures, p, rig, color }) {
       sign > 0,
     );
   }
+  // Two plaits hang from the chin of the full beard, each bound near the
+  // tip, with lobes that alternate sides like three crossing strands.
+  if (braided)
+    for (const sign of [-1, 1]) {
+      const path = new T.CatmullRomCurve3(
+        [
+          [0.016, -0.07, 0.05],
+          [0.019, -0.11, 0.066],
+          [0.021, -0.155, 0.084],
+          [0.021, -0.2, 0.097],
+        ].map(([x, y, z]) => point(sign * x, y, z)),
+      );
+      surface(
+        14,
+        60,
+        (u, t) => {
+          const a = tau * u;
+          const lobe = abs(sin(PI * 7 * t + (u > 0.5 ? PI / 2 : 0)));
+          const band = abs(t - 0.82) < 0.035;
+          const r =
+            0.0072 *
+              (band ? 0.82 : 0.72 + 0.34 * lobe) *
+              (t < 0.86 ? 1 : 1.25 - 1.4 * (t - 0.86) ** 0.6 * 1.6) +
+            0.0004;
+          const tangent = path.getTangent(t);
+          const across = V(1, 0, 0).projectOnPlane(tangent).normalize();
+          const out = tangent.clone().cross(across).normalize();
+          return [
+            path
+              .getPoint(t)
+              .addScaledVector(across, max0(r) * cos(a) + sign * 0.0012 * sin(PI * 7 * t))
+              .addScaledVector(out, max0(r) * sin(a)),
+            u,
+            t,
+          ];
+        },
+        false,
+        true,
+      );
+    }
   flush(mat);
 }
+const max0 = (r) => Math.max(0.0004, r);

@@ -198,6 +198,419 @@ const shapes = {
     },
   },
 };
+// More shape kits for the larger arsenal.
+const { PI, sin, cos, max, min } = Math;
+// An axis-aligned block.
+const cube = (mesh, color, [x0, x1], [y0, y1], [z0, z1]) =>
+  loft(mesh, [y0, y1].map((y) => [V(x1, y, z0), V(x1, y, z1), V(x0, y, z1), V(x0, y, z0)]), color);
+// A round section along +X: rows are [x, radius across Z, radius across Y].
+const xround = (mesh, color, y, rows, n = 12, z = 0) =>
+  loft(mesh, rows.map(([x, r, ry = r]) => ring(0, ry, r, n).map((p) => V(x, y - p.x, z + p.z))), color, true);
+// A single-edged blade along +Y: rows are [y, edge x, spine x, thickness]. The edge faces +X.
+const edged = (mesh, color, rows) =>
+  loft(
+    mesh,
+    rows.map(([y, f, b, d]) => {
+      const m = b + (f - b) * 0.38;
+      return [V(f, y, 0), V(m, y, d), V(b, y, 0.75 * d), V(b, y, -0.75 * d), V(m, y, -d)];
+    }),
+    color,
+  );
+// A flat piece lofted along X: rows are [x, bottom y, top y, half thickness].
+const fin = (mesh, color, rows, z = 0) =>
+  loft(mesh, rows.map(([x, y0, y1, d]) => [V(x, y0, z - d), V(x, y0, z + d), V(x, y1, z + d), V(x, y1, z - d)]), color);
+// A ring in the XY plane with a hole along Z.
+function hoop(mesh, color, c, R, r, N = 16, n = 8) {
+  const rings = [];
+  for (let k = 0; k <= N; k++) {
+    const t = (2 * PI * k) / N;
+    const dir = V(cos(t), sin(t), 0);
+    rings.push(
+      Array.from({ length: n }, (_, i) => {
+        const u = (2 * PI * i) / n;
+        return c.clone().addScaledVector(dir, R + r * cos(u)).add(V(0, 0, r * sin(u)));
+      }),
+    );
+  }
+  loft(mesh, rings, color, true);
+}
+// The pistol's stock and trigger, shared by every one-handed gun.
+const gunGrip = (m, color) =>
+  loft(
+    m,
+    [[-0.068, -0.026, 0.012], [-0.062, -0.028, 0.014], [0.03, -0.017, 0.015]].map(([y, x0, x1]) => [
+      V(x1, y, -0.0085),
+      V(x1, y, 0.011),
+      V(x0, y, 0.011),
+      V(x0, y, -0.0085),
+    ]),
+    color,
+  );
+const trigger = (m, frame, accent) => {
+  box(m, accent, [0.034, 0.039], [0.01, 0.03], 0.003);
+  box(m, frame, [0.06, 0.065], [0.001, 0.03], 0.005);
+  box(m, frame, [0.016, 0.065], [-0.003, 0.002], 0.005);
+};
+const gun = (colors, build, glow) => ({
+  grip: "trigger",
+  handle: shapes.pistol.handle,
+  thumb: shapes.pistol.thumb,
+  colors,
+  ...(glow ? { glow } : {}),
+  build,
+});
+// Colour 0 is the blade, 1 the fittings, 2 the grip and 3 its wrap.
+function katana(colors, glow, length = 0.68, short = false) {
+  const k = length / 0.68;
+  return {
+    grip: "hold",
+    handle: [[0, 0, 0.0125]],
+    colors,
+    ...(glow ? { glow } : {}),
+    build(m) {
+      const [lo, hi] = short ? [-0.058, 0.05] : [-0.112, 0.068];
+      round(m, 2, [[lo, 0.0112, 0.0096], [(lo + hi) / 2, 0.0126, 0.0106], [hi, 0.0128, 0.0108]]);
+      for (let y = lo + 0.012; y < hi - 0.006; y += 0.022)
+        round(m, 3, [[y - 0.0035, 0.0134, 0.0113], [y, 0.0137, 0.0116], [y + 0.0035, 0.0134, 0.0113]]);
+      round(m, 1, [[lo - 0.01, 0.006, 0.005], [lo - 0.006, 0.0118, 0.0102], [lo + 0.002, 0.0118, 0.0102]]);
+      const guard = short ? 0.021 : 0.034;
+      round(m, 1, [[hi, guard, guard * 0.88], [hi + 0.008, guard, guard * 0.88]], 16);
+      const y0 = hi + 0.008;
+      edged(m, 1, [[y0, 0.019, -0.014, 0.0068], [y0 + 0.016, 0.018, -0.013, 0.0062]]);
+      const rows = [0, 0.3, 0.6, 0.85, 0.94, 1].map((t) => {
+        const shift = -(short ? 0.006 : 0.048) * k * t * t;
+        const y = y0 + 0.016 + (length - 0.016) * t;
+        if (t === 1) return [y, shift - 0.006, shift - 0.006, 0];
+        if (t > 0.9) return [y, shift + 0.011, shift - 0.008, 0.0028];
+        return [y, shift + 0.016 * (1 - 0.22 * t), shift - 0.012 * (1 - 0.18 * t), 0.0044 * (1 - 0.3 * t)];
+      });
+      edged(m, 0, rows);
+    },
+  };
+}
+function glaive(colors, drake) {
+  return {
+    grip: "hold",
+    handle: [[0, 0, 0.0112]],
+    colors,
+    build(m) {
+      round(m, 0, [[-0.55, 0.0105], [0.78, 0.0115]], 10);
+      for (const y of [-0.06, -0.02, 0.02, 0.06]) round(m, 3, [[y - 0.012, 0.0122], [y + 0.012, 0.0122]], 10);
+      round(m, 2, [[-0.59, 0.0], [-0.575, 0.0135], [-0.55, 0.0135]], 10);
+      round(m, 2, [[0.75, 0.0145], [0.762, 0.017], [0.79, 0.017], [0.8, 0.0135]], 10);
+      const wide = drake ? 0.056 : 0.042;
+      edged(
+        m,
+        1,
+        [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1].map((t) => {
+          const shift = -0.06 * t * t,
+            y = 0.8 + 0.46 * t;
+          if (t === 1) return [y, shift - 0.004, shift - 0.004, 0];
+          return [y, shift + 0.008 + wide * sin(PI * min(1, 0.2 + t * 0.95)), shift - 0.012, 0.0045 * (1 - 0.4 * t)];
+        }),
+      );
+      // A hook off the back of the blade.
+      fin(m, drake ? 4 : 2, [[-0.01, 0.84, 0.875, 0.0035], [-0.045, 0.856, 0.872, 0.002], [-0.065, 0.868, 0.871, 0.0004]]);
+      if (drake) {
+        // Spines down the back, and a fang guard over the collar.
+        for (let i = 0; i < 4; i++) {
+          const t = 0.2 + 0.18 * i,
+            y = 0.8 + 0.46 * t;
+          fin(m, 4, [[-0.011 - 0.06 * t * t, y, y + 0.034, 0.003], [-0.036 - 0.06 * t * t, y + 0.025, y + 0.032, 0.0005]]);
+        }
+        for (const s of [1, -1])
+          fin(m, 3, [[0, 0.77, 0.8, 0.004], [0.03 * s, 0.775, 0.79, 0.003], [0.048 * s, 0.79, 0.792, 0.0005]]);
+      } else round(m, 4, [[0.795, 0.0172], [0.803, 0.0172]], 10);
+    },
+  };
+}
+
+Object.assign(shapes, {
+  katana: katana(["#dfe5ee", "#c9ced6", "#1f1d24", "#e8e3d8"]),
+  "plasma-katana": katana(["#5fe8ff", "#3b4049", "#15161a", "#2a6f8a"], [0]),
+  "energy-katana": katana(["#c27bff", "#2a2240", "#17141f", "#7a46c8"], [0]),
+  tanto: katana(["#dfe5ee", "#2a2240", "#17141f", "#7a46c8"], null, 0.19, true),
+  kunai: {
+    grip: "hold",
+    handle: [[0, 0, 0.0085]],
+    colors: ["#3a3e46", "#8b939f", "#2a2420", "#c9a24a"],
+    build(m) {
+      round(m, 2, [[-0.05, 0.0085], [0.04, 0.0085]], 10);
+      for (let y = -0.044; y < 0.04; y += 0.014) round(m, 2, [[y, 0.0094], [y + 0.006, 0.0094]], 10);
+      hoop(m, 0, V(0, -0.07, 0), 0.0155, 0.0032);
+      round(m, 0, [[-0.058, 0.0045], [-0.05, 0.0062]], 8);
+      round(m, 0, [[0.04, 0.009], [0.046, 0.0115], [0.052, 0.009]], 10);
+      blade(m, 1, [[0.05, 0.009, 0.0042], [0.1, 0.022, 0.0046], [0.15, 0.016, 0.0036], [0.208, 0, 0]]);
+    },
+  },
+  "hunting-knife": {
+    grip: "hold",
+    handle: [[0, 0, 0.0118]],
+    colors: ["#c9ced6", "#5a3622", "#c9a24a", "#2b2522"],
+    build(m) {
+      round(m, 1, [[-0.056, 0.0108, 0.0088], [-0.03, 0.0126, 0.0099], [0.02, 0.0121, 0.0095], [0.046, 0.0114, 0.009]]);
+      round(m, 3, [[-0.058, 0.0112, 0.009], [-0.054, 0.0112, 0.009]]);
+      round(m, 2, [[-0.07, 0.006, 0.005], [-0.066, 0.0118, 0.0094], [-0.058, 0.0114, 0.009]]);
+      cube(m, 2, [-0.02, 0.028], [0.046, 0.055], [-0.0075, 0.0075]);
+      edged(m, 0, [
+        [0.055, 0.017, -0.011, 0.0036],
+        [0.12, 0.019, -0.012, 0.0036],
+        [0.19, 0.017, -0.01, 0.003],
+        [0.228, 0.012, -0.001, 0.0022],
+        [0.258, 0.004, 0.004, 0],
+      ]);
+    },
+  },
+  cleaver: {
+    grip: "hold",
+    handle: [[0, 0, 0.0125]],
+    colors: ["#8a929e", "#2f3238", "#ff7a2f", "#4b4f57", "#c8ced8"],
+    glow: [2],
+    build(m) {
+      round(m, 1, [[-0.066, 0.0118], [0.062, 0.0128]], 10);
+      for (const y of [-0.04, -0.01, 0.02, 0.05]) round(m, 3, [[y - 0.004, 0.0136], [y + 0.004, 0.0136]], 10);
+      round(m, 3, [[-0.08, 0.006], [-0.074, 0.0135], [-0.066, 0.0135]], 10);
+      const rows = [[0.062, 0.078, -0.026], [0.36, 0.094, -0.026], [0.43, 0.094, 0.03]];
+      loft(
+        m,
+        rows.map(([y, f, b]) => [V(f, y, 0), V(f - 0.014, y, 0.0042), V(b, y, 0.0042), V(b, y, -0.0042), V(f - 0.014, y, -0.0042)]),
+        0,
+      );
+      loft(m, rows.map(([y, f]) => [V(f + 0.004, y, 0), V(f - 0.005, y, 0.0016), V(f - 0.005, y, -0.0016)]), 2);
+      cube(m, 3, [-0.032, -0.016], [0.062, 0.37], [-0.0062, 0.0062]);
+      cube(m, 4, [-0.012, 0.03], [0.07, 0.092], [-0.0052, 0.0052]);
+    },
+  },
+  greatsword: {
+    grip: "hold",
+    handle: [[0, 0, 0.0132]],
+    colors: ["#b9c1cc", "#2b2d33", "#a06bff", "#4a3a52", "#7a808c"],
+    glow: [2],
+    build(m) {
+      round(m, 3, [[-0.17, 0.0122], [0.07, 0.0136]], 10);
+      for (let y = -0.15; y < 0.06; y += 0.03) round(m, 1, [[y, 0.0142], [y + 0.006, 0.0142]], 10);
+      round(m, 1, [[-0.19, 0.008], [-0.183, 0.021], [-0.17, 0.018]], 10);
+      loft(
+        m,
+        [[-0.125, 0.007, 0.009], [-0.06, 0.009, 0.011], [0, 0.015, 0.015], [0.06, 0.009, 0.011], [0.125, 0.007, 0.009]].map(([x, h, d]) => {
+          const y = 0.082 + 0.9 * x * x;
+          return [V(x, y - h, d), V(x, y - h, -d), V(x, y + h, -d), V(x, y + h, d)];
+        }),
+        1,
+      );
+      // Saw teeth up both edges, then a long point.
+      const rows = [];
+      for (let i = 0; i <= 44; i++) {
+        const t = i / 44,
+          y = 0.095 + 0.86 * t;
+        const tooth = t < 0.82 && i % 2 ? 0.009 : 0;
+        const w = t > 0.88 ? 0.034 * ((1 - t) / 0.12) : 0.038 * (1 - 0.12 * t) + tooth;
+        rows.push([y, w, t > 0.97 ? 0.002 : 0.0066]);
+      }
+      blade(m, 0, rows);
+      cube(m, 2, [-0.0065, 0.0065], [0.12, 0.8], [0.0052, 0.0074]);
+      cube(m, 2, [-0.0065, 0.0065], [0.12, 0.8], [-0.0074, -0.0052]);
+    },
+  },
+  glaive: glaive(["#2c2a33", "#d3d9e2", "#8c94a3", "#9c2f3d", "#c9a24a"]),
+  "drake-glaive": glaive(["#1d1316", "#d9c59b", "#5c1f26", "#a8322f", "#e3c28f"], true),
+  battleaxe: {
+    grip: "hold",
+    handle: [[0, 0, 0.012]],
+    colors: ["#5a3a22", "#aeb6c2", "#3a3d44", "#c9a24a"],
+    build(m) {
+      round(m, 0, [[-0.2, 0.0115], [0, 0.012], [0.43, 0.0125]], 10);
+      for (const y of [-0.08, 0.08, 0.3]) round(m, 2, [[y - 0.008, 0.0135], [y + 0.008, 0.0135]], 10);
+      round(m, 2, [[-0.235, 0], [-0.215, 0.0145], [-0.2, 0.0145]], 8);
+      for (const s of [1, -1])
+        fin(m, 1, [
+          [0.014 * s, 0.36, 0.42, 0.009],
+          [0.05 * s, 0.345, 0.435, 0.0065],
+          [0.1 * s, 0.3, 0.47, 0.004],
+          [0.132 * s, 0.268, 0.502, 0.0014],
+          [0.14 * s, 0.276, 0.494, 0.0003],
+        ]);
+      cube(m, 2, [-0.02, 0.02], [0.35, 0.43], [-0.016, 0.016]);
+      cube(m, 3, [-0.021, 0.021], [0.384, 0.396], [-0.0168, 0.0168]);
+      round(m, 2, [[0.43, 0.012], [0.5, 0]], 6);
+    },
+  },
+  baton: {
+    grip: "hold",
+    handle: [[0, 0, 0.0135]],
+    colors: ["#22252b", "#6f7889", "#4fc3ff", "#e8ecf2"],
+    glow: [2],
+    build(m) {
+      round(m, 0, [[-0.075, 0.012], [-0.068, 0.0135], [0.06, 0.0135], [0.07, 0.012]], 12);
+      for (let y = -0.05; y < 0.06; y += 0.025) round(m, 1, [[y - 0.002, 0.0142], [y + 0.002, 0.0142]], 12);
+      round(m, 1, [[-0.086, 0.006], [-0.081, 0.0132], [-0.072, 0.0132]], 12);
+      round(m, 1, [[0.07, 0.016], [0.082, 0.016]], 12);
+      round(m, 1, [[0.082, 0.0086], [0.42, 0.0086]], 10);
+      for (const y of [0.18, 0.26, 0.34]) round(m, 2, [[y, 0.0099], [y + 0.012, 0.0099]], 10);
+      round(m, 3, [[0.42, 0.0106], [0.44, 0.0106], [0.448, 0.006]], 10);
+      for (const s of [1, -1]) cube(m, 2, s > 0 ? [0.003, 0.0075] : [-0.0075, -0.003], [0.44, 0.466], [-0.002, 0.002]);
+    },
+  },
+  stake: {
+    grip: "hold",
+    handle: [[0, 0, 0.013]],
+    colors: ["#8a5a33", "#cfd6e0", "#4a2f1c", "#b07a48"],
+    build(m) {
+      round(m, 0, [[-0.098, 0.0105], [-0.09, 0.0135], [0.06, 0.0128], [0.16, 0.0082], [0.235, 0]], 8);
+      for (const y of [-0.06, -0.03, 0, 0.03]) round(m, 2, [[y - 0.006, 0.0138], [y + 0.006, 0.0138]], 8);
+      round(m, 1, [[0.062, 0.0134], [0.072, 0.0131]], 8);
+      round(m, 1, [[-0.108, 0.006], [-0.103, 0.0138], [-0.094, 0.0138]], 8);
+    },
+  },
+  shuriken: {
+    grip: "hold",
+    handle: [[0, 0, 0.0065]],
+    colors: ["#4a4f59", "#9aa3b0", "#2a2c31"],
+    build(m) {
+      // Pinched by its lowest point, which tucks into the top of the fist.
+      const star = (s, z) =>
+        Array.from({ length: 8 }, (_, i) => {
+          const a = (PI * i) / 4,
+            r = (i % 2 ? 0.012 : 0.05) * s;
+          return V(r * sin(a), 0.066 + r * cos(a), z);
+        });
+      loft(m, [star(0.25, 0.0055), star(1, 0.0012), star(1, -0.0012), star(0.25, -0.0055)], 1);
+      const hub = (z) => Array.from({ length: 12 }, (_, i) => V(0.012 * cos((PI * i) / 6), 0.066 + 0.012 * sin((PI * i) / 6), z));
+      loft(m, [hub(0.0065), hub(-0.0065)], 0);
+    },
+  },
+  "burst-pistol": gun(
+    ["#25262d", "#4a4f5c", "#16161a", "#c8ced8", "#e0313f"],
+    (m) => {
+      gunGrip(m, 2);
+      box(m, 1, [-0.03, 0.12], [0.028, 0.046], 0.0115);
+      cube(m, 0, [-0.04, 0.148], [0.044, 0.074], [-0.014, 0.014]);
+      cube(m, 0, [0.148, 0.17], [0.048, 0.07], [-0.011, 0.011]);
+      xround(m, 3, 0.058, [[0.168, 0.0066], [0.18, 0.0066]], 10);
+      for (const z of [[0.0136, 0.0152], [-0.0152, -0.0136]]) cube(m, 4, [-0.02, 0.13], [0.056, 0.061], z);
+      box(m, 0, [-0.036, -0.026], [0.074, 0.08], 0.006);
+      cube(m, 1, [0.07, 0.12], [0.02, 0.029], [-0.008, 0.008]);
+      trigger(m, 1, 4);
+    },
+    [4],
+  ),
+  revolver: gun(["#2b2d33", "#8a919e", "#5a3622", "#c9a24a"], (m) => {
+    gunGrip(m, 2);
+    cube(m, 0, [-0.03, 0.055], [0.028, 0.068], [-0.011, 0.011]);
+    xround(m, 1, 0.052, [[0.002, 0.0172], [0.006, 0.0192], [0.044, 0.0192], [0.048, 0.0172]], 8);
+    xround(m, 0, 0.06, [[0.048, 0.0086], [0.2, 0.0086]], 10);
+    cube(m, 0, [0.05, 0.2], [0.065, 0.072], [-0.0042, 0.0042]);
+    cube(m, 0, [0.19, 0.198], [0.071, 0.079], [-0.0022, 0.0022]);
+    xround(m, 1, 0.045, [[0.05, 0.0036], [0.16, 0.0036]], 6);
+    cube(m, 0, [-0.044, -0.028], [0.06, 0.079], [-0.0042, 0.0042]);
+    trigger(m, 0, 3);
+  }),
+  smg: gun(["#2a2b30", "#55585f", "#1a1a1d", "#b08a4a", "#c43b3b"], (m) => {
+    gunGrip(m, 2);
+    cube(m, 0, [-0.09, 0.15], [0.03, 0.074], [-0.013, 0.013]);
+    cube(m, 1, [-0.06, 0.12], [0.074, 0.081], [-0.006, 0.006]);
+    xround(m, 1, 0.052, [[0.15, 0.014], [0.21, 0.014]], 10);
+    xround(m, 0, 0.052, [[0.21, 0.0092], [0.236, 0.0092]], 8);
+    cube(m, 2, [0.072, 0.096], [-0.076, 0.03], [-0.009, 0.009]);
+    for (const z of [[0.008, 0.012], [-0.012, -0.008]]) cube(m, 1, [-0.2, -0.09], [0.034, 0.041], z);
+    cube(m, 2, [-0.212, -0.198], [0.004, 0.064], [-0.014, 0.014]);
+    cube(m, 4, [0.02, 0.06], [0.058, 0.068], [0.0128, 0.0142]);
+    trigger(m, 1, 1);
+  }),
+  "rail-rifle": gun(
+    ["#5d6470", "#e0b52c", "#2a2d33", "#9aa3b0", "#5fd2ff", "#1b1d21"],
+    (m) => {
+      gunGrip(m, 2);
+      cube(m, 0, [-0.26, 0.2], [0.036, 0.09], [-0.018, 0.018]);
+      cube(m, 2, [-0.3, -0.26], [0.004, 0.1], [-0.019, 0.019]);
+      for (const z of [[0.0178, 0.0194], [-0.0194, -0.0178]]) cube(m, 1, [-0.2, -0.05], [0.052, 0.076], z);
+      cube(m, 3, [0.2, 0.62], [0.04, 0.052], [-0.012, 0.012]);
+      cube(m, 3, [0.2, 0.62], [0.078, 0.09], [-0.012, 0.012]);
+      for (let x = 0.24; x < 0.6; x += 0.06) cube(m, 4, [x, x + 0.02], [0.052, 0.078], [-0.0085, 0.0085]);
+      cube(m, 0, [0.6, 0.64], [0.036, 0.094], [-0.016, 0.016]);
+      xround(m, 5, 0.112, [[0, 0.014], [0.012, 0.012], [0.12, 0.012], [0.135, 0.015]], 10);
+      for (const x of [0.03, 0.1]) cube(m, 5, [x, x + 0.01], [0.09, 0.104], [-0.004, 0.004]);
+      cube(m, 1, [-0.13, -0.06], [0.09, 0.11], [-0.012, 0.012]);
+      trigger(m, 3, 1);
+    },
+    [4],
+  ),
+  blunderbuss: gun(["#6b3f22", "#c79a45", "#24160d", "#d8c39a", "#cfd6e0"], (m) => {
+    gunGrip(m, 0);
+    loft(
+      m,
+      [[-0.02, 0.022, 0.07, 0.013], [-0.17, 0.0, 0.075, 0.015], [-0.3, -0.02, 0.082, 0.017]].map(([x, y0, y1, z]) => [
+        V(x, y0, -z),
+        V(x, y0, z),
+        V(x, y1, z),
+        V(x, y1, -z),
+      ]),
+      0,
+    );
+    cube(m, 1, [-0.03, 0.04], [0.044, 0.07], [-0.0136, 0.0136]);
+    cube(m, 2, [-0.04, -0.026], [0.066, 0.086], [-0.004, 0.004]);
+    cube(m, 0, [0.04, 0.22], [0.04, 0.054], [-0.012, 0.012]);
+    xround(m, 1, 0.064, [[0, 0.014], [0.25, 0.013], [0.35, 0.018], [0.405, 0.03], [0.42, 0.036], [0.43, 0.034]], 12);
+    xround(m, 2, 0.064, [[0.429, 0.029], [0.4315, 0.029]], 12);
+    for (const x of [0.1, 0.2]) xround(m, 1, 0.064, [[x, 0.0158], [x + 0.01, 0.0158]], 12);
+    for (const [dy, z] of [[0.013, 0], [-0.008, 0.011], [-0.008, -0.011]]) {
+      xround(m, 3, 0.064 + dy, [[0.4, 0.0062], [0.455, 0.0055]], 6, z);
+      xround(m, 4, 0.064 + dy, [[0.455, 0.0058], [0.49, 0]], 6, z);
+    }
+    trigger(m, 1, 1);
+  }),
+  // A katar frame: the fist closes on a bar and three blades jut past the knuckles.
+  claws: {
+    grip: "hold",
+    handle: [[0, 0, 0.011]],
+    colors: ["#3d4049", "#c8ced8", "#2a2420", "#8b939f"],
+    build(m) {
+      round(m, 2, [[-0.062, 0.011], [0, 0.011], [0.062, 0.011]], 10);
+      for (const y of [[0.05, 0.062], [-0.062, -0.05]]) cube(m, 0, [-0.1, 0.045], y, [-0.008, 0.008]);
+      cube(m, 0, [0.03, 0.046], [-0.062, 0.062], [-0.011, 0.011]);
+      for (const y of [-0.034, 0, 0.034])
+        loft(
+          m,
+          [[0.046, 0.011, 0.0032], [0.1, 0.009, 0.0026], [0.15, 0.005, 0.0018], [0.182, 0, 0]].map(([x, h, w]) => {
+            const t = (x - 0.046) / 0.136,
+              zc = -0.032 * t * t;
+            return [V(x, y + w, zc), V(x, y, zc + h), V(x, y - w, zc), V(x, y, zc - h)];
+          }),
+          1,
+        );
+    },
+  },
+  // Strapped along the forearm like the shield, with a stake past the fist.
+  "stake-gauntlet": {
+    grip: "hold",
+    handle: [[0, 0, 0.0105]],
+    colors: ["#2a2b31", "#8a1f24", "#cfd6e0", "#8a5a33", "#5a5f6b"],
+    build(m) {
+      round(m, 4, [[-0.056, 0.0105], [0, 0.0105], [0.056, 0.0105]], 10);
+      for (const y of [-0.05, 0.05]) cube(m, 0, [-0.008, 0.008], [y - 0.005, y + 0.005], [0, 0.05]);
+      xround(m, 0, 0, [[-0.24, 0.018], [-0.2, 0.024], [0.04, 0.024], [0.05, 0.02]], 8, 0.062);
+      for (const x of [-0.15, -0.03]) xround(m, 1, 0, [[x, 0.0248], [x + 0.02, 0.0248]], 8, 0.062);
+      xround(m, 3, 0, [[0.04, 0.009], [0.13, 0.008]], 8, 0.062);
+      xround(m, 2, 0, [[0.13, 0.0092], [0.178, 0]], 8, 0.062);
+    },
+  },
+  // An armoured shell that closes over the whole fist, with a forearm cuff.
+  "exo-gauntlet": {
+    grip: "hold",
+    handle: [[0, 0, 0.0105]],
+    colors: ["#e07a1f", "#4a4f45", "#2b2d31", "#c9ced6", "#ffcf4a"],
+    glow: [4],
+    build(m) {
+      round(m, 2, [[-0.045, 0.0105], [0, 0.0105], [0.045, 0.0105]], 10);
+      xround(m, 0, 0, [[-0.08, 0.044, 0.05], [-0.06, 0.049, 0.057], [0.03, 0.05, 0.059], [0.058, 0.042, 0.051], [0.068, 0.031, 0.04]], 8, 0.004);
+      for (const y of [-0.036, -0.012, 0.012, 0.036]) cube(m, 2, [0.058, 0.072], [y - 0.009, y + 0.009], [-0.006, 0.028]);
+      xround(m, 1, 0, [[-0.078, 0.046, 0.053], [-0.25, 0.051, 0.059]], 8, 0.004);
+      for (const y of [0.042, -0.042]) xround(m, 3, y, [[-0.24, 0.0065], [-0.06, 0.0065]], 6, 0.054);
+      cube(m, 4, [-0.2, -0.12], [-0.012, 0.012], [0.052, 0.0585]);
+    },
+  },
+});
+
 export function weaponMesh(id) {
   const mesh = { pos: [], normal: [], uv: [], index: [] };
   shapes[id].build(mesh);
@@ -231,6 +644,11 @@ function paint(colors, gray) {
   }
   return encode({ width: 8, height: 8, channels: 3, data });
 }
+
+// The colour strip for the emissive map: glowing colours, black elsewhere.
+export const glowColors = (shape) =>
+  Array.from({ length: 8 }, (_, i) => (shape.glow?.includes(i) ? shape.colors[i] : "#000000"));
+export const weaponShape = (id) => shapes[id];
 
 const clipName = (side) => "Weapon Grip " + (side === "left" ? "Left" : "Right");
 export const heldNodes = (doc) =>
@@ -419,15 +837,24 @@ function addWeapon(bytes, p, side, id) {
     attributes.COLOR_0 = accessor(new Uint8Array(4 * count).fill(255), "VEC4", 5121, {
       normalized: true,
     });
-  const bufferView = view(paint(shape.colors, ["Manga", "Noir", "Clay"].includes(p.shading?.preset)));
-  const source = (doc.images ??= []).push({ mimeType: "image/png", bufferView }) - 1;
+  const gray = ["Manga", "Noir", "Clay"].includes(p.shading?.preset);
   const sampler =
     (doc.samplers ??= []).push({ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }) - 1;
-  const texture = (doc.textures ??= []).push({ sampler, source }) - 1;
+  const image = (png) => {
+    const source = (doc.images ??= []).push({ mimeType: "image/png", bufferView: view(png) }) - 1;
+    return (doc.textures ??= []).push({ sampler, source }) - 1;
+  };
+  const texture = image(paint(shape.colors, gray));
+  // Plasma edges, coils and lights glow through the toon shading.
+  const glow = shape.glow && {
+    emissiveTexture: { index: image(paint(glowColors(shape), gray)) },
+    emissiveFactor: [1, 1, 1],
+  };
   const material =
     doc.materials.push({
       name: "Mazat · " + label,
       extras: { mazatWeapon: id },
+      ...glow,
       doubleSided: true,
       alphaMode: "OPAQUE",
       pbrMetallicRoughness: {

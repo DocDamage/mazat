@@ -29,7 +29,41 @@ export const wingModes = {
   glide: "Glide",
 };
 // Either hand can hold any of these. weapon is the right hand, offhand the left.
-const held = { sword: "Sword", wand: "Wand", pistol: "Pistol", shield: "Shield" };
+const held = {
+  sword: "Sword",
+  wand: "Wand",
+  pistol: "Pistol",
+  shield: "Shield",
+  katana: "Silver katana",
+  "plasma-katana": "Plasma katana",
+  "energy-katana": "Energy katana",
+  tanto: "Tanto",
+  kunai: "Kunai",
+  "hunting-knife": "Hunting knife",
+  cleaver: "Vibro-cleaver",
+  greatsword: "UV greatsword",
+  glaive: "Silver glaive",
+  "drake-glaive": "Drake glaive",
+  battleaxe: "Battleaxe",
+  baton: "Shock baton",
+  stake: "Wooden stake",
+  "burst-pistol": "Burst pistol",
+  revolver: "Revolver",
+  smg: "SMG",
+  "rail-rifle": "Rail rifle",
+  blunderbuss: "Stake blunderbuss",
+  shuriken: "Shuriken",
+  claws: "Claw gauntlet",
+  "stake-gauntlet": "Stake gauntlet",
+  "exo-gauntlet": "Exo gauntlet",
+};
+// Picker tabs for the held items, in display order.
+export const weaponGroups = {
+  Blades: ["sword", "katana", "plasma-katana", "energy-katana", "tanto", "kunai", "hunting-knife", "cleaver", "greatsword"],
+  Polearms: ["glaive", "drake-glaive", "battleaxe", "baton", "stake", "wand"],
+  Guns: ["pistol", "burst-pistol", "revolver", "smg", "rail-rifle", "blunderbuss"],
+  Gear: ["shield", "shuriken", "claws", "stake-gauntlet", "exo-gauntlet"],
+};
 export const heldSlots = { right: "weapon", left: "offhand" };
 export const traitImage = (key, value) =>
   "pieces/" + (key === "offhand" ? "weapon" : key) + "-" + value + ".webp";
@@ -40,6 +74,27 @@ export const traits = {
     dog: "Dog",
     cat: "Cat",
     horse: "Horse",
+    elf: "Elf",
+    orc: "Orc",
+  },
+  horns: {
+    ram: "Ram",
+    demon: "Demon",
+    dragon: "Dragon",
+    oni: "Oni",
+  },
+  tusks: {
+    small: "Small tusks",
+    large: "Large tusks",
+  },
+  beast: {
+    wolf: "Wolf",
+    dragon: "Dragon",
+  },
+  tail: {
+    devil: "Devil",
+    dragon: "Dragon",
+    wolf: "Wolf",
   },
   facePaint: {
     fawn: "Fawn",
@@ -60,6 +115,7 @@ export const traits = {
     stubble: "Stubble",
     medium: "Trimmed beard",
     full: "Full beard",
+    braided: "Braided beard",
   },
   earrings: {
     stud: "Gold studs",
@@ -111,6 +167,20 @@ export function validateTraits(p) {
       ))
   )
     throw Error("Invalid wing colors");
+  for (const key of ["hornColors", "tailColors", "beastColors"])
+    if (
+      p[key] !== undefined &&
+      (!p[key] ||
+        typeof p[key] !== "object" ||
+        Array.isArray(p[key]) ||
+        Object.entries(p[key]).some(
+          ([k, v]) =>
+            !["primary", "secondary"].includes(k) ||
+            typeof v !== "string" ||
+            !/^#[\da-f]{6}$/i.test(v),
+        ))
+    )
+      throw Error("Invalid " + key.replace("Colors", "") + " colors");
   if (p.wingPose !== undefined && !Object.hasOwn(wingPoses, p.wingPose))
     throw Error("Unknown wing pose");
   if (

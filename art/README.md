@@ -105,6 +105,14 @@ part. The shared pieces are in `fashion/kit.mjs`: the bodies and their landmarks
 `pantsShell` for cutting tops and trousers from the skin, necklines, and extra parts such as
 `campCollar`, `tubeSkirt`, `band` and `loweredHood`.
 
+Hero bodysuits come from `fashion/suit.mjs`. `bodysuit()` cuts a skin-tight shell from the neck to
+the wrists and ankles (or shorter), and a design is a list of layers, each a shape and the dye zone
+it paints: panels such as `sides`, `gloves`, `boots`, `belt`, `yoke`, `chevron` and `sash`, and
+emblems (`star`, `bolt`, `diamond`, `delta`, `wings`, `hexagon`, `disc`, `ring`) placed on the chest
+or back with `emblem()`. A layer with `pipe` lays accent trim along its edge, which glows under the
+Energy look. A garment's `zones` export gives the three dye zones default colours. See
+`garments/Onepiece-hero-*.mjs`.
+
 One command builds garments and does every step after:
 
 ```powershell

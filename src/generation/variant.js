@@ -80,7 +80,8 @@ function body(p, next, lib) {
   const tones = [...lib.skins.map((_, i) => i + 1), ...deepTones.map((t) => t.value)];
   p.tone = pick(next, tones);
   if (!usesSculpt(p.build)) return;
-  const names = Object.keys(physiques[kind]);
+  // Dwarf reshapes the whole figure, so it is chosen, never rolled.
+  const names = Object.keys(physiques[kind]).filter((k) => k !== "Dwarf");
   const preset = pick(next, names),
     other = pick(next, names);
   const blended = blendValues(

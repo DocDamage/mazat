@@ -190,7 +190,7 @@ for (const d of designs) {
   const maskFile = sha16(skin) + ".png";
   await put("pieces/" + maskFile, skin);
   row.mask = [maskFile];
-  rows.push({ row, names: d.names, tints: d.tints });
+  rows.push({ row, names: d.names, tints: d.tints, zones: d.zones });
   report.push(`${d.id} built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 
@@ -248,7 +248,12 @@ if (previewAt < 0) {
   await keep(namesUrl, names, setLines(names, "{", "\n}", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: ${JSON.stringify(r.names)}`])));
   const codeUrl = new URL("src/wardrobe.js", root);
   const code = await readFile(codeUrl, "utf8");
-  await keep(codeUrl, code, setLines(code, "const palettes = {", "\n};", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: [${r.tints.map((t) => JSON.stringify(t)).join(", ")}]`])));
+  const list = (names) => `[${names.map((t) => JSON.stringify(t)).join(", ")}]`;
+  let wardrobe = setLines(code, "const palettes = {", "\n};", rows.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: ${list(r.tints)}`]));
+  // Garments with `zones` give their dye zones default colours.
+  const zoned = rows.filter((r) => r.zones);
+  if (zoned.length) wardrobe = setLines(wardrobe, "const zonePalettes = {", "\n};", zoned.map((r) => [r.row.id, `  ${JSON.stringify(r.row.id)}: ${list(r.zones)}`]));
+  await keep(codeUrl, code, wardrobe);
 } else {
   await put("rows.json", JSON.stringify(rows, null, 1));
   // Built vertex positions, for checking shapes without Blender.

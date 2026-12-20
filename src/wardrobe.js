@@ -510,16 +510,29 @@ const palettes = {
   "Onepiece-halter-bikini": ["Poppy", "Poppy", "Poppy"],
   "Onepiece-halter-monokini": ["Midnight", "Midnight"],
   "Onepiece-resort-halter-dress": ["Salmon", "Salmon", "Ivory", "Salmon"],
+  "Onepiece-hero-regent": [],
+  "Onepiece-hero-vanguard": [],
+  "Onepiece-hero-volt": [],
+};
+// Default colours of a garment's dye zones: primary, secondary, tertiary.
+const zonePalettes = {
+  "Onepiece-hero-regent": ["Grape", "Honey", "Ivory"],
+  "Onepiece-hero-vanguard": ["Navy", "Scarlet", "Honey"],
+  "Onepiece-hero-volt": ["Ink", "Cobalt", "Aqua"],
 };
 export function defaultTints(row) {
   if (!row) return {};
   const [type, number] = row.id.split("-Initial_");
   const palette = palettes[row.id] ?? [finishesByCut[type]?.[number]];
-  return Object.fromEntries(
-    surfaces(row).flatMap(({ key }, i) =>
+  const zones = zonePalettes[row.id] ?? [];
+  return Object.fromEntries([
+    ...surfaces(row).flatMap(({ key }, i) =>
       palette[i] ? [[key, fabrics[palette[i]]]] : [],
     ),
-  );
+    ...(row.dyes ?? []).flatMap(({ key }, i) =>
+      zones[i] ? [[key, fabrics[zones[i]]]] : [],
+    ),
+  ]);
 }
 export function tintAll(p, row, materials, value) {
   for (const key of materialKeys(row)) delete p.tints[key];
