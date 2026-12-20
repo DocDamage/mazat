@@ -39,7 +39,7 @@ export const beastDefaults = {
 const defaults = { hornColors: hornDefaults, tailColors: tailDefaults, beastColors: beastDefaults };
 export const raceColors = (p, key, style) => ({ ...defaults[key][style], ...p[key] });
 
-function toonMaterial(doc, textures, name, shade, outline, paint, size = 64) {
+export function toonMaterial(doc, textures, name, shade, outline, paint, size = 64) {
   const m = {
     name: "Mazat · " + name,
     extras: { ornament: true },
@@ -80,7 +80,7 @@ function toonMaterial(doc, textures, name, shade, outline, paint, size = 64) {
 }
 
 // Grow one primitive at a time from parametric patches.
-function builder(accessor) {
+export function builder(accessor) {
   let P = [],
     U = [],
     I = [],

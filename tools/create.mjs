@@ -1,5 +1,6 @@
 import { traits, wingDefaults, wingPoses } from "../src/traits.js";
 import { beastDefaults, hornDefaults, tailDefaults } from "../src/races.js";
+import { facewearDefaults, headwearDefaults } from "../src/headwear.js";
 import {
   builds,
   physiques,
@@ -137,12 +138,14 @@ export async function availableOptions() {
     hornColors: hornDefaults,
     tailColors: tailDefaults,
     beastColors: beastDefaults,
+    headwearColors: headwearDefaults,
+    facewearColors: facewearDefaults,
     hair: hairColors(lib.hair).map((h) => h.label),
     brows,
     irises,
     features,
     usage:
-      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones, deepSkinTones or fantasySkinTones, hair label, iris name, brow number, browColor (#RRGGBB or hair to follow hair color), eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB. With wings, wingColors accepts primary, secondary and tertiary (accent) as #RRGGBB over that style's palette, and wingPose sets the rest pose saved in the VRM (open or folded). Fantasy races: ears elf or orc are skin and follow the tone; horns (ram, demon, dragon, oni) take hornColors primary (base) and secondary (tip); tusks small or large; tail (devil, dragon, wolf) hangs on its own spring bones and takes tailColors primary and secondary; beast (wolf, dragon) adds a muzzle in the skin tone with beastColors primary (nose or spikes) and secondary (lower jaw); facialHair braided adds two plaits; sculpt.preset Dwarf shortens the limbs and neck. The VRM also carries Folded, Open, Flap and Glide wing animations. weapon (right hand) and offhand (left hand) each hold one item (blades: sword, katana, plasma-katana, energy-katana, tanto, kunai, hunting-knife, cleaver, greatsword; polearms: glaive, drake-glaive, battleaxe, baton, stake, wand; guns: pistol, burst-pistol, revolver, smg, rail-rifle, blunderbuss; gear: shield, shuriken, claws, stake-gauntlet, exo-gauntlet) on a Weapon_R or Weapon_L socket bone, with Weapon Grip Right and Weapon Grip Left finger animations.",
+      "To edit your own model, supply inputVrm with a VRM 1.0 file path instead of a starter. Set template to a template id and override individual fields. Set body to Female or Male for a plain starter. Templates and starters default to Sculpt (Anime). Set build to PS2 for faceted geometry and retro lighting. Set build to Chibi for compact proportions and mobile VRM export. All share the wardrobe. Use rig IDs for base and style (hair mesh). Choose clothing with wear and list_pieces. Use Onepiece for a dress or costume. Use a tone number from skinTones, deepSkinTones or fantasySkinTones, hair label, iris name, brow number, browColor (#RRGGBB or hair to follow hair color), eyeColor and lip hex and values from -100 to 100. tints maps material keys to hex. With ears, earColors accepts primary (fur), secondary (inner ear) and tertiary (tuft) as #RRGGBB. With wings, wingColors accepts primary, secondary and tertiary (accent) as #RRGGBB over that style's palette, and wingPose sets the rest pose saved in the VRM (open or folded). Fantasy races: ears elf or orc are skin and follow the tone; horns (ram, demon, dragon, oni) take hornColors primary (base) and secondary (tip); tusks small or large; tail (devil, dragon, wolf) hangs on its own spring bones and takes tailColors primary and secondary; beast (wolf, dragon) adds a muzzle in the skin tone with beastColors primary (nose or spikes) and secondary (lower jaw); facialHair braided adds two plaits; sculpt.preset Dwarf shortens the limbs and neck. The VRM also carries Folded, Open, Flap and Glide wing animations. weapon (right hand) and offhand (left hand) each hold one item (blades: sword, katana, plasma-katana, energy-katana, tanto, kunai, hunting-knife, cleaver, greatsword; polearms: glaive, drake-glaive, battleaxe, baton, stake, wand; guns: pistol, burst-pistol, revolver, smg, rail-rifle, blunderbuss; gear: shield, shuriken, claws, stake-gauntlet, exo-gauntlet) on a Weapon_R or Weapon_L socket bone, with Weapon Grip Right and Weapon Grip Left finger animations. headwear (visor-helmet, heavy-helmet, racing-helmet, oni-helmet, goggle-helmet, headset, hood) and facewear (shades, goggles, vr-visor, shinobi-mask, gas-mask, half-mask) ride the head and take headwearColors or facewearColors primary (shell), secondary (trim) and tertiary (visor or lens; it glows on visors) as #RRGGBB. The closed helmets hide the hair; the headset sizes itself to the hair.",
   };
 }
 export async function createCharacter(input, stem = "avatar") {
@@ -215,6 +218,8 @@ export async function createCharacter(input, stem = "avatar") {
       key !== "hornColors" &&
       key !== "tailColors" &&
       key !== "beastColors" &&
+      key !== "headwearColors" &&
+      key !== "facewearColors" &&
       key !== "wingPose" &&
       key !== "toenails" &&
       key !== "nipples" &&

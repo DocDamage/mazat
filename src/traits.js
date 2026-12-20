@@ -117,6 +117,23 @@ export const traits = {
     full: "Full beard",
     braided: "Braided beard",
   },
+  headwear: {
+    "visor-helmet": "Visor helmet",
+    "heavy-helmet": "Heavy helmet",
+    "racing-helmet": "Racing helmet",
+    "oni-helmet": "Oni helmet",
+    "goggle-helmet": "Goggle helmet",
+    headset: "Headset",
+    hood: "Hood",
+  },
+  facewear: {
+    shades: "Round shades",
+    goggles: "Goggles",
+    "vr-visor": "VR visor",
+    "shinobi-mask": "Shinobi mask",
+    "gas-mask": "Gas mask",
+    "half-mask": "Half mask",
+  },
   earrings: {
     stud: "Gold studs",
     hoop: "Small gold hoops",
@@ -167,7 +184,7 @@ export function validateTraits(p) {
       ))
   )
     throw Error("Invalid wing colors");
-  for (const key of ["hornColors", "tailColors", "beastColors"])
+  for (const key of ["hornColors", "tailColors", "beastColors", "headwearColors", "facewearColors"])
     if (
       p[key] !== undefined &&
       (!p[key] ||
@@ -175,7 +192,7 @@ export function validateTraits(p) {
         Array.isArray(p[key]) ||
         Object.entries(p[key]).some(
           ([k, v]) =>
-            !["primary", "secondary"].includes(k) ||
+            !(key.endsWith("wearColors") ? ["primary", "secondary", "tertiary"] : ["primary", "secondary"]).includes(k) ||
             typeof v !== "string" ||
             !/^#[\da-f]{6}$/i.test(v),
         ))

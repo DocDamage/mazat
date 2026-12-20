@@ -17,7 +17,7 @@ for the unarmed look only: 18 characters in all.
 | suit | `art/fashion/suit.mjs` bodysuit with panels, pipe and emblems | yes |
 | garment | `art/fashion/garments/*.mjs` shells (tops, bottoms, outerwear) | yes |
 | coat | long coat shell from the hips to mid-calf, with tattered or split hems and lining zone | new: extends Outerwear |
-| head | headwear slot: helmets, visors, masks, goggles, hoods, headsets | new |
+| head | `headwear` and `facewear` in `src/headwear.js`: helmets, hood and headset; shades, goggles, visor and masks | yes |
 | armour | rigid plates on bone sockets: pauldrons, chest plate, bracers, greaves, knee pads | new: shares the weapon loft |
 | gear | belts, harnesses, bandoliers, pouches, holsters, scarves | new: thin shells and sockets |
 | back | backpacks, jetpacks, scabbards, holo emitters on the back socket | new: next to wings |
@@ -70,6 +70,24 @@ Status: `todo`, `wip`, `done`. Each character ends as a starter template in
 | V04 | Dwarven Forge-Hunter | dwarf build; braided beard; red goggles; plate pauldrons, bracers and greaves; long coat; bandolier | race, head, armour, coat, gear | todo |
 | V05 | Draconic Blood-Drake | dragon head and horns; scales; tail; clawed feet; spiked long coat with red collar; shades | race, coat, armour, head | todo |
 | V06 | Lycan-Beastkin Hunter | wolf head; fur; tail; claws; tattered long coat; crossed straps; shades | race, coat, gear, head | todo |
+
+### Headwear
+
+| Piece | Id | For | Status |
+|---|---|---|---|
+| Visor helmet | `headwear` `visor-helmet` | C04, C09 | done |
+| Heavy helmet with hazard stripes | `headwear` `heavy-helmet` | C03, C05 | done |
+| Racing helmet | `headwear` `racing-helmet` | C08 | done |
+| Oni helmet with horns and face plate | `headwear` `oni-helmet` | C07 | done |
+| Goggle helmet | `headwear` `goggle-helmet` | C12 | done |
+| Headset, sized to the hair | `headwear` `headset` | C02, C10 | done |
+| Hood with trim and lining | `headwear` `hood` | C11 | done |
+| Round shades | `facewear` `shades` | V01, V03, V05, V06 | done |
+| Goggles | `facewear` `goggles` | V04 | done |
+| VR visor | `facewear` `vr-visor` | C02 | done |
+| Full face mask with glowing slits | `facewear` `shinobi-mask` | C01 | done |
+| Gas mask | `facewear` `gas-mask` | C06 | done |
+| Half mask | `facewear` `half-mask` | C11 | done |
 
 ## Weapons
 

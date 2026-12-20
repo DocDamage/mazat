@@ -9,6 +9,7 @@ import {
   traitImage,
 } from "./traits.js";
 import { beastDefaults, hornDefaults, skinEars, tailDefaults } from "./races.js";
+import { facewearDefaults, headwearDefaults } from "./headwear.js";
 import {
   builds,
   buildLabel,
@@ -108,6 +109,7 @@ export const groups = {
   Body: bodyKeys,
   Clothes: [],
 };
+const traitSlots = { Earrings: "earrings", Headwear: "headwear", Facewear: "facewear" };
 export function resetSection(p, initial, tab) {
   if (tab === "Lighting") {
     chooseLight(p, shadingFor(p).lighting);
@@ -137,7 +139,7 @@ export function resetSection(p, initial, tab) {
     ],
     Hair: ["style", "hair", "locks", "hairTips"],
     Body: ["tone", "build", "tail", "tailColors", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
-    Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
+    Clothes: ["earrings", "headwear", "headwearColors", "facewear", "facewearColors", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
   };
   for (const k of keys[tab])
     if (initial[k] === undefined) delete p[k];
@@ -636,7 +638,9 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     root.append(reset);
   }
   function rack(hair) {
-    const tabs = hair ? styles : { ...clothes, Earrings: "Earrings" },
+    const tabs = hair
+        ? styles
+        : { ...clothes, Earrings: "Earrings", Headwear: "Headwear", Facewear: "Face wear" },
       field = hair ? "locks" : "wear",
       defaultSlot = hair ? "AllHair" : "Tops";
     const shaved = hair && p.locks?.AllHair === bald;
@@ -650,14 +654,14 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     for (const [key, label] of order) {
       if (shaved && key === "Base") continue;
       if (
-        key !== "Earrings" &&
+        !traitSlots[key] &&
         key !== defaultSlot &&
         !lib.pieces?.some((x) => x.slot === key)
       )
         continue;
       const b = node(
         "button",
-        chosen[key] || (key === "Earrings" && enabled(p.earrings))
+        chosen[key] || (traitSlots[key] && enabled(p[traitSlots[key]]))
           ? "filled"
           : "",
         label,
@@ -675,6 +679,20 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     if (slot === "Earrings") {
       heading("Earrings");
       traitPicker("earrings");
+      return;
+    }
+    if (slot === "Headwear" || slot === "Facewear") {
+      const key = traitSlots[slot],
+        field = key + "Colors";
+      heading(slot === "Headwear" ? "Headwear" : "Face wear");
+      traitPicker(key);
+      if (enabled(p[key]))
+        palette(
+          field,
+          (key === "headwear" ? headwearDefaults : facewearDefaults)[p[key]],
+          slot === "Headwear" ? "Headwear color" : "Face wear color",
+          slot === "Headwear" ? "Custom headwear hex color" : "Custom face wear hex color",
+        );
       return;
     }
     if (slot === "Onepiece")
@@ -1302,7 +1320,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
   } else if (tab === "Clothes") {
     if (stock) rack(false);
     const slot = root.dataset.wear;
-    if (slot === "Earrings") return;
+    if (traitSlots[slot]) return;
     const selected = stock && lib.pieces?.find((r) => r.id === p.wear?.[slot]);
     const variants = finishes(lib.pieces || [], selected, stock?.body);
     if (variants.length > 1) {

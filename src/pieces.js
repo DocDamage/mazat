@@ -2,6 +2,7 @@ import { bald, defaultScalp } from "./hair.js";
 import { accessories } from "./ornaments.js";
 import { addWings } from "./wings.js";
 import { addTail, raceHead, skinEars } from "./races.js";
+import { headwear, hidesHair } from "./headwear.js";
 import { enabled } from "./traits.js";
 import { polish } from "./footwear.js";
 import { fashionMoves, pruneFashion, shapeGarment, validateFashion } from "./fashion/fit.js";
@@ -131,7 +132,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const winged = enabled(p.wings);
   const horned = skinEars.has(p.ears) || enabled(p.horns) || enabled(p.tusks) || enabled(p.beast);
   const tailed = enabled(p.tail);
-  if (!names.length && !separates && !adorn && !winged && !horned && !tailed && !shaved && (p.base === "import" || !color)) return {};
+  const hatted = enabled(p.headwear) || enabled(p.facewear);
+  if (!names.length && !separates && !adorn && !winged && !horned && !tailed && !hatted && !shaved && (p.base === "import" || !color)) return {};
   if (p.base === "import")
     throw Error("Studio parts require a fitted starter.");
   const get = (name) => load("pieces/" + name);
@@ -158,7 +160,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const { doc, binary } = model;
   let size = binary.length;
   const chunks = [binary],
-    maps = new Map();
+    maps = new Map(),
+    fresh = new Map();
   function accessor(buf, type, componentType = 5126) {
     const offset = Math.ceil(size / 4) * 4;
     chunks.push(
@@ -179,7 +182,9 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       count: buf.length / { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type],
     };
     if (type === "VEC3") syncBounds(a, buf);
-    return doc.accessors.push(a) - 1;
+    const k = doc.accessors.push(a) - 1;
+    fresh.set(k, buf);
+    return k;
   }
   const node = (kind) =>
     doc.nodes.find((n) => n.name === kind && n.mesh != null);
@@ -298,6 +303,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   if (p.locks?.AllHair || p.locks?.Front || p.locks?.Back) wig.primitives = [];
   for (const row of rows)
     if (row.shape) await append(wig, mat, row.shape, true);
+  // Closed helmets cover all of the hair.
+  if (hidesHair.has(p.headwear)) wig.primitives = [];
   const garments = rows.filter((row) => row.parts);
   const tank = rig === "Rimor" && garments.find((r) => r.id === "InnerTop-003");
   if (tank) {
@@ -504,6 +511,8 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
     });
   if (horned)
     raceHead({ model, wig: wig.primitives, accessor, textures: maps, p, rig });
+  if (hatted)
+    headwear({ model, wig: wig.primitives, accessor, textures: maps, p, rig, read: (k) => fresh.get(k) });
   if (winged)
     await addWings({ model, accessor, textures: maps, p, rig, load });
   if (tailed) addTail({ model, accessor, textures: maps, p, color });

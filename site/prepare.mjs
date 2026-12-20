@@ -80,6 +80,7 @@ for (const path of [
     "geometry",
     "grips",
     "hair",
+    "headwear",
     "layers",
     "markings",
     "muscles",
