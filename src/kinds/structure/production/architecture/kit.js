@@ -55,16 +55,21 @@ export async function buildArchitectureKit(options,{legacy=true,lods=true,compos
  const files=new Map(),kitRevision=await sha256(encode({version:2,s,rows})),basePalette=palette(s.style,s.material),manifest={version:1,kind:'structure',name:composition?'Custom architecture':s.label,kit:'production_architecture',kitRevision,palette:basePalette,damagedAt:.5,pieces:[],assets:{},architecture:{...s,composition:!!composition}},builders=Array.from({length:lods?3:1},()=>new StaticBuilder(basePalette,{kind:'structure',schemaVersion:1,name:s.label})),nodes=[],moduleStats=[],triangles=[0,0,0],cache=new Map();
  async function store(bytes,colliders,chunks,solver,surfaceCollision=false){const digest=await sha256(bytes),path='states/'+digest+'.glb';files.set(path,bytes);return {path,sha256:digest,sourceSha256:digest,bytes:bytes.length,colliders,chunks,solverMaterial:solver,...(surfaceCollision?{surfaceCollision:true}:{})}}
  for(const row of rows){
-  const p=material(row.material),pal=palette(row.style,row.material),key=JSON.stringify([row.size,row.material,row.pattern,row.shape,row.style,row.tint??null]),volume=row.size.reduce((a,b)=>a*b,1),health=Math.round(Math.max(28,Math.min(220,({steel:180,concrete:140,stone:115,glass:44,wood:85}[p.solver])*Math.max(.45,Math.min(1.4,volume**(1/3))))));
+  const p=material(row.material),pal=palette(row.style,row.material),key=JSON.stringify([row.size,row.material,row.pattern,row.shape,row.style,row.tint??null,row.colors??null,row.taper??null,row.apex??null]),volume=row.size.reduce((a,b)=>a*b,1),health=Math.round(Math.max(28,Math.min(220,({steel:180,concrete:140,stone:115,glass:44,wood:85}[p.solver])*Math.max(.45,Math.min(1.4,volume**(1/3))))));
   if(row.tint!==undefined){
    if(!/^#[0-9a-f]{6}$/i.test(row.tint))throw Error('Invalid module tint');
    for(const k of Object.keys(pal))pal[k]=row.tint;
   }
+  // Per-slot colours keep pattern lines (clapboard grooves, mortar) visible.
+  if(row.colors!==undefined){
+   if(!row.colors||typeof row.colors!=='object'||Object.entries(row.colors).some(([k,v])=>!Object.hasOwn(pal,k)||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Invalid module colours');
+   Object.assign(pal,row.colors);
+  }
   let cached=cache.get(key);
   if(!cached){
-   const near=architectureMesh(row,pal),bounds=near.bounds,collider={id:'solid',center:[0,0,0],size:bounds,material:p.solver},states={intact:await store(near.bytes,[collider],[],p.solver,row.shape==='round')};
+   const near=architectureMesh(row,pal),bounds=near.bounds,collider={id:'solid',center:[0,0,0],size:bounds,material:p.solver},states={intact:await store(near.bytes,[collider],[],p.solver,(row.shape??'box')!=='box')};
    if(legacy){
-    states.damaged=await store(architectureMesh(row,pal,0,'damaged').bytes,[collider],[],p.solver,row.shape==='round');
+    states.damaged=await store(architectureMesh(row,pal,0,'damaged').bytes,[collider],[],p.solver,(row.shape??'box')!=='box');
     const axis=row.size.indexOf(Math.max(...row.size)),parts=[-1,1].map((sign,i)=>{const size=row.size.slice(),center=[0,0,0];size[axis]*=.49;center[axis]=sign*row.size[axis]*.25;return {id:'chunk_'+i,size,center,material:'mat_trim',mat:'mat_trim',role:'chunk'}});
     const raw=architectureGlb('module','fractured',parts);states.fractured=await store(raw,[],parts.map(({id,size,center})=>({id,size,center,material:p.solver})),p.solver);
    }
@@ -76,7 +81,7 @@ export async function buildArchitectureKit(options,{legacy=true,lods=true,compos
   const weight=Math.max(.05,volume*({steel:3,concrete:2.4,stone:2.5,wood:.8,glass:1.5}[p.solver]));
   nodes.push({id:row.id,gameMaterial:row.material,material:p.solver,weight,capacity:Math.max(100,weight*16),foundation:!row.supports.length,supports:row.supports.map(id=>({id,share:1})),fireLinks:[]});
   for(let i=0;i<builders.length;i++){builders[i].palette=pal;builders[i].add(hashes[i],meshes[i].bytes,transform,info);triangles[i]+=meshes[i].triangles}
-  moduleStats.push({id:row.id,material:row.material,solver:p.solver,triangles:meshes.map(m=>m.triangles),collision:meshes[0].bounds,collider:row.shape==='round'?'mesh':'box',center:row.center,rotation:row.rotation});
+  moduleStats.push({id:row.id,material:row.material,solver:p.solver,triangles:meshes.map(m=>m.triangles),collision:meshes[0].bounds,collider:(row.shape??'box')!=='box'?'mesh':'box',center:row.center,rotation:row.rotation});
  }
  // Symmetric bounded adjacency is required by both thermal runtimes.
  applyFireLinks(rows,nodes);

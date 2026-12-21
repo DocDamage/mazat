@@ -32,7 +32,7 @@ export function buildingPlan(input,options={}){
 
 function shell(s,w,d,n,roof,lot){
  const {rows,box:B,bar:A}=planner(s),mat=s.material;
- const accent=({medieval:'wood',japanese:'wood',cyberpunk:'steel',steampunk:'copper',modern:'aluminum',scifi:'aluminum',gothic:'stone',classical:'plaster',wasteland:'steel'})[s.style];
+ const accent=({medieval:'wood',japanese:'wood',cyberpunk:'steel',steampunk:'copper',modern:'aluminum',scifi:'aluminum',gothic:'stone',classical:'plaster',wasteland:'steel',colonial:'wood'})[s.style];
  const foundation=B('foundation',[0,.15,0],[w,.3,d],[],'reinforced_concrete','plain');
  let base=[foundation],deck=foundation;
  for(let level=0;level<n;level++){

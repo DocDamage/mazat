@@ -1,13 +1,42 @@
-import {CylinderGeometry} from 'three';
+import {BufferAttribute,BufferGeometry,CylinderGeometry} from 'three';
 import {linearColor} from '../../glb.js';
 import {packGlb} from '../../static-container.js';
 import {wallMesh} from '../wall-mesh.js';
+// A closed prism whose cross-section narrows towards the top: a triangle when
+// taper is 0 (gable ends, hip faces), a trapezoid otherwise (gambrel and
+// mansard faces). apex shifts the top edge sideways as a fraction of the width.
+export function taperGeometry(w,h,d,taper=0,apex=0){
+ if(![w,h,d,taper,apex].every(Number.isFinite)||taper<0||taper>=1||Math.abs(apex)>.5||Math.abs(apex)+taper/2>.5+1e-9)throw Error('Invalid tapered module');
+ const top=taper*w/2,ax=apex*w,cap=taper>0?[[-w/2,-h/2],[w/2,-h/2],[ax+top,h/2],[ax-top,h/2]]:[[-w/2,-h/2],[w/2,-h/2],[ax,h/2]];
+ const ring=z=>cap.map(([x,y])=>[x,y,z]),front=ring(d/2),back=ring(-d/2),faces=[front,back.slice().reverse()];
+ for(let i=0;i<cap.length;i++){const j=(i+1)%cap.length;faces.push([back[i],back[j],front[j],front[i]])}
+ const centre=[cap.reduce((a,p)=>a+p[0],0)/cap.length,cap.reduce((a,p)=>a+p[1],0)/cap.length,0];
+ const pos=[],nor=[],uv=[],idx=[];
+ for(let f of faces){
+  const e1=f[1].map((v,i)=>v-f[0][i]),e2=f[2].map((v,i)=>v-f[0][i]);
+  let n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  const mid=[0,1,2].map(k=>f.reduce((a,p)=>a+p[k],0)/f.length);
+  if(n.reduce((a,v,k)=>a+v*(mid[k]-centre[k]),0)<0){f=f.slice().reverse();n=n.map(v=>-v)}
+  const len=Math.hypot(...n)||1,base=pos.length/3,flat=Math.abs(n[2])>Math.abs(n[0])?[0,1]:[2,1];
+  for(const p of f){pos.push(...p);nor.push(...n.map(v=>v/len));uv.push(p[flat[0]]+.5,p[flat[1]]+.5)}
+  for(let i=1;i<f.length-1;i++)idx.push(base,base+i,base+i+1);
+ }
+ const g=new BufferGeometry();
+ g.setAttribute('position',new BufferAttribute(new Float32Array(pos),3));g.setAttribute('normal',new BufferAttribute(new Float32Array(nor),3));g.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2));
+ g.setIndex(new BufferAttribute(new Uint16Array(idx),1));
+ return g;
+}
 // Closed polygon column with actual circular-ish cross-section; box modules use
 // tested wall grid. No runtime fracture is precomputed.
 export function architectureMesh(row,palette,lod=0,state='intact'){
- if(row.shape!=='round')return wallMesh({...row,id:'module'},palette,{lod,state,name:'module'});
- const [w,h,d]=row.size,n=[12,8,6][lod],g=new CylinderGeometry(.5,.5,h,n,1,false);
- g.scale(w,1,d);const doc={asset:{version:'2.0',generator:'MAZAT architecture CC0'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:'module',mesh:0}],meshes:[{primitives:[]}],materials:[{name:'mat_trim',pbrMetallicRoughness:{baseColorFactor:[...linearColor(palette.mat_trim).map(v=>v*(state==='damaged'?.76:1)),1],metallicFactor:row.material==='steel'?.75:0,roughnessFactor:.65}}],accessors:[],bufferViews:[],buffers:[{byteLength:0}]};
+ const shape=row.shape??'box';
+ if(shape==='box')return wallMesh({...row,id:'module'},palette,{lod,state,name:'module'});
+ const [w,h,d]=row.size,taper=shape==='taper';
+ let g;
+ if(taper)g=taperGeometry(w,h,d,row.taper??0,row.apex??0);
+ else{g=new CylinderGeometry(.5,.5,h,[12,8,6][lod],1,false);g.scale(w,1,d)}
+ const slot=taper?'mat_ext':'mat_trim';
+ const doc={asset:{version:'2.0',generator:'MAZAT architecture CC0'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:'module',mesh:0}],meshes:[{primitives:[]}],materials:[{name:slot,pbrMetallicRoughness:{baseColorFactor:[...linearColor(palette[slot]).map(v=>v*(state==='damaged'?.76:1)),1],metallicFactor:row.material==='steel'?.75:0,roughnessFactor:.65}}],accessors:[],bufferViews:[],buffers:[{byteLength:0}]};
  const chunks=[];let length=0;
  function append(arr,type,size,target){const data=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength),v=doc.bufferViews.push({buffer:0,byteOffset:length,byteLength:data.length,target})-1;chunks.push(data);length+=data.length;const a={bufferView:v,componentType:arr instanceof Uint16Array?5123:5126,count:arr.length/size,type};if(type==='VEC3'&&v===0){a.min=[Infinity,Infinity,Infinity];a.max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<arr.length;i++){a.min[i%3]=Math.min(a.min[i%3],arr[i]);a.max[i%3]=Math.max(a.max[i%3],arr[i])}}return doc.accessors.push(a)-1}
  const attributes={POSITION:append(g.attributes.position.array,'VEC3',3,34962),NORMAL:append(g.attributes.normal.array,'VEC3',3,34962),TEXCOORD_0:append(g.attributes.uv.array,'VEC2',2,34962)},indices=append(g.index.array,'SCALAR',1,34963),triangles=g.index.count/3;

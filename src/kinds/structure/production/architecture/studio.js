@@ -1,13 +1,14 @@
 import {duplicateFloor,removePlacement,roomRise,floorLevels,placementLimit,validatePlan,stackToStoreys,MAX_STOREYS} from './floor-editing.js';
 import {CUSTOM,wallPlacement,roomPlacements,STOREY} from './custom-plan.js';
-import {GROUPS,BUILDINGS,STYLES,SIZES,MATERIALS,selection} from './catalog.js';
+import {GROUPS,BUILDINGS,ALL_STYLES,SIZES,MATERIALS,selection} from './catalog.js';
+import {OUTLINE_ROOFS,OUTLINE_PORCHES,validateOutline} from './outline-building.js';
 import {compositionRows} from './kit.js';
 import {buildRegionalKit,splitPlacements} from './regions.js';
 import {validateSupport,collapse,initialHealth} from '../../advanced/support-graph.js';
 export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,report}){
  const field=(label,values)=>{const l=document.createElement('label'),e=document.createElement('select');l.textContent=label+' ';l.append(e);root.append(l);for(const [id,name] of values)e.add(new Option(name,id));return e};
  const group=field('Architecture category',[...Object.keys(GROUPS),'buildings','custom'].map(x=>[x,x]));
- const type=field('Architecture component',[]),style=field('Architectural style',Object.entries(STYLES).map(([id,v])=>[id,v[0]])),size=field('Architecture size',Object.keys(SIZES).map(x=>[x,x])),mat=field('Architecture material',[['default','Default'],...MATERIALS.map(x=>[x,x])]);
+ const type=field('Architecture component',[]),style=field('Architectural style',Object.entries(ALL_STYLES).map(([id,v])=>[id,v[0]])),size=field('Architecture size',Object.keys(SIZES).map(x=>[x,x])),mat=field('Architecture material',[['default','Default'],...MATERIALS.map(x=>[x,x])]);
  const number=(label,value,min,max,step)=>{const l=document.createElement('label'),e=document.createElement('input');l.textContent=label+' ';e.type='number';Object.assign(e,{value,min,max,step});l.append(e);root.append(l);return e};
  const floors=number('Building floors',2,1,MAX_STOREYS,1),width=number('Building width (m)',8,6,18,.5),depth=number('Building depth (m)',7,6,18,.5),roof=field('Building roof',['default','flat','gable','hip','parapet','none'].map(x=>[x,x]));
  const presets=document.createElement('div'),summary=document.createElement('div');
@@ -33,10 +34,19 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  floors.oninput=describeBuilding;size.onchange=describeBuilding;
  const x=number('Placement X',0,-64,64,.5),y=number('Placement Y',0,0,64,.05),z=number('Placement Z',0,-64,64,.5),facing=field('Placement rotation',[0,90,180,270].map(v=>[String(v),v+'°']));
  const length=number('Custom length',3,.5,18,.5),height=number('Custom height',2.6,.15,5,.05),thickness=number('Custom thickness / depth',.2,.05,18,.05),opening=field('Wall opening',['none','door','window'].map(v=>[v,v]));
- const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
- const options=()=>group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
+ // Outline buildings: drawn corner by corner, then filled with walls and a roof.
+ const outlineFloors=number('Outline storeys',2,1,4,1),outlineRoof=field('Outline roof',OUTLINE_ROOFS.map(x=>[x,x])),porch=field('Outline porch',OUTLINE_PORCHES.map(x=>[x,x]));
+ const check=label=>{const l=document.createElement('label'),e=document.createElement('input');e.type='checkbox';l.append(e,' '+label);root.append(l);return e};
+ const chimney=check('Chimney'),widowsWalk=check("Widow's walk"),seed=number('Variation seed',1,0,999999,1);
+ outlineRoof.value='gable';porch.value='front';chimney.checked=true;
+ const outlineFields=[outlineFloors,outlineRoof,porch,chimney,widowsWalk,seed];
+ let currentOutline=[[-4,-3.5],[4,-3.5],[4,3.5],[-4,3.5]],sketch=[];
+ const isOutline=()=>group.value==='custom'&&type.value==='outline_building';
+ const outlineOptions=()=>({outline:currentOutline,floors:Number(outlineFloors.value),roof:outlineRoof.value,porch:porch.value,chimney:chimney.checked,widowsWalk:widowsWalk.checked,seed:Math.max(0,Math.round(Number(seed.value)||0))});
+ const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room'],['outline','Draw outline building']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
+ const options=()=>isOutline()?outlineOptions():group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
  function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
- function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom';for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
+ function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom'||isOutline();for(const e of outlineFields)e.parentElement.hidden=!isOutline();for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
   const block=building&&type.value==='city_block';
   presets.style.display=building&&!block?'flex':'none';
   if(building){
@@ -85,6 +95,7 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
    const delta=drag?.i===i?[entry.position[0]-drag.original[i].position[0],entry.position[2]-drag.original[i].position[2]]:[0,0];
    if(entry.category==='buildings'?Math.abs(r.center[1]-yCurrent)>1.8:Math.abs(entry.position[1]-yCurrent)>1.4)continue;const angle=2*Math.atan2(r.rotation[1],r.rotation[3]);g.save();g.translate(140+(r.center[0]+delta[0])*10,120+(r.center[2]+delta[1])*10);g.rotate(-angle);g.fillStyle=i===Number(list.value)?'#f0bb72':'#7aafbc';g.globalAlpha=.6;g.fillRect(-r.size[0]*5,-r.size[2]*5,r.size[0]*10,r.size[2]*10);g.restore()}
   for(const [i,e] of entries.entries()){if(Math.abs(e.position[1]-yCurrent)>1.4)continue;g.fillStyle='#fff';g.fillText(String(i+1),140+e.position[0]*10,120+e.position[2]*10)}
+  if(sketch.length){g.strokeStyle='#f0bb72';g.fillStyle='#f0bb72';g.lineWidth=2;g.beginPath();sketch.forEach(([px,pz],i)=>{const cx=140+px*10,cz=120+pz*10;i?g.lineTo(cx,cz):g.moveTo(cx,cz)});g.stroke();g.lineWidth=1;for(const [px,pz] of sketch)g.fillRect(138+px*10,118+pz*10,4,4)}
  }
  function refresh(selected=entries.length-1){
   const levels=floorLevels(entries);
@@ -126,12 +137,28 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
   const next=stackToStoreys(entries,Number(goal.value));
   commit(next.entries,next.elevation);supportInput.value=0;
  });
+ button('Finish outline',()=>finishOutline());
+ button('Cancel outline',()=>{sketch=[];draw()});
+ button('New variation',()=>{seed.value=Math.floor(Math.random()*999999);const i=list.selectedIndex;if(i>=0&&entries[i]?.type==='outline_building'){const next=structuredClone(entries);next[i]={...next[i],options:{...next[i].options,seed:Number(seed.value)}};commit(next);list.value=String(i)}});
+ tool.onchange=()=>{sketch=[];draw()};
  button('Undo architecture',()=>{if(hist.length){redo.push(snapshot());restore(hist.pop())}});
  button('Redo architecture',()=>{if(redo.length){hist.push(snapshot());restore(redo.pop())}});
- list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
+ list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;if(e.type==='outline_building'){const o=e.options;currentOutline=o.outline;outlineFloors.value=o.floors;outlineRoof.value=o.roof;porch.value=o.porch;chimney.checked=o.chimney;widowsWalk.checked=o.widowsWalk;seed.value=o.seed;syncOptions();draw();return}for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
  y.oninput=draw;
  const point=e=>{const b=canvas.getBoundingClientRect();return [Math.round(((e.clientX-b.left)/b.width*280-140)/5)/2,Math.round(((e.clientY-b.top)/b.height*240-120)/5)/2]};
- canvas.onpointerdown=e=>{const [px,pz]=point(e);if(tool.value!=='move'){anchor=[px,pz];canvas.setPointerCapture(e.pointerId);return}const i=entries.findIndex(a=>Math.hypot(a.position[0]-px,a.position[2]-pz)<1.2&&Math.abs(a.position[1]-Number(y.value))<1.4);if(i<0){x.value=px;z.value=pz;return}list.value=String(i);list.onchange();drag={i,original:structuredClone(entries)};canvas.setPointerCapture(e.pointerId)};
+ // Click corners; click the first corner again (or Finish outline) to build.
+ function finishOutline(){
+  if(sketch.length<3)throw Error('Click at least three corners');
+  const xs=sketch.map(p=>p[0]),zs=sketch.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2;
+  const outline=sketch.map(([px,pz])=>[px-cx,pz-cz]);sketch=[];validateOutline(outline);
+  currentOutline=outline;group.value='custom';syncType();type.value='outline_building';syncOptions();
+  const m=mat.value==='default'?'wood':mat.value;
+  commit([...entries,{...selection('outline_building',style.value,'standard',m),position:[cx,Number(y.value),cz],rotation:0,options:outlineOptions()}]);
+ }
+ canvas.onpointerdown=e=>{const [px,pz]=point(e);if(tool.value==='outline'){
+   if(sketch.length>=3&&Math.hypot(px-sketch[0][0],pz-sketch[0][1])<.6){try{finishOutline()}catch(err){reportError(err)}return}
+   if(!sketch.some(p=>p[0]===px&&p[1]===pz))sketch.push([px,pz]);draw();return}
+  if(tool.value!=='move'){anchor=[px,pz];canvas.setPointerCapture(e.pointerId);return}const i=entries.findIndex(a=>Math.hypot(a.position[0]-px,a.position[2]-pz)<1.2&&Math.abs(a.position[1]-Number(y.value))<1.4);if(i<0){x.value=px;z.value=pz;return}list.value=String(i);list.onchange();drag={i,original:structuredClone(entries)};canvas.setPointerCapture(e.pointerId)};
  canvas.onpointermove=e=>{if(!drag)return;const [px,pz]=point(e);entries[drag.i].position[0]=px;entries[drag.i].position[2]=pz;x.value=px;z.value=pz;draw()};
  canvas.onpointercancel=()=>{anchor=null;if(drag){entries=drag.original;drag=null;refresh()}};
  canvas.onpointerup=e=>{if(anchor){const a=anchor;anchor=null;const b=point(e);try{const m=mat.value==='default'?'concrete':mat.value,at=Number(y.value);commit([...entries,...(tool.value==='wall'?[wallPlacement(a,b,at,style.value,m,opening.value,roomRise(entries))]:roomPlacements(a,b,at,style.value,m,roof.value!=='none',roomRise(entries)))])}catch(err){reportError(err)}return}if(!drag)return;const next=structuredClone(entries),i=drag.i;entries=drag.original;drag=null;try{commit(next)}catch(e){reportError(e)}refresh(i)};

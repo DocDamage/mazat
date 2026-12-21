@@ -12,6 +12,12 @@ export const STYLES={
  classical:['Classical','#d6c7a8','#b28b66','#a9a18d','#b0c8d4'],
  wasteland:['Post-apocalyptic','#97947b','#876047','#625e54','#879c97']
 };
+// Real-world regional looks for outline buildings and the town generator. Kept
+// apart from STYLES so the prebuilt stock library stays the same size.
+export const REGIONAL_STYLES={
+ colonial:['Colonial / New England','#efe9dc','#2f4a3a','#f7f4ec','#a9c6cf']
+};
+export const ALL_STYLES={...STYLES,...REGIONAL_STYLES};
 export const SIZES={compact:.75,standard:1,large:1.35};
 export const GROUPS={
  ...EXTENDED,
@@ -32,9 +38,9 @@ export const BUILDINGS={
 export const MATERIALS=['brick','asphalt','drywall','plaster','ceramic','plastic','aluminum','copper','reinforced_concrete','wood','glass','steel','stone','concrete'];
 export function selection(type,style='modern',size='standard',material=null){
  const category=Object.keys(GROUPS).find(k=>Object.hasOwn(GROUPS[k],type))??(Object.hasOwn(BUILDINGS,type)?'buildings':Object.hasOwn(CUSTOM,type)?'custom':null);
- if(!category||!Object.hasOwn(STYLES,style)||!Object.hasOwn(SIZES,size)||material!==null&&!MATERIALS.includes(material))throw Error('Invalid architectural selection');
+ if(!category||!Object.hasOwn(ALL_STYLES,style)||!Object.hasOwn(SIZES,size)||material!==null&&!MATERIALS.includes(material))throw Error('Invalid architectural selection');
  const defaultMaterial=GROUPS[category]?.[type]??CUSTOM[type]??'reinforced_concrete';
- return {type,category,style,size,material:material??defaultMaterial,id:[type,style,size,...(material&&material!==defaultMaterial?[material]:[])].join('-'),label:type.replaceAll('_',' ')+' / '+STYLES[style][0]+' / '+size};
+ return {type,category,style,size,material:material??defaultMaterial,id:[type,style,size,...(material&&material!==defaultMaterial?[material]:[])].join('-'),label:type.replaceAll('_',' ')+' / '+ALL_STYLES[style][0]+' / '+size};
 }
 // The editor exposes every style and size. Expanded families ship three
 // sizes and two extra style presets, all with their own closed geometry.
@@ -49,7 +55,7 @@ export function* selections(){
 }
 const shades={brick:'#a85b47',asphalt:'#55565d',drywall:'#e6e4df',plaster:'#e7d9c5',ceramic:'#e5e3da',plastic:'#7896a0',aluminum:'#aab8bc',copper:'#b77d56',reinforced_concrete:'#a0a3a0',wood:'#a47b50',glass:'#a4dbe4',steel:'#6e7e88',stone:'#a09c90',concrete:'#aaa9a4'};
 function blend(a,b,t){return '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('')}
-export function palette(style,material){const [,base,accent,trim,glass]=STYLES[style],tone=shades[material];if(!tone)throw Error('Unknown material');return {mat_ext:blend(tone,base,.55),mat_int:blend(tone,accent,.5),mat_trim:blend(tone,trim,.45),mat_glass:glass}}
+export function palette(style,material){const [,base,accent,trim,glass]=ALL_STYLES[style],tone=shades[material];if(!tone)throw Error('Unknown material');return {mat_ext:blend(tone,base,.55),mat_int:blend(tone,accent,.5),mat_trim:blend(tone,trim,.45),mat_glass:glass}}
 export function materialLibrary(){return Object.keys(STYLES).flatMap(style=>MATERIALS.flatMap(material=>['natural','painted'].map(finish=>({id:[style,material,finish].join('-'),style,material,finish,palette:finish==='natural'?palette(style,material):{...palette(style,material),mat_ext:STYLES[style][2],mat_int:STYLES[style][1]},license:'CC0-1.0'}))))}
 
 // Fixed prebuilt high rises supplement the standard library. All other

@@ -1,7 +1,9 @@
 import {planner} from './plan.js';
+import {outlinePlan} from './outline-building.js';
 export const STOREY=2.8;
-export const CUSTOM={wall_segment:'concrete',floor_panel:'reinforced_concrete',roof_panel:'wood'};
+export const CUSTOM={wall_segment:'concrete',floor_panel:'reinforced_concrete',roof_panel:'wood',outline_building:'wood'};
 export function customPlan(s,options={}){
+ if(s.type==='outline_building')return outlinePlan(s,options);
  const {rows,box:B}=planner({...s,size:'standard'}),w=options.length??3,h=options.height??2.6,d=options.thickness??.2,opening=options.opening??'none';
  if(![w,h,d].every(Number.isFinite)||w<.5||w>18||h<.15||h>5||d<.05||d>18||!['none','door','window'].includes(opening))throw Error('Invalid custom dimensions');
  if(s.type!=='wall_segment'){B('panel',[0,h/2,0],[w,h,d],[],s.material,'panel');return rows}
