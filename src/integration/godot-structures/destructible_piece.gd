@@ -20,6 +20,9 @@ func configure(host: Node3D, p: Dictionary, defs: Dictionary, fraction: float) -
 
 func shape_for(b: Dictionary) -> CollisionShape3D:
 	var c := CollisionShape3D.new()
+	if b.get("hull",false):
+		c.shape = world.hulls[states.fractured.sha256 + "/" + b.id]
+		return c
 	var shape := BoxShape3D.new()
 	shape.size = world.vec(b.size)
 	c.shape = shape
@@ -52,6 +55,13 @@ func rebuild(point: Vector3, impulse: Vector3) -> void:
 		body.collision_layer = world.solid_layer
 		body.collision_mask = world.solid_mask
 		active.add_child(body)
+		if spec.get("surfaceCollision",false):
+			for mesh in model.find_children("*","MeshInstance3D",true,false):
+				var surface := CollisionShape3D.new()
+				surface.shape = mesh.mesh.create_trimesh_shape()
+				body.add_child(surface)
+				surface.global_transform = mesh.global_transform
+			return
 		for b in spec.colliders:
 			var collider := shape_for(b)
 			collider.position = world.vec(b.center)
@@ -59,6 +69,13 @@ func rebuild(point: Vector3, impulse: Vector3) -> void:
 		return
 	# Each authored fragment is a separate native body. Cosmetic overflow is
 	# visible only and never contributes phantom collisions.
+	var weights := {}
+	var total := 0.0
+	for b in spec.chunks:
+		var distance := point.distance_to(to_global(world.vec(b.center)))
+		var weight := 1.0/(.12+distance*distance)
+		weights[b.id]=weight
+		total+=weight
 	for b in spec.chunks:
 		var source := model.find_child(b.id,true,false) as MeshInstance3D
 		if source == null:
@@ -76,24 +93,34 @@ func rebuild(point: Vector3, impulse: Vector3) -> void:
 		debris.collision_layer = world.debris_layer
 		debris.collision_mask = world.debris_mask
 		var size: Vector3 = world.vec(b.size)
-		debris.mass = clampf(size.x*size.y*size.z*650.0,.1,150.0)
+		var kind: String = b.get("material","stone")
+		if kind == "mat_glass": kind="glass"
+		if kind == "mat_trim": kind="wood"
+		var density: float = {"wood":620.0,"glass":2500.0,"stone":2350.0,"concrete":2200.0,"steel":7850.0}.get(kind,1600.0)
+		debris.mass = clampf(float(b.get("volume",size.x*size.y*size.z))*density,.05,5000.0)
+		var surface := PhysicsMaterial.new()
+		surface.friction = .32 if kind=="glass" else .62 if kind=="wood" else .48 if kind=="steel" else .84
+		surface.bounce = .12 if kind=="wood" else .035
+		debris.physics_material_override=surface
+		debris.angular_damp=.45
+		debris.center_of_mass_mode=RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		debris.center_of_mass=Vector3.ZERO
 		debris.continuous_cd = true
 		debris.add_child(visual)
 		debris.add_child(shape_for(b))
 		active.add_child(debris)
 		debris.position = world.vec(b.center)
 		debris.tree_exited.connect(world.release_chunk, CONNECT_ONE_SHOT)
-		var offset := debris.global_position - point
-		var push := impulse.limit_length(1200.0) / maxf(1.0,float(spec.chunks.size()))
-		if offset.length_squared() > .00001 and impulse.length_squared() > .00001:
-			push += offset.normalized()*minf(10.0,push.length()*.3)
-		debris.apply_central_impulse(push)
-		var timer := Timer.new()
-		timer.one_shot = true
-		timer.wait_time = maxf(1.0,world.debris_lifetime)
-		debris.add_child(timer)
-		timer.timeout.connect(debris.queue_free)
-		timer.start()
+		var push := impulse.limit_length(1200.0)*(float(weights[b.id])/maxf(total,1e-12))
+		var lever := (point-debris.global_position).limit_length(.35*size.length())
+		debris.apply_impulse(push.limit_length(18.0*debris.mass),lever)
+		if not world.persistent_debris:
+			var timer := Timer.new()
+			timer.one_shot = true
+			timer.wait_time = maxf(1.0,world.debris_lifetime)
+			debris.add_child(timer)
+			timer.timeout.connect(debris.queue_free)
+			timer.start()
 	model.free()
 
 func apply_damage(amount: float, point: Vector3, impulse: Vector3) -> bool:

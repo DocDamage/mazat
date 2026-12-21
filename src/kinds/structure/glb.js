@@ -1,13 +1,13 @@
 // Static structure GLB only. Deliberately not a generic glTF merge routine.
 // Creature and avatar GLBs always bypass this module byte-for-byte.
-import {readGlb,packGlb} from "../../avatar.js";
+import {readGlb,packGlb} from "./static-container.js";
 import {SLOTS} from "./schema.js";
 const req=(ok,msg)=>{if(!ok)throw Error(msg)};
 const aligned=n=>Math.ceil(n/4)*4;
 const srgb=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
 export const linearColor=(hex)=>[1,3,5].map(i=>srgb(parseInt(hex.slice(i,i+2),16)/255));
 const ix=(v,a,label)=>{req(Number.isInteger(v)&&v>=0&&v<a.length,"Invalid "+label+" index");return v};
-export function readStatic(bytes){
+export function readStatic(bytes,{allowAnyMaterial=false}={}){
   req(bytes instanceof Uint8Array&&bytes.length>=28&&bytes.length<=50_000_000,"Invalid static model size");
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),jlen=view.getUint32(12,true);
   req(jlen%4===0&&20+jlen+8<=bytes.length,"Invalid aligned GLB JSON chunk");
@@ -24,7 +24,7 @@ export function readStatic(bytes){
     const size=componentBytes[a.componentType]*elements[a.type],v=bv[ix(a.bufferView,bv,"accessor bufferView")],offset=a.byteOffset??0,stride=v.byteStride??size;
     req(Number.isFinite(size)&&Number.isInteger(offset)&&offset>=0&&Number.isInteger(stride)&&stride>=size&&offset+(a.count-1)*stride+size<=v.byteLength,"Accessor exceeds bufferView");
   }
-  for(const m of doc.materials??[])req(SLOTS.includes(m.name)&&!m.extensions,"Unsupported material slot: "+m.name);
+  for(const m of doc.materials??[])req((allowAnyMaterial||SLOTS.includes(m.name))&&!m.extensions,"Unsupported material slot: "+m.name);
   for(const im of doc.images??[])req(!im.uri&&ix(im.bufferView,bv,"image bufferView")>=0&&!im.extensions,"Use embedded images");
   for(const tx of doc.textures??[])req(!tx.extensions&&ix(tx.source,doc.images??[],"texture source")>=0,"Unsupported texture");
   for(const m of doc.meshes)for(const p of m.primitives??[]){

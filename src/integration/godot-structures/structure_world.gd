@@ -4,6 +4,7 @@ extends Node3D
 signal piece_state_changed(id: String, state: String)
 @export var max_live_chunks: int = 64
 @export var debris_lifetime: float = 12.0
+@export var persistent_debris: bool = false
 @export_flags_3d_physics var solid_layer: int = 1
 @export_flags_3d_physics var debris_layer: int = 4
 @export_flags_3d_physics var solid_mask: int = 1
@@ -11,6 +12,7 @@ signal piece_state_changed(id: String, state: String)
 const Piece = preload("res://addons/mazat_structures/destructible_piece.gd")
 var live_chunks := 0
 var pieces: Dictionary = {}
+var hulls := {}
 var asset_cache: Dictionary = {}
 var validated_models: Dictionary = {}
 var base_dir: String
@@ -28,6 +30,7 @@ func configure(path: String, allow_raw := false) -> Error:
 	manifest = parsed
 	# Preflight the whole kit before creating physics nodes.
 	var ids := {}
+	var initial_chunks := 0
 	if not manifest.get("pieces") is Array or not manifest.get("assets") is Dictionary or not (manifest.get("damagedAt") is float or manifest.get("damagedAt") is int):
 		return ERR_INVALID_DATA
 	if not is_finite(float(manifest.damagedAt)) or manifest.damagedAt <= 0 or manifest.damagedAt >= 1:
@@ -48,6 +51,8 @@ func configure(path: String, allow_raw := false) -> Error:
 			var spec: Dictionary = asset.states[state]
 			if not validate_model(spec):
 				return ERR_FILE_CORRUPT
+			if p.state == "fractured" and state == "fractured":
+				initial_chunks += spec.chunks.size()
 			var preview := load_model(spec)
 			if preview == null:
 				return ERR_CANT_OPEN
@@ -57,7 +62,18 @@ func configure(path: String, allow_raw := false) -> Error:
 					if mesh == null or mesh.mesh == null:
 						preview.free()
 						return ERR_INVALID_DATA
+					if chunk.get("hull",false):
+						var key: String = spec.sha256 + "/" + chunk.id
+						if not hulls.has(key):
+							var hull := mesh.mesh.create_convex_shape(true,true)
+							if hull == null or hull.points.size()<4:
+								preview.free()
+								return ERR_INVALID_DATA
+							hull.margin = .001
+							hulls[key]=hull
 			preview.free()
+	if persistent_debris and initial_chunks > max_live_chunks:
+		return ERR_OUT_OF_MEMORY
 	for p in records:
 		var piece: Node3D = Piece.new()
 		piece.name = "piece_" + p.pieceId
@@ -92,6 +108,14 @@ func validate_model(spec: Dictionary) -> bool:
 	for b in spec.colliders + spec.chunks:
 		if not b is Dictionary or not b.get("id") is String or not valid_vector(b.get("center"),3) or not valid_vector(b.get("size"),3) or b.size[0] <= 0 or b.size[1] <= 0 or b.size[2] <= 0:
 			return false
+	var ids := {}
+	for b in spec.chunks:
+		if ids.has(b.id) or not b.get("hull",false) is bool: return false
+		ids[b.id]=true
+		if b.get("hull",false):
+			var volume = b.get("volume")
+			if not (volume is float or volume is int) or not is_finite(volume) or volume<=0 or volume>1000000: return false
+			if not b.get("material") in ["wood","stone","concrete","glass","steel"]: return false
 	if validated_models.has(relative):
 		return validated_models[relative] == [spec.sha256,spec.bytes]
 	var path := base_dir.path_join(relative)
@@ -114,7 +138,9 @@ func load_model(spec: Dictionary) -> Node3D:
 		else:
 			var doc := GLTFDocument.new()
 			var state := GLTFState.new()
-			if doc.append_from_file(path,state) != OK:
+			# Multi-surface fracture shells must share exact boundary vertices.
+			# Godot per-surface vertex compression can separate these boundaries.
+			if doc.append_from_file(path,state,GLTFDocument.IMPORT_FLAG_FORCE_DISABLE_MESH_COMPRESSION) != OK:
 				return null
 			var root := doc.generate_scene(state) as Node3D
 			if root == null:

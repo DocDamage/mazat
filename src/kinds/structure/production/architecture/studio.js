@@ -1,0 +1,160 @@
+import {duplicateFloor,removePlacement,roomRise,floorLevels,placementLimit,validatePlan,stackToStoreys,MAX_STOREYS} from './floor-editing.js';
+import {CUSTOM,wallPlacement,roomPlacements,STOREY} from './custom-plan.js';
+import {GROUPS,BUILDINGS,STYLES,SIZES,MATERIALS,selection} from './catalog.js';
+import {compositionRows} from './kit.js';
+import {buildRegionalKit,splitPlacements} from './regions.js';
+import {validateSupport,collapse,initialHealth} from '../../advanced/support-graph.js';
+export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,report}){
+ const field=(label,values)=>{const l=document.createElement('label'),e=document.createElement('select');l.textContent=label+' ';l.append(e);root.append(l);for(const [id,name] of values)e.add(new Option(name,id));return e};
+ const group=field('Architecture category',[...Object.keys(GROUPS),'buildings','custom'].map(x=>[x,x]));
+ const type=field('Architecture component',[]),style=field('Architectural style',Object.entries(STYLES).map(([id,v])=>[id,v[0]])),size=field('Architecture size',Object.keys(SIZES).map(x=>[x,x])),mat=field('Architecture material',[['default','Default'],...MATERIALS.map(x=>[x,x])]);
+ const number=(label,value,min,max,step)=>{const l=document.createElement('label'),e=document.createElement('input');l.textContent=label+' ';e.type='number';Object.assign(e,{value,min,max,step});l.append(e);root.append(l);return e};
+ const floors=number('Building floors',2,1,MAX_STOREYS,1),width=number('Building width (m)',8,6,18,.5),depth=number('Building depth (m)',7,6,18,.5),roof=field('Building roof',['default','flat','gable','hip','parapet','none'].map(x=>[x,x]));
+ const presets=document.createElement('div'),summary=document.createElement('div');
+ presets.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+ summary.setAttribute('role','status');summary.style.cssText='font-size:12px;color:#ccd5df';
+ root.append(presets,summary);
+ const buildingCount=()=>{
+  const n=Number(floors.value);
+  if(!Number.isInteger(n)||n<1||n>Number(floors.max))throw Error('Choose 1–'+floors.max+' whole storeys');
+  return n;
+ };
+ const describeBuilding=()=>{
+  if(group.value!=='buildings')return;
+  const count=Number(floors.value);
+  summary.textContent=Number.isInteger(count)&&count>0&&count<=Number(floors.max)?
+   count+' storey'+(count===1?'':'s')+' · '+(STOREY*SIZES[size.value]).toFixed(2)+' m spacing · top floor +'+((count-1)*STOREY*SIZES[size.value]).toFixed(2)+' m':
+   'Choose 1–'+floors.max+' whole storeys';
+ };
+ for(const n of [10,12,20]){
+  const b=document.createElement('button');b.type='button';b.textContent=n+' storeys';
+  b.onclick=()=>{floors.value=n;describeBuilding()};presets.append(b);
+ }
+ floors.oninput=describeBuilding;size.onchange=describeBuilding;
+ const x=number('Placement X',0,-64,64,.5),y=number('Placement Y',0,0,64,.05),z=number('Placement Z',0,-64,64,.5),facing=field('Placement rotation',[0,90,180,270].map(v=>[String(v),v+'°']));
+ const length=number('Custom length',3,.5,18,.5),height=number('Custom height',2.6,.15,5,.05),thickness=number('Custom thickness / depth',.2,.05,18,.05),opening=field('Wall opening',['none','door','window'].map(v=>[v,v]));
+ const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
+ const options=()=>group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
+ function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
+ function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom';for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
+  const block=building&&type.value==='city_block';
+  presets.style.display=building&&!block?'flex':'none';
+  if(building){
+   const [w,d,n]=BUILDINGS[type.value];
+   width.value=w;depth.value=d;floors.value=n;roof.value='default';
+   floors.max=block?1:MAX_STOREYS;floors.disabled=block;
+   describeBuilding();
+  }
+ }
+ group.onchange=syncType;type.onchange=syncOptions;syncType();style.value='modern';size.value='standard';
+ const current=()=>({...selection(type.value,style.value,size.value,mat.value==='default'?null:mat.value),options:options()});
+ const position=()=>[x,y,z].map(e=>Number(e.value));
+ const list=field('Architecture placements',[]);list.size=5;const canvas=document.createElement('canvas');canvas.width=280;canvas.height=240;canvas.style.cssText='max-width:100%;border:1px solid #64748b;touch-action:none';canvas.setAttribute('aria-label','Top-down snapped placement editor');root.append(canvas);
+ const g=canvas.getContext('2d'),hist=[],redo=[];let entries=[],drag=null,anchor=null;
+ const levelStatus=document.createElement('div');
+ levelStatus.setAttribute('role','status');levelStatus.style.cssText='font-size:12px;color:#ccd5df';
+ root.append(levelStatus);
+ const levelPicker=field('Plan storey',[]);
+ levelPicker.onchange=()=>{y.value=levelPicker.value;draw()};
+ let cached=null;
+ function planRows(sections){
+  if(cached?.entries===entries)return cached.rows;
+  const tall=entries.some(e=>e.category==='buildings'&&e.options?.floors>4);
+  const set=sections??(tall?splitPlacements(entries):null);
+  // Upper region rows keep their local IDs. Use the owner from the section ID.
+  const rows=set?set.flatMap(s=>{
+   const match=/^p(\d+)_/.exec(s.id);
+   return match?s.rows.map(row=>({...row,placement:Number(match[1])})):s.rows;
+  }):entries.length?compositionRows(entries,{regional:true}):[];
+  cached={entries,rows};return rows;
+ }
+ let visibleLevels=[],rise=STOREY;
+ function levelReadout(){
+  const elevation=Number(y.value);
+  const active=visibleLevels.findLastIndex(h=>elevation>=h-1e-6&&elevation<h+rise-1e-6);
+  const floor=active>=0?'Storey '+(active+1)+' of '+visibleLevels.length:visibleLevels.length+' storeys';
+  levelStatus.textContent=floor+' · elevation '+elevation.toFixed(2)+' m · '+entries.length+'/'+supportInput.max+' placements';
+  levelPicker.selectedIndex=active;
+ }
+
+ const reportError=e=>report(e.message??String(e));
+ function draw(){g.fillStyle='#202833';g.fillRect(0,0,280,240);g.strokeStyle='#344354';for(let i=0;i<280;i+=20){g.beginPath();g.moveTo(i,0);g.lineTo(i,240);g.stroke()}for(let i=0;i<240;i+=20){g.beginPath();g.moveTo(0,i);g.lineTo(280,i);g.stroke()}
+  let rows=[];try{levelReadout();rows=planRows()}catch(e){reportError(e)}
+  const yCurrent=Number(y.value);
+  for(const r of rows){const i=r.placement??Number(r.id.split('_')[0].slice(1));const entry=entries[i];if(!entry)continue;
+   const delta=drag?.i===i?[entry.position[0]-drag.original[i].position[0],entry.position[2]-drag.original[i].position[2]]:[0,0];
+   if(entry.category==='buildings'?Math.abs(r.center[1]-yCurrent)>1.8:Math.abs(entry.position[1]-yCurrent)>1.4)continue;const angle=2*Math.atan2(r.rotation[1],r.rotation[3]);g.save();g.translate(140+(r.center[0]+delta[0])*10,120+(r.center[2]+delta[1])*10);g.rotate(-angle);g.fillStyle=i===Number(list.value)?'#f0bb72':'#7aafbc';g.globalAlpha=.6;g.fillRect(-r.size[0]*5,-r.size[2]*5,r.size[0]*10,r.size[2]*10);g.restore()}
+  for(const [i,e] of entries.entries()){if(Math.abs(e.position[1]-yCurrent)>1.4)continue;g.fillStyle='#fff';g.fillText(String(i+1),140+e.position[0]*10,120+e.position[2]*10)}
+ }
+ function refresh(selected=entries.length-1){
+  const levels=floorLevels(entries);
+  rise=roomRise(entries);
+  const prefab=entries.find(e=>e.category==='buildings');
+  if(!levels.length&&prefab){
+   rise=STOREY*SIZES[prefab.size];
+   const count=prefab.options?.floors??BUILDINGS[prefab.type][2];
+   for(let i=0;i<count;i++)levels.push(Math.round((prefab.position[1]+i*rise)*1e6)/1e6);
+  }
+  visibleLevels=levels;
+  levelPicker.replaceChildren();levelPicker.parentElement.hidden=!levels.length;
+  levels.forEach((h,i)=>levelPicker.add(new Option((i+1)+' · '+h.toFixed(2)+' m',String(h))));
+  supportInput.max=placementLimit(entries);
+  list.replaceChildren();for(const [i,e] of entries.entries())list.add(new Option((i+1)+'. '+e.type+' @ '+e.position.join(','),String(i)));list.value=String(selected);draw()}
+ function snapshot(){return {entries:structuredClone(entries),elevation:y.value,selected:list.selectedIndex}}
+ function restore(state){entries=state.entries;y.value=state.elevation;refresh(state.selected);supportInput.value=(entries[state.selected]?.supports?.[0]??-1)+1}
+ function commit(next,elevation=y.value){
+  validatePlan(next);
+  const sections=next.length?splitPlacements(next):[];
+  hist.push(snapshot());if(hist.length>50)hist.shift();redo.length=0;
+  entries=next;planRows(sections);y.value=elevation;refresh();
+ }
+ function placement(){return {...current(),position:position(),rotation:Number(facing.value),...(Number(supportInput.value)>0?{supports:[Number(supportInput.value)-1]}:{})}}
+ function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;root.append(b);b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){reportError(e)}finally{b.disabled=false}}}
+ button('Add architecture placement',()=>commit([...entries,placement()]));
+ button('Update architecture placement',()=>{const i=list.selectedIndex;if(i<0)throw Error('Select a placement');const next=structuredClone(entries);next[i]=placement();commit(next)});
+ button('Remove architecture placement',()=>{
+  if(list.selectedIndex<0)return;
+  commit(removePlacement(entries,list.selectedIndex));
+  supportInput.value=(entries[list.selectedIndex]?.supports?.[0]??-1)+1;
+ });
+ button('Duplicate floor above',()=>{
+  const next=duplicateFloor(entries,Number(y.value));
+  commit(next.entries,next.elevation);supportInput.value=0;
+ });
+ const goal=number('Target drawn storeys',10,2,MAX_STOREYS,1);
+ button('Stack drawn room to target',()=>{
+  const next=stackToStoreys(entries,Number(goal.value));
+  commit(next.entries,next.elevation);supportInput.value=0;
+ });
+ button('Undo architecture',()=>{if(hist.length){redo.push(snapshot());restore(hist.pop())}});
+ button('Redo architecture',()=>{if(redo.length){hist.push(snapshot());restore(redo.pop())}});
+ list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
+ y.oninput=draw;
+ const point=e=>{const b=canvas.getBoundingClientRect();return [Math.round(((e.clientX-b.left)/b.width*280-140)/5)/2,Math.round(((e.clientY-b.top)/b.height*240-120)/5)/2]};
+ canvas.onpointerdown=e=>{const [px,pz]=point(e);if(tool.value!=='move'){anchor=[px,pz];canvas.setPointerCapture(e.pointerId);return}const i=entries.findIndex(a=>Math.hypot(a.position[0]-px,a.position[2]-pz)<1.2&&Math.abs(a.position[1]-Number(y.value))<1.4);if(i<0){x.value=px;z.value=pz;return}list.value=String(i);list.onchange();drag={i,original:structuredClone(entries)};canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointermove=e=>{if(!drag)return;const [px,pz]=point(e);entries[drag.i].position[0]=px;entries[drag.i].position[2]=pz;x.value=px;z.value=pz;draw()};
+ canvas.onpointercancel=()=>{anchor=null;if(drag){entries=drag.original;drag=null;refresh()}};
+ canvas.onpointerup=e=>{if(anchor){const a=anchor;anchor=null;const b=point(e);try{const m=mat.value==='default'?'concrete':mat.value,at=Number(y.value);commit([...entries,...(tool.value==='wall'?[wallPlacement(a,b,at,style.value,m,opening.value,roomRise(entries))]:roomPlacements(a,b,at,style.value,m,roof.value!=='none',roomRise(entries)))])}catch(err){reportError(err)}return}if(!drag)return;const next=structuredClone(entries),i=drag.i;entries=drag.original;drag=null;try{commit(next)}catch(e){reportError(e)}refresh(i)};
+ const build=async(composite,legacy)=>{
+  if(composite&&!entries.length)throw Error('Draw a plan or add a placement first');
+  const s=current();
+  const result=await buildRegionalKit({...s,building:s.options},{legacy,composition:composite?entries:null});
+  const links=result.regionIndex?.regions.reduce((n,r)=>n+r.links.length,0)??0;
+  report((result.sections?.length??1)+' regions · '+(result.allRows??result.rows).length+' modules · '+links+' cross-region support links');
+  return result;
+ };
+ button('Preview architecture destruction',async()=>preview(await build(false,false)));
+ button('Export architecture GLB',async()=>{const k=await build(false,false);downloadKit(k,'glb')});
+ button('Export architecture kit',async()=>downloadKit(await build(false,true),'zip'));
+ button('Preview assembled architecture',async()=>preview(await build(true,false)));
+ button('Export assembled GLB',async()=>downloadKit(await build(true,false),'glb'));
+ button('Export assembled architecture',async()=>downloadKit(await build(true,true),'zip'));
+ button('Show structural support loads',async()=>{const k=await build(!!entries.length,false);const loads=(k.sections??[{id:'main',kit:k}]).flatMap(({id,kit})=>{
+  const graph=validateSupport(kit.manifest,kit.profile),result=collapse(graph,initialHealth(graph,.5),.5);
+  return kit.profile.nodes.map(n=>[id+'/'+n.id,Math.round(100*(result.loads[n.id]??0)/n.capacity)]);
+ }).sort((a,b)=>b[1]-a[1]);report('Highest gameplay load ratios: '+loads.slice(0,8).map(([id,pct])=>id+' '+pct+'%').join('; ')+' · '+k.triangles.join('/')+' LOD triangles')});
+ button('Save architectural prefab',()=>saveProject({version:1,kind:'mazat-architecture-prefab',entries}));
+ const file=document.createElement('input');file.type='file';file.accept='.json';file.hidden=true;root.append(file);
+ button('Open architectural prefab',()=>file.click());file.onchange=async()=>{try{const f=file.files[0];if(!f||f.size>500000)throw Error('Invalid prefab file');const p=JSON.parse(await f.text());if(p.version!==1||p.kind!=='mazat-architecture-prefab'||!Array.isArray(p.entries))throw Error('Invalid prefab');commit(p.entries)}catch(e){reportError(e)}finally{file.value=''}};
+ refresh();
+}

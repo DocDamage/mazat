@@ -28,7 +28,8 @@ module.exports = async function testEditor(page, root) {
     await ready();
     assert.equal(await input.inputValue(), name);
     assert.equal(await page.locator("#heading").innerText(), "Clothes");
-    assert.equal(await page.locator("#categories button:visible").count(), 3);
+    assert.deepEqual(await page.locator("#categories button:visible").evaluateAll(items => items.map(b => b.dataset.tab)),
+      ["Clothes", "Shading", "Motion", "Pets", "Mounts", "Structures"]);
   };
   await page.waitForSelector("#try-sample");
   for (const name of ["bad.vrm", "bad.avatar.json"]) {

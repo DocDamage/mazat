@@ -11,6 +11,8 @@ const files = readdirSync(dir, { recursive: true })
   .map((n) => n.replaceAll("\\", "/"))
   .filter((n) => statSync(dir + n).isFile());
 const pack = unzipSync(readFileSync("site/generated/studio-base.zip"));
+const { validateDesktopRuntime } = await import("../tools/kinds/production/desktop-runtime.mjs");
+console.log("Desktop Godot runtime verified", validateDesktopRuntime(pack));
 const library = "studio/library/";
 const stock = process.env.MAZAT_PAGES_SHA;
 const resources = files.filter(file => file.startsWith(library));

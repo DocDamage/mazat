@@ -58,12 +58,16 @@ function query(node,min,max,out=[]){
 }
 export function withStructures(base,manifest){
  const states=new Map();let colliders=tree(boxes(manifest,states));
- function refit(){colliders=tree(boxes(manifest,states))}
  const near=(a,b,r)=>query(colliders,a.map((v,i)=>Math.min(v,b[i])-r),a.map((v,i)=>Math.max(v,b[i])+r));
- function setState(id,state){
-  const p=manifest.pieces.find(p=>p.pieceId===id);if(!p||!manifest.assets[p.piece].states[state])throw Error("Unknown structure state");
-  states.set(id,state);refit();
+ function setStates(changes){
+  const next=new Map(states);
+  for(const [id,state] of changes){
+   const p=manifest.pieces.find(p=>p.pieceId===id);if(!p||!manifest.assets[p.piece].states[state])throw Error("Unknown structure state");
+   next.set(id,state);
+  }
+  const built=tree(boxes(manifest,next));states.clear();for(const [k,v] of next)states.set(k,v);colliders=built;return true;
  }
+ function setState(id,state){return setStates([[id,state]])}
  function ragdollContacts(p,r){return [...(base.ragdollContacts?.(p,r)??[]),...near(p,p,r).map(b=>contact(p,r,b)).filter(x=>x&&x.depth>0)]}
  function ragdollSweep(a,b,r){
   let best=base.ragdollSweep?.(a,b,r)??null;
@@ -85,7 +89,7 @@ export function withStructures(base,manifest){
    if(x>=box.min[0]&&x<=box.max[0]&&z>=box.min[2]&&z<=box.max[2]&&(!support||y>support.height))support={height:y,t,material:'structure',pieceId:box.pieceId};
   }return support;
  }
- const world={...base,setStructureState:setState,ragdollContacts,ragdollSweep,groundHeight,supportSweep,clear,
+ const world={...base,setStructureState:setState,setStructureStates:setStates,ragdollContacts,ragdollSweep,groundHeight,supportSweep,clear,
   ragdollRegionClear(p,old,r){
    if(!base.ragdollRegionClear?.(p,old,r))return false;
    return near(p.toArray(),(old??p).toArray(),r).length===0;

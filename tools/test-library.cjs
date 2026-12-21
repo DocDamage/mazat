@@ -7,7 +7,8 @@ module.exports = async function testLibrary(page) {
   // PS2 has its own light, so it has no Lighting tab.
   const ready = async (build) => {
     await page.waitForSelector("#export:enabled", {timeout: 90000});
-    assert.equal(await page.locator("#categories button:visible").count(), build === "PS2" ? 6 : 7);
+    const tabs = ["Face", "Hair", "Body", "Clothes", "Shading", ...(build === "PS2" ? [] : ["Lighting"]), "Motion", "Pets", "Mounts", "Structures"];
+    assert.deepEqual(await page.locator("#categories button:visible").evaluateAll(items => items.map(b => b.dataset.tab)), tabs);
   };
   const exportModel = async (style) => {
     const [file] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101215">
+  <title>MAZAT V59 · Destruction benchmark</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./run.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand">
+      <svg width="30" height="31" viewBox="0 0 30 31" fill="currentColor" aria-hidden="true">
+        <path d="M1 8 8 4l7 4 7-4 7 4-7 4-7-4-7 4Z"/>
+        <path d="M1 10 8 14v13l-7-4Zm28 0-7 4v13l7-4Z"/>
+        <path d="M10 13.8 15 11l5 2.8v7L15 18l-5 2.8Z"/>
+      </svg>
+      <strong>MAZAT</strong><span class="badge">V59</span>
+    </div>
+    <span class="title">Destruction benchmark</span>
+    <div class="device">
+      <span class="label">Renderer</span>
+      <span id="adapter">Detecting graphics adapter…</span>
+    </div>
+  </header>
+  <main>
+    <div class="stage">
+      <canvas width="1920" height="1080" id="world" aria-label="City destruction simulation"></canvas>
+      <div class="hud" role="group" aria-label="Live measurements">
+        <div><span class="label">Time</span><strong><span id="elapsed">0.0</span> <small>/ 60 s</small></strong></div>
+        <div><span class="label">FPS</span><strong><span id="fps">—</span></strong></div>
+        <div><span class="label">Fragments</span><strong id="fragments">0</strong></div>
+        <div><span class="label">Waves</span><strong id="waves">0</strong></div>
+        <div><span class="label">No power</span><strong id="dark">0</strong></div>
+        <div><span class="label">Flooded</span><strong id="flood">0</strong></div>
+      </div>
+      <section id="intro" class="panel" aria-labelledby="heading">
+        <div class="label eyebrow">RTX 3060 &nbsp; / &nbsp; 60 FPS target</div>
+        <h1 id="heading">City stress test</h1>
+        <nav class="scenarios" aria-label="Workload"><a href="./">Four city blocks</a><a href="./?tower=1">20-storey tower</a></nav>
+        <p>Run 60 seconds of impacts, shockwaves, electrical faults and flooding at 1920 × 1080. Keep this tab visible.</p>
+        <button type="button" id="start" disabled>
+          <svg width="13" height="14" viewBox="0 0 13 14" fill="currentColor" aria-hidden="true"><path d="M1 1 12 7 1 13Z"/></svg>
+          Start 60-second test
+        </button>
+      </section>
+      <progress id="progress" max="60" value="0" aria-label="Elapsed benchmark time in seconds"></progress>
+    </div>
+    <section id="results" aria-label="Benchmark results" hidden>
+      <div class="panel recap">
+        <header><h2>Test results</h2><strong id="verdict" role="status">—</strong></header>
+        <dl>
+          <div class="primary"><dt>Average FPS</dt><dd><span id="outFps">—</span></dd></div>
+          <div><dt>1% low FPS</dt><dd><span id="outLow">—</span></dd></div>
+          <div><dt>p95 frame</dt><dd><span id="outP95">—</span> <small>ms</small></dd></div>
+          <div><dt>p99 frame</dt><dd><span id="outP99">—</span> <small>ms</small></dd></div>
+          <div><dt>Slowest frame</dt><dd><span id="outWorst">—</span> <small>ms</small></dd></div>
+          <div><dt>Steps dropped</dt><dd><span id="outDropped">—</span></dd></div>
+          <div><dt>Modules broken</dt><dd><span id="outBroken">—</span></dd></div>
+          <div><dt>Trips</dt><dd id="outTrips">—</dd></div>
+          <div><dt>Ignitions</dt><dd id="outIgnitions">—</dd></div>
+          <div><dt>Pipe bursts</dt><dd id="outBursts">—</dd></div>
+          <div><dt>Sprinklers</dt><dd id="outSprays">—</dd></div>
+          <div><dt>Peak depth</dt><dd><span id="outDepth">—</span> <small>cm</small></dd></div>
+        </dl>
+        <p id="reasons"></p>
+        <div class="actions">
+          <button type="button" id="save">
+            <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M9 2v9m-4-4 4 4 4-4M2 11v4h14v-4"/></svg>
+            Download JSON
+          </button>
+          <button type="button" class="secondary" id="retry">Run again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div id="status" role="status">Preparing the city…</div>
+    <span class="target">1920 × 1080 &nbsp; / &nbsp; 16.67 ms frame budget</span>
+  </footer>
+</body>
+</html>

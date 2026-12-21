@@ -98,6 +98,52 @@ function pose(vrm, t, stride, speed, air) {
   if (expr?.getExpression("blink"))
     expr.setValue("blink", Math.max(0, 1 - Math.abs((t % 3.5) - 0.31) / 0.09));
 }
+// The park uses long instance batches. On CPU renderers, drawing even the
+// off-camera foliage can block UI events. Keep nearby instances in the front
+// of each buffer, revising only when the camera leaves a 4 m neighborhood.
+// Preserve each original buffer for the next update and when leaving the park.
+function localPark(scene) {
+  const batches = [], origin = new T.Vector3(Infinity, 0, 0);
+  const originalFog = scene.fog.density;
+  scene.fog.density = .055;
+  for (const mesh of scene.children) {
+    if (!mesh.isInstancedMesh) continue;
+    batches.push({mesh, count:mesh.count, matrices:mesh.instanceMatrix.array.slice(),
+      colors:mesh.instanceColor?.array.slice(), cull:mesh.frustumCulled});
+    mesh.frustumCulled = false;
+  }
+  return function update(position) {
+    if (position && origin.distanceToSquared(position) < 16) return;
+    if (position) origin.copy(position);
+    else scene.fog.density = originalFog;
+    for (const {mesh, count, matrices, colors, cull} of batches) {
+      const output = mesh.instanceMatrix.array;
+      let n = 0;
+      if (!position) {
+        output.set(matrices);
+        if (colors) mesh.instanceColor.array.set(colors);
+        mesh.frustumCulled = cull;
+        n = count;
+      } else {
+        for (let i = 0; i < count; i++) {
+          const k = 16*i, dx = matrices[k+12]-position.x, dz = matrices[k+14]-position.z;
+          const d2 = dx*dx + dz*dz;
+          const width = matrices[k]**2 + matrices[k+1]**2 + matrices[k+2]**2;
+          const height = matrices[k+4]**2 + matrices[k+5]**2 + matrices[k+6]**2;
+          const depth = matrices[k+8]**2 + matrices[k+9]**2 + matrices[k+10]**2;
+          const extent = Math.max(width, height, depth);
+          if (d2 > 1024 + extent || extent < d2 * .00018) continue;
+          for (let a = 0; a < 16; a++) output[n*16+a] = matrices[k+a];
+          if (colors) for (let a = 0; a < 3; a++) mesh.instanceColor.array[3*n+a] = colors[3*i+a];
+          n++;
+        }
+      }
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (colors) mesh.instanceColor.needsUpdate = true;
+    }
+  };
+}
 export function start(stage) {
   const renderer = new T.WebGLRenderer({
     powerPreference: "high-performance",
@@ -105,12 +151,19 @@ export function start(stage) {
   });
   const canvas = renderer.domElement;
   const camera = new T.PerspectiveCamera(45, 1, 0.07, 800);
-  renderer.shadowMap.enabled = true;
+  // CPU rasterizers can spend seconds per frame on the park's 4x MSAA,
+  // shadow and depth passes. Keep the same scene and actors on a single pass.
+  const gl = renderer.getContext();
+  const debug = gl.getExtension("WEBGL_debug_renderer_info");
+  const adapter = gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(adapter);
+  renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const { cabin, shadow, markers } = (park ??= createPark());
-  const render = composite(renderer, camera, scene);
+  const local = software ? localPark(scene) : null;
+  const render = software ? () => renderer.render(scene, camera) : composite(renderer, camera, scene);
   const player = new T.Group();
   scene.add(player);
   stage.innerHTML = `<div class="hud"><span class="gem">◆</span><strong>0 / 7</strong><button class="retry" aria-label="Restart run" title="Restart (R)">↻</button></div>
@@ -171,7 +224,8 @@ export function start(stage) {
     const w = stage.clientWidth,
       h = stage.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio, 1600 / w, 1100 / h));
+    const maxWidth = software ? 640 : 1600, maxHeight = software ? 400 : 1100;
+    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio, maxWidth / w, maxHeight / h));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = w < h ? 56 : 45;
@@ -184,7 +238,9 @@ export function start(stage) {
     player.remove(model.scene);
     VRMUtils.deepDispose(model.scene);
   }
+  let loadingActor = false;
   async function select(i, file) {
+    loadingActor = true;
     const ticket = ++stale;
     say("Loading " + (file ? file.name : cast[i][0]) + "…");
     try {
@@ -243,6 +299,8 @@ export function start(stage) {
           4000,
         );
       }
+    } finally {
+      if (ticket === stale) loadingActor = false;
     }
   }
   stage.querySelectorAll("[data-slot]").forEach(
@@ -326,6 +384,7 @@ export function start(stage) {
   };
   const down = (a, b) => Number(keys.has(a) || keys.has(b));
   function frame() {
+    if (software && loadingActor) { now = performance.now(); return; }
     const next = performance.now(),
       dt = Math.min(0.055, (next - now) / 1000);
     now = next;
@@ -407,6 +466,7 @@ export function start(stage) {
       center.z + distance * c * Math.cos(pitch),
     );
     camera.lookAt(center.x, 0.97 + lag, center.z);
+    local?.(camera.position);
     render();
   }
   select(0);
@@ -418,6 +478,7 @@ export function start(stage) {
     observer.disconnect();
     renderer.setAnimationLoop(null);
     if (vrm) release(vrm);
+    local?.(null);
     scene.remove(player);
     renderer.dispose();
     renderer.forceContextLoss();

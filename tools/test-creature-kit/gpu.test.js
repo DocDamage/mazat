@@ -87,7 +87,7 @@ test('device compute transport caches staging buffers and handles device loss wi
  };
  const c=await ComputeDevice.create({gpu:{requestAdapter:async()=>({requestDevice:async()=>device})}});
  assert.ok(c?.healthy);await c.run('pairs',[new Int32Array(16)],8,4,Uint32Array);const n=created;
- await c.run('pairs',[new Int32Array(16)],8,4,Uint32Array);assert.equal(created,n);assert.equal(c.stats.dispatches,2);
+ await c.run('pairs',[new Int32Array(16)],8,4,Uint32Array);assert.equal(created,n);assert.equal(c.stats.dispatches,2);assert.equal(c.stats.bindGroupAllocations,1);assert.equal(c.stats.bufferAllocations,n);
  resolveLoss({message:'fake loss'});await Promise.resolve();assert.equal(c.healthy,false);assert.equal(destroyed,created);await assert.rejects(c.run('pairs',[new Int32Array(16)],8,4,Uint32Array),/lost/i);
 });
 test('frame profiler keeps cadence, backlog and quality failures in the release gate',async()=>{

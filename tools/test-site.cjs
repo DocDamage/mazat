@@ -7,10 +7,10 @@ const fs=require("node:fs");
     configFile:false,base:"/mazat/",root:"site",build:{outDir:"dist"},preview:{host:"127.0.0.1",port:46729,strictPort:true}
   });
   const root = process.env.MAZAT_URL || "http://127.0.0.1:46729/mazat/";
-  const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--enable-gpu"]});
+  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {channel:"chrome"}),args:["--disable-dev-shm-usage","--enable-unsafe-swiftshader","--enable-gpu"]});
   fs.mkdirSync("exports",{recursive:true});
   try {
-    const page=await browser.newPage({viewport:{width:1380,height:840},reducedMotion:"reduce",locale:"en-US"});
+    const page=await browser.newPage({viewport:{width:1380,height:840},deviceScaleFactor:process.env.MAZAT_WEB_SCALE==="0.5"?.5:1,reducedMotion:"reduce",locale:"en-US"});
     page.setDefaultTimeout(30000);
     const errors=[];
     page.on("pageerror",e=>{errors.push(e.message);console.log("error",e.message)});

@@ -68,10 +68,12 @@ export function validateProject(raw,index) {
   }
   return structuredClone(raw);
 }
-export function blank(index){
-  const kit=index.kits.starter_kit;
-  if(!kit)throw Error("Starter kit not installed");
-  return {kind:"structure",schemaVersion:1,name:"Corner Shop",kit:"starter_kit",kitRevision:kit.revision,grid:{cell:kit.cell.slice(),thickness:kit.thickness},
+export function blank(index,kitId="starter_kit"){
+  const kit=index.kits[kitId];
+  if(!kit||!Object.hasOwn(index.kits,kitId))throw Error("Selected kit not installed");
+  const piece=kitId==="starter_kit"?"wall_solid":Object.keys(kit.pieces)[0];
+  if(!piece)throw Error("Kit has no pieces");
+  return {kind:"structure",schemaVersion:1,name:kitId==="starter_kit"?"Corner Shop":"New Structure",kit:kitId,kitRevision:kit.revision,grid:{cell:kit.cell.slice(),thickness:kit.thickness},
     palette:{mat_ext:"#c9b8a3",mat_int:"#e9e4dc",mat_trim:"#3b3f4a",mat_glass:"#9fc6d8"},
-    pieces:[{id:"wall1",piece:"wall_solid",cell:[0,0,0],facing:0,state:"intact"}],destruction:{damagedAt:.5}};
+    pieces:[{id:"wall1",piece,cell:[0,0,0],facing:0,state:"intact"}],destruction:{damagedAt:.5}};
 }

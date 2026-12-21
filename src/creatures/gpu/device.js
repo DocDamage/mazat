@@ -25,8 +25,8 @@ export class ComputeDevice{
  }
  constructor(device,{timeoutMs=3000,dispatchTimeoutMs=250,adapterInfo=''}={}){
   if(!Number.isFinite(timeoutMs)||timeoutMs<=0||!Number.isFinite(dispatchTimeoutMs)||dispatchTimeoutMs<=0)throw Error('Invalid GPU timeout');
-  this.device=device;this.timeoutMs=timeoutMs;this.dispatchTimeoutMs=dispatchTimeoutMs;this.adapterInfo=adapterInfo;this.healthy=true;this.reason=null;this.tail=Promise.resolve();this.pipelines=new Map();this.slots=new Map();
-  this.stats={dispatches:0,bytesUploaded:0,bytesRead:0,failures:0,ms:0};
+  this.device=device;this.timeoutMs=timeoutMs;this.dispatchTimeoutMs=dispatchTimeoutMs;this.adapterInfo=adapterInfo;this.healthy=true;this.reason=null;this.tail=Promise.resolve();this.pipelines=new Map();this.slots=new Map();this.bindGroups=new Map();
+  this.stats={dispatches:0,bytesUploaded:0,bytesRead:0,failures:0,ms:0,bufferAllocations:0,bindGroupAllocations:0};
   device.lost?.then(info=>this.disable('Device lost: '+info.message),()=>this.disable('Device lost'));
   device.addEventListener?.('uncapturederror',e=>this.disable(String(e.error?.message??'Uncaptured GPU error')));
  }
@@ -40,17 +40,17 @@ export class ComputeDevice{
  }
  disable(reason='GPU disposed'){
   if(!this.healthy)return;this.healthy=false;this.reason=reason;
-  for(const b of this.slots.values())b.buffer.destroy();this.slots.clear();this.device.destroy();
+  for(const b of this.slots.values())b.buffer.destroy();this.slots.clear();this.bindGroups.clear();this.device.destroy();
  }
  close(){this.disable()}
  buffer(key,size,usage){
   const old=this.slots.get(key);
   if(old&&old.size>=size)return old.buffer;
-  old?.buffer.destroy();
+  if(old){old.buffer.destroy();this.bindGroups.clear()}
   const max=Math.min(MAX_BYTES,Number(this.device.limits.maxBufferSize));
   const capacity=Math.min(max,Math.max(size,256,2**Math.ceil(Math.log2(size))));
   if(size>capacity)throw Error('GPU buffer budget exceeded');
-  const buffer=this.device.createBuffer({size:capacity,usage});this.slots.set(key,{buffer,size:capacity});return buffer;
+  const buffer=this.device.createBuffer({size:capacity,usage});this.slots.set(key,{buffer,size:capacity});this.stats.bufferAllocations++;return buffer;
  }
  run(name,inputs,outputBytes,count,Type){
   const task=()=>this.dispatch(name,inputs,outputBytes,count,Type);
@@ -70,7 +70,11 @@ export class ComputeDevice{
    if(name==='pairs')d.queue.writeBuffer(output,0,new Uint32Array(1));
    read=this.buffer(name+':map',outputBytes,U.MAP_READ|U.COPY_DST);
    const entries=[...src,output].map((buffer,binding)=>({binding,resource:{buffer,size:sizes[binding]}}));
-   const group=d.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+   let cached=this.bindGroups.get(name);
+   if(!cached||cached.sizes.some((s,i)=>s!==sizes[i])||cached.sizes.length!==sizes.length||cached.buffers.some((b,i)=>b!==entries[i].resource.buffer)){
+    cached={sizes,buffers:entries.map(e=>e.resource.buffer),group:d.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})};this.bindGroups.set(name,cached);this.stats.bindGroupAllocations++
+   }
+   const group=cached.group;
    const enc=d.createCommandEncoder(),pass=enc.beginComputePass();
    pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(count/64));pass.end();
    enc.copyBufferToBuffer(output,0,read,0,outputBytes);d.queue.submit([enc.finish()]);

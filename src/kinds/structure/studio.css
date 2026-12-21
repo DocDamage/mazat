@@ -1,3 +1,4 @@
+@import "./production/utility-controls.css";
 .mazat-structure-studio{width:min(1100px,95vw);max-width:95vw;height:min(780px,90vh);max-height:90vh;padding:16px;color:#e8e9ea;background:#202226;border:1px solid #62676d;border-radius:12px}
 .mazat-structure-studio::backdrop{background:#0009}
 .mazat-structure-studio>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}

@@ -63,14 +63,25 @@ export class MixedStructureScene{
   const s=manifest.assets[r.piece]?.states[r.state],source=s&&prototypes.get(s.sha256);if(!source)throw Error('Unknown structure state');
   const node=source.clone(true);node.name='structure:'+r.pieceId;node.position.fromArray(r.translation);node.quaternion.fromArray(r.rotation);node.userData.structurePieceId=r.pieceId;return node;
  }
- setState(id,state){
+ setState(id,state){return this.setStates([[id,state]])}
+ setStates(changes){
   const c=this.current;if(!c)return false;
-  const next=structuredClone(c.manifest),r=next.pieces.find(p=>p.pieceId===id);
-  if(!r||!next.assets[r.piece].states[state])throw Error('Unknown structure instance/state');
-  if(r.state===state)return true;
-  r.state=state;
+  const next=structuredClone(c.manifest),records=new Map(next.pieces.map(p=>[p.pieceId,p])),staged=new Map(),previous=new Map();
+  for(const [id,state] of changes){
+   const r=records.get(id);if(!r||!Object.hasOwn(next.assets[r.piece].states,state)||staged.has(id))throw Error('Unknown/duplicate structure instance/state');
+   if(r.state===state)continue;
+   r.state=state;staged.set(id,this.makeInstance(r,next,c.prototypes));previous.set(id,c.instances.get(id));
+  }
+  if(!staged.size)return true;
   if(!this.canPlace(next))throw Error('State change would overlap an actor');
-  const node=this.makeInstance(r,next,c.prototypes);c.instances.get(id).removeFromParent();c.root.add(node);c.instances.set(id,node);c.manifest=next;this.changed();return true;
+  const oldManifest=c.manifest;
+  for(const [id,node] of staged){previous.get(id).removeFromParent();c.root.add(node);c.instances.set(id,node)}
+  c.manifest=next;
+  try{this.changed()}catch(e){
+   for(const [id,node] of staged){node.removeFromParent();c.root.add(previous.get(id));c.instances.set(id,previous.get(id))}
+   c.manifest=oldManifest;try{this.changed()}catch{}throw e;
+  }
+  return true;
  }
  clear(){
   ++this.ticket;const old=this.current;this.current=null;

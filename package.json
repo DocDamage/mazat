@@ -19,10 +19,11 @@
     "site:build": "npm run site:prepare && vite build site --config site/vite.config.mjs && node site/metadata.mjs && node site/check.mjs",
     "site:preview": "vite preview site --config site/vite.config.mjs",
     "test:creatures": "node --test tools/test-creature-kit/*.test.js",
-    "test:kinds": "node --test tools/test-kinds/kinds.test.js",
+    "test:kinds": "node --test tools/test-kinds/*.test.js",
     "test:complete": "npm run test:creatures && npm run test:kinds && node --test tools/test-complete/interop.test.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3",
     "@fontsource-variable/cormorant-garamond": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/cinzel": "^5.3.1",
