@@ -1,28 +1,16 @@
 import {TOWN_PLACES,TOWN_TILE} from './town-places.js';
 import {selection,palette} from './catalog.js';
-import {architectureMesh} from './mesh.js';
 import {crossingReach,roadReach,validatePath} from './roads.js';
 import {validateOutline} from './outline-building.js';
 import {carveTerrain,landscapePlan,terrainBasins} from './landscape.js';
 import {compositionRows} from './kit.js';
+import {trianglesOf} from './regions.js';
 // The town generator: turns a baked real place into editable 64 m tiles of
 // Mazat placements (terrain, water, roads, intersections, outline buildings,
 // groves and street lights). A model of the whole town is built once per place
 // and seed, so features crossing a tile edge line up with the next tile; a tile
 // is then cut out, packed into live sections and handed to the editor.
 const T=TOWN_TILE,SECTIONS=24,SECTION_ROWS=96,PLACEMENTS=120,SECTION_TRIANGLES=19000;
-// Near-LOD triangles of planned rows; each live section must stay under 20 000.
-const triCache=new Map();
-function trianglesOf(rows){
- let t=0;
- for(const r of rows){
-  const key=JSON.stringify([r.size,r.material,r.pattern,r.shape,r.style,r.taper??null,r.apex??null,r.points??null,r.cells??null,r.heights??null,r.lift??null]);
-  let n=triCache.get(key);
-  if(n===undefined){n=architectureMesh(r,palette(r.style,r.material)).triangles;if(triCache.size>50000)triCache.clear();triCache.set(key,n)}
-  t+=n;
- }
- return t;
-}
 const CAR=['street','main_street','country_road'];
 // ---- Small helpers ----
 function rand(...keys){let h=2166136261;for(const c of keys.join('|')){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
@@ -199,7 +187,7 @@ export function townModel(id,data,seed=1){
 }
 function permute(a){if(a.length<=1)return [a];return a.flatMap((x,i)=>permute([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]))}
 // ---- One tile ----
-function clip(path,x0,z0,x1,z1){
+export function clip(path,x0,z0,x1,z1){
  const pieces=[];let cur=[];
  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
  for(let i=1;i<path.length;i++){

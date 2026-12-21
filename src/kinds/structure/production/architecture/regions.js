@@ -11,6 +11,7 @@ import {planner} from './plan.js';
 import {prefabExtras} from './prefab-regions.js';
 import {transformMotion} from './mechanisms.js';
 import {StaticBuilder} from '../../glb.js';
+import {architectureMesh} from './mesh.js';
 import {sha256} from '../../hash.js';
 const encode=x=>new TextEncoder().encode(JSON.stringify(x));
 const validName=/^[a-z][a-z0-9_]{0,28}$/;
@@ -35,6 +36,19 @@ function fullPlan(s,options){
  sections.push({id:'lift',rows,links:[{id:pit,source:'foundation'}]});
  return fitUtilities(s,options,sections);
 }
+// Near-LOD triangles of planned rows; each live section must stay under 20 000.
+export const SECTION_TRIANGLES=20000;
+const triCache=new Map();
+export function trianglesOf(rows){
+ let t=0;
+ for(const r of rows){
+  const key=JSON.stringify([r.size,r.material,r.pattern,r.shape,r.style,r.taper??null,r.apex??null,r.points??null,r.cells??null,r.heights??null,r.lift??null]);
+  let n=triCache.get(key);
+  if(n===undefined){n=architectureMesh(r,palette(r.style,r.material)).triangles;if(triCache.size>50000)triCache.clear();triCache.set(key,n)}
+  t+=n;
+ }
+ return t;
+}
 export function splitPlacements(entries){
  const plans=new Map();
  for(const [i,entry] of entries.entries())if(Object.hasOwn(BUILDINGS,entry.type)){
@@ -45,11 +59,13 @@ export function splitPlacements(entries){
  const rows=compositionRows(entries,{regional:true,plans}),chunks=[],sources=new Map();
  for(const [i,entry] of entries.entries()){
   const prefix='p'+i+'_',parts=rows.filter(r=>r.id.startsWith(prefix));
-  let chunk=chunks.at(-1);
+  let chunk=chunks.at(-1);const tris=trianglesOf(parts);
   // Keep complete drives together, even when that leaves slack in an earlier room.
-  if(!chunk||chunk.rows.length+parts.length>96){
-   chunk={id:chunks.length?'section_'+chunks.length:'main',rows:[],links:[]};chunks.push(chunk);
+  // A section also stays within the live near-LOD triangle budget.
+  if(!chunk||chunk.rows.length+parts.length>96||chunk.tris+tris>SECTION_TRIANGLES){
+   chunk={id:chunks.length?'section_'+chunks.length:'main',rows:[],links:[],tris:0};chunks.push(chunk);
   }
+  chunk.tris+=tris;
   if(plans.has(i))(chunk.utilityZones??=[]).push(...(plans.get(i)[0].utilityZones??[]).map(zone=>placeUtilityZone(zone,prefix,entry,true)));
   for(const part of parts)sources.set(part.id,chunk.id);
   for(const part of parts){

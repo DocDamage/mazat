@@ -50,6 +50,9 @@ func rebuild(point: Vector3, impulse: Vector3) -> void:
 		return
 	if state != "fractured":
 		active.add_child(model)
+		# Water surfaces are visual: hosts swim through them, nothing stands on them.
+		if record.get("surface","") == "water":
+			return
 		var body := StaticBody3D.new()
 		body.set_meta("mazat_piece_id",record.pieceId)
 		body.collision_layer = world.solid_layer

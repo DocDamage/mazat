@@ -101,8 +101,8 @@ test('water carves its basin and banks into the terrain under it, wherever both 
   return r.heights[j*17+i]+r.center[1];
  };
  const plain=landscapePlan(pick('hills'),{size:32,seed:2});
- assert.ok(Math.abs(ground(0,0)-.5)<.05,'lake bed');
- assert.ok(Math.abs(ground(0,10)-.5)<.05,'river bed');
+ assert.ok(Math.abs(ground(0,0)+1.5)<.05,'lake bed');
+ assert.ok(Math.abs(ground(0,10)+1)<.05,'river bed');
  assert.ok(Math.abs(ground(0,-6.5)-1.1)<.05,'lake shore');
  assert.ok(plain.some((r,k)=>r.heights.some((h,m)=>Math.abs(h+r.center[1]-rows[k].heights[m]-rows[k].center[1])<1e-6)),'far ground untouched');
  // Moving the water away clears the basins again.
@@ -112,6 +112,6 @@ test('water carves its basin and banks into the terrain under it, wherever both 
  // The outer corner of a river bend is still river bed, not a wedge of ground.
  const bend=[{kind:'line',points:[[-10,0],[0,0],[0,10]],water:[-2.5,2.5],banks:[-4.5,4.5],level:0,bank:.2,floor:-.5}];
  const r=landscapePlan(pick('hills'),{size:16,seed:1,basins:bend})[0];
- assert.ok(Math.abs(r.heights[7*17+9]+r.center[1]+.5)<1e-3);
+ assert.ok(Math.abs(r.heights[7*17+9]+r.center[1]+.5)<1e-3,'bend');
 
 });

@@ -92,7 +92,8 @@ function carve(height,basins){
   const t=near[1]/BLEND,k=t*t*(3-2*t);return (near[2]+near[0].bank)*(1-k)+h*k;
  };
 }
-const BASIN={lake:{bank:.1,floor:-.5},river:{bank:.2,floor:-.5},canal:{bank:.45,floor:-.6},beach:{bank:.08,floor:-.5}};
+// Beds are deep enough to swim in; engines turn water pieces into volumes.
+const BASIN={lake:{bank:.1,floor:-2.5},river:{bank:.2,floor:-2},canal:{bank:.45,floor:-.6},beach:{bank:.08,floor:-2}};
 // Ground sits just under roads, intersections and buildings so they rest on it.
 const SEAT=-.03,ROAD_TYPES=['street','main_street','country_road','gravel_lane','footpath'];
 // World-space basin for a water body, road, intersection or outline building;

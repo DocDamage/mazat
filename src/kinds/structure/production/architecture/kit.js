@@ -101,7 +101,7 @@ export async function buildArchitectureKit(options,{legacy=true,lods=true,compos
  if(intact.broken.length)throw Error('Unstable authored assembly');
  for(const n of nodes)n.capacity=Math.max(n.weight*2,(intact.loads[n.id]??n.weight)*1.65);
  const asset={id:s.id,license,category:s.category,modules:moduleStats,lods:lodRows,scope:'Live fracture source is current GLB; legacy fallback states are approximate, not the production fracture path. Round modules use surface collisions; all LODs are render only.'};
- if(triangles[0]>20000||lods&&!(triangles[0]>=triangles[1]&&triangles[1]>=triangles[2]))throw Error('Assembly triangle budget');
+ if(triangles[0]>20000||lods&&!(triangles[0]>=triangles[1]&&triangles[1]>=triangles[2]))throw Error('Assembly triangle budget '+triangles.join('/'));
  for(const [name,obj] of [['manifest.json',manifest],['support.json',profile],['asset.json',asset]])files.set(name,encode(obj));
  return {manifest,profile,asset,files,triangles,rows};
 }
