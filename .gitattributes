@@ -10,3 +10,4 @@
 *.png binary
 *.gif binary
 /src/integration/** text eol=lf
+*.wav binary
