@@ -244,6 +244,7 @@ for (const path of [
   "src/generation/seed.js",
   "src/generation/variant.js",
   "src/materials/layers.js",
+  "src/materials/marks.js",
   "src/optimization/metrics.js",
   "src/render/palettes.js",
   "src/schema/numeric.js",

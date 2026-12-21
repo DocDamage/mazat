@@ -4,6 +4,7 @@ import { shadingFor } from "./shading.js";
 import { tissueSettings } from "./soft-tissue.js";
 import { validateFashion } from "./fashion/fit.js";
 import { validateLayers } from "./materials/layers.js";
+import { validateMarks } from "./materials/marks.js";
 import { validateGeneration } from "./generation/seed.js";
 export const cast = [
   {
@@ -270,6 +271,9 @@ export function validate(p, lib) {
     tissueSettings(findModel(p.base).body, p.softTissue);
   }
   validateLayers(p);
+  validateMarks(p.marks);
+  if (p.marks?.length && p.base === "import")
+    throw Error("Scars and tattoos require a fitted starter.");
   validateGeneration(p.generation);
   validateFashion(p, lib.pieces);
   if (p.tone !== 0 && (!Number.isInteger(p.tone) || !skinFor(lib, p.tone)))

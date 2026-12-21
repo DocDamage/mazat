@@ -7,6 +7,7 @@ import { templates, fromTemplate } from "../src/templates.js";
 import { builds, physiques } from "../src/physiques.js";
 import { traitImage, traits } from "../src/traits.js";
 import { wardrobeCatalog } from "../src/wardrobe.js";
+import { markRegions } from "../src/materials/marks.js";
 
 // Check exact case even on Windows. The target may be a Linux static server.
 export function checkLibrary(directory) {
@@ -86,6 +87,17 @@ export function checkLibrary(directory) {
     );
     requireFile("wings/" + s.texture);
     requireFile("wings/" + s.modes.file, frames * wings.animated.length * 16);
+  }
+  const marks = json("marks/index.json");
+  const markSets = new Set(marks.sets.map((s) => s.id));
+  const markIds = new Set();
+  for (const m of marks.marks) {
+    if (markIds.has(m.id)) errors.push("Duplicate mark " + m.id);
+    markIds.add(m.id);
+    if (!markSets.has(m.set)) errors.push(m.id + " references missing set " + m.set);
+    if (!markRegions[m.region]) errors.push(m.id + " has unknown body area " + m.region);
+    if (m.file !== "marks/" + m.id + ".png") errors.push(m.id + " has an unexpected file");
+    requireFile(m.file);
   }
   for (const id of brows) requireFile("features/brow-" + id + ".png");
   for (const id of irises) requireFile("features/iris-" + id + ".png");

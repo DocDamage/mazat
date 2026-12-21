@@ -1299,6 +1299,9 @@ const ready = loadCatalog()
     if (!b) return importOnly();
     const catalog = parseJSON(b);
     catalog.pieces = wardrobeCatalog(parseJSON(await bytes("pieces/index.json")));
+    catalog.marks = await bytes("marks/index.json")
+      .then(parseJSON)
+      .catch(() => ({ sets: [], marks: [] }));
     lib = catalog;
     if (lib.items?.length) openLibrary = libraryBrowser(lib, bytes);
     templates($("gallery"));
@@ -1343,12 +1346,13 @@ if (import.meta.hot)
       async reload() {
         const fresh = async (file) =>
           (await fetch("./library/" + file, { cache: "no-store" })).json();
-        const [index, pieces] = await Promise.all([
+        const [index, pieces, marks] = await Promise.all([
           fresh("index.json"),
           fresh("pieces/index.json"),
+          fresh("marks/index.json").catch(() => ({ sets: [], marks: [] })),
         ]);
         if (lib && !lib.importOnly)
-          Object.assign(lib, index, { pieces: wardrobeCatalog(pieces) });
+          Object.assign(lib, index, { pieces: wardrobeCatalog(pieces), marks });
         worker.postMessage({ flush: Date.now() });
         if (recipe) {
           rebuild();

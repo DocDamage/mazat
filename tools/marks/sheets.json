@@ -1,0 +1,101 @@
+{
+  "note": "Labels and default body areas for the 24 Character Lab sheets in docs/marks. Pieces run left to right on each sheet.",
+  "sets": [
+    { "id": "scr-01", "kind": "scar", "sheet": "scars/scars-01.jpeg", "label": "Combat scars & slashes", "pieces": [
+      ["Facial eye slash", "eye"], ["Chest blade laceration", "chest"], ["Shoulder claw scars", "shoulder"],
+      ["Stitched abdomen scar", "abdomen"], ["Forearm parry scar", "forearm"], ["Throat & neck laceration", "neck"],
+      ["Back blade slash", "back"], ["Beast claw mark", "ribs"], ["Thigh slash wound", "thigh"] ] },
+    { "id": "scr-02", "kind": "scar", "sheet": "scars/scars-02.jpeg", "skip": [1, 2, 3, 4, 5, 6, 7, 8, 9], "key": 10, "dark": true, "label": "Shrapnel, burns & blast damage", "pieces": [
+      ["Facial burn scar", "cheek"], ["Blast shrapnel cluster", "shoulder"], ["Chest burn contracture", "chest"],
+      ["Explosion impact scar", "abdomen"], ["Forearm splatter burns", "forearm"], ["Back shrapnel peppering", "back"],
+      ["Keloid flank scar", "ribs"], ["Chemical / acid scar", "upperArm"], ["Thigh burst scar", "thigh"] ] },
+    { "id": "scr-03", "kind": "scar", "sheet": "scars/scars-03.jpeg", "darkGlass": true, "skip": [6], "label": "Beast mauls & monster claw scars", "pieces": [
+      ["Triple face claw", "face"], ["Quad claw chest maul", "chest"], ["Shoulder beast tear", "shoulder"],
+      ["Predator bite mark", "upperArm"], ["Forearm shred marks", "forearm"], ["Back quad claw rake", "back"],
+      ["Rib beast scrape", "ribs"], ["Monster talon grip", "upperArm"], ["Thigh claw maul", "thigh"] ] },
+    { "id": "scr-04", "kind": "scar", "sheet": "scars/scars-04.jpeg", "label": "Surgical, stitched & trauma scars", "pieces": [
+      ["Craniotomy stitches", "temple"], ["Sternotomy chest scar", "chest"], ["Shoulder staple line", "shoulder"],
+      ["Abdominal suture scar", "abdomen"], ["Puncture & drain scars", "abdomen"], ["Spine incision scar", "spine"],
+      ["Hip / flank trauma scar", "ribs"], ["Forearm reconstruction", "forearm"], ["Knee joint suture", "knee"] ] },
+    { "id": "scr-05", "kind": "scar", "sheet": "scars/scars-05.jpeg", "skip": [1, 4, 6, 9], "label": "Arcane, occult & runic scarring", "pieces": [
+      ["Arcane spine runes", "spine"], ["Sacrificial chest crest", "chest"], ["Occult eye brand", "face"],
+      ["Runic sleeve scar", "forearm"], ["Throat ritual scars", "neck"], ["Eldritch rib glyphs", "ribs"],
+      ["Branded shoulder sigil", "shoulder"], ["Hand ritual markings", "hand"], ["Calf runic band", "calf"] ] },
+    { "id": "scr-06", "kind": "scar", "sheet": "scars/scars-06.jpeg", "darkGlass": true, "skip": [3, 5], "dark": true, "label": "Cybernetic seams & implant scars", "pieces": [
+      ["Neural spine seams", "spine"], ["Cyber-heart chest seam", "chest"], ["Cranial port scars", "temple"],
+      ["Subdermal hardware lines", "shoulder"], ["Neck interface scars", "neck"], ["Prosthetic border scar", "upperArm"],
+      ["Rib chip insertion", "ribs"], ["Wrist interface scar", "wrist"], ["Calf implant seam", "calf"] ] },
+    { "id": "scr-07", "kind": "scar", "sheet": "scars/scars-07.jpeg", "label": "Dueling & rapier puncture scars", "pieces": [
+      ["Schmiss dueling scar", "cheek"], ["Rapier clavicle thrust", "neck"], ["Chest pierce scar", "chest"],
+      ["Parrying forearm nicks", "forearm"], ["Shoulder thrust puncture", "shoulder"], ["Rib fencing slash", "ribs"],
+      ["Back lunge pierce", "back"], ["Flank puncture wound", "ribs"], ["Thigh thrust scar", "thigh"] ] },
+    { "id": "scr-08", "kind": "scar", "sheet": "scars/scars-08.jpeg", "skip": [3, 6, 8], "label": "Frostbite & cold weather scars", "pieces": [
+      ["Facial frostbite scar", "cheek"], ["Frost crack shoulder", "shoulder"], ["Ice-burn chest scar", "chest"],
+      ["Extensor frost lesion", "forearm"], ["Frostbite hand trauma", "hand"], ["Cold wind abrasions", "back"],
+      ["Back ice-splinter scar", "back"], ["Flank frostbite patch", "ribs"], ["Calf freezing scar", "calf"] ] },
+    { "id": "scr-09", "kind": "scar", "sheet": "scars/scars-09.jpeg", "darkGlass": true, "skip": [2, 6], "label": "Barbed wire & trench scars", "pieces": [
+      ["Jagged wire chest rake", "chest"], ["Barbed wire forearm wrap", "forearm"], ["Shoulder wire snag", "shoulder"],
+      ["Rib wire tear", "ribs"], ["Neck / collar wire cut", "neck"], ["Back wire entanglement", "back"],
+      ["Flank tearing scar", "ribs"], ["Wrist wire scrape", "wrist"], ["Calf wire laceration", "calf"] ] },
+    { "id": "scr-10", "kind": "scar", "sheet": "scars/scars-10.jpeg", "skip": [1, 2, 3, 4, 5, 6, 7, 8, 9], "label": "Ritual scarification & brandings", "pieces": [
+      ["Back ritual pattern", "back"], ["Clan crest chest scars", "chest"], ["Shoulder keloid chevrons", "shoulder"],
+      ["Forearm scar sleeve", "forearm"], ["Facial ceremonial scars", "face"], ["Flank scarification rows", "ribs"],
+      ["Blade tribe mark", "shoulderBlade"], ["Wrist ceremonial band", "wrist"], ["Calf warrior bands", "calf"] ] },
+    { "id": "scr-11", "kind": "scar", "sheet": "scars/scars-11.jpeg", "skip": [7], "label": "Poisoned blade & corrosion scars", "pieces": [
+      ["Poison blade chest scar", "chest"], ["Toxic shoulder splatter", "shoulder"], ["Venomous cheek scar", "cheek"],
+      ["Necrotic forearm scar", "forearm"], ["Acid corrosion neck scar", "neck"], ["Back envenomed slash", "back"],
+      ["Flank corrosive patch", "ribs"], ["Wrist envenomed puncture", "wrist"], ["Calf corrosion scar", "calf"] ] },
+    { "id": "scr-12", "kind": "scar", "sheet": "scars/scars-12.jpeg", "darkGlass": true, "skip": [1, 2, 3, 5, 9], "label": "Rope, shackle & captivity scars", "pieces": [
+      ["Scourge back scars", "back"], ["Wrist shackle ring", "wrist"], ["Ankle shackle ring", "ankle"],
+      ["Rope burn throat scar", "neck"], ["Prisoner brand scar", "upperArm"], ["Shoulder binding scar", "shoulder"],
+      ["Rib scourge lashes", "ribs"], ["Forearm rope friction", "forearm"], ["Torso restraint scar", "torso"] ] },
+    { "id": "tat-01", "kind": "tattoo", "sheet": "tattoos/tattoos-01.jpeg", "label": "Celtic & runic warrior", "pieces": [
+      ["Full back piece", "back"], ["Chest knotwork", "chest"], ["Upper sleeve", "upperArm"],
+      ["Forearm wrap", "forearm"], ["Neck & collar", "neck"], ["Rib & flank", "ribs"],
+      ["Shoulder blade crest", "shoulderBlade"], ["Hand & wrist runes", "hand"], ["Calf & leg band", "calf"] ] },
+    { "id": "tat-02", "kind": "tattoo", "sheet": "tattoos/tattoos-02.jpeg", "label": "Arcane glowing mana", "pieces": [
+      ["Celestial back piece", "back"], ["Arcane chest sigil", "chest"], ["Mana sleeve", "upperArm"],
+      ["Conduit forearm", "forearm"], ["Astral neck mark", "neck"], ["Flank spell matrix", "ribs"],
+      ["Shoulder sigil", "shoulder"], ["Hand & palm glyphs", "hand"], ["Leg leylines", "calf"] ] },
+    { "id": "tat-03", "kind": "tattoo", "sheet": "tattoos/tattoos-03.jpeg", "label": "Dark eldritch & horror", "pieces": [
+      ["Eldritch back piece", "back"], ["Thorny chest plate", "chest"], ["Eye & tentacle sleeve", "upperArm"],
+      ["Skeletal forearm", "forearm"], ["Throat thorns", "neck"], ["Flank occult rib", "ribs"],
+      ["Blade sigil", "shoulderBlade"], ["Hand & knuckle marks", "hand"], ["Briar leg sleeve", "calf"] ] },
+    { "id": "tat-04", "kind": "tattoo", "sheet": "tattoos/tattoos-04.jpeg", "skinPieces": [8], "skip": [8], "label": "Japanese irezumi", "pieces": [
+      ["Ryu back piece", "back"], ["Munewari chest", "chest"], ["Oni sleeve", "upperArm"],
+      ["Koi forearm", "forearm"], ["Hannya sleeve", "upperArm"], ["Flank waves", "ribs"],
+      ["Tiger shoulder", "shoulder"], ["Hand & wrist bands", "hand"], ["Leg irezumi wrap", "calf"] ] },
+    { "id": "tat-05", "kind": "tattoo", "sheet": "tattoos/tattoos-05.jpeg", "inset": 0.13, "skip": [3, 6], "label": "Cybernetic tech", "pieces": [
+      ["Cyber back matrix", "back"], ["Chest core plate", "chest"], ["Upper tech sleeve", "upperArm"],
+      ["Forearm data bus", "forearm"], ["Neck interface", "neck"], ["Flank power array", "ribs"],
+      ["Shoulder node", "shoulder"], ["Hand cyber-glyphs", "hand"], ["Leg conduit wrap", "calf"] ] },
+    { "id": "tat-06", "kind": "tattoo", "sheet": "tattoos/tattoos-06.jpeg", "skinPieces": [3], "label": "Adventurer & maritime", "pieces": [
+      ["Kraken back piece", "back"], ["Eagle chest piece", "chest"], ["Nautical sleeve", "upperArm"],
+      ["Dagger forearm", "forearm"], ["Collar swallows", "neck"], ["Flank tiger & rose", "ribs"],
+      ["Compass shoulder", "shoulder"], ["Hand & wrist stars", "hand"], ["Lighthouse leg wrap", "calf"] ] },
+    { "id": "tat-07", "kind": "tattoo", "sheet": "tattoos/tattoos-07.jpeg", "skinPieces": [4, 5, 6, 8, 9], "label": "Draconic scaled", "pieces": [
+      ["Dragonwing back piece", "back"], ["Dragon head chest", "chest"], ["Scaled shoulder cap", "shoulder"],
+      ["Clawed forearm sleeve", "forearm"], ["Draconic throat marks", "neck"], ["Flank scale wrap", "ribs"],
+      ["Shoulder blade embers", "shoulderBlade"], ["Dragon claw hand", "hand"], ["Scaled calf sleeve", "calf"] ] },
+    { "id": "tat-08", "kind": "tattoo", "sheet": "tattoos/tattoos-08.jpeg", "label": "Tribal & shamanic totem", "pieces": [
+      ["Totem spirit back", "back"], ["Bear spirit chest", "chest"], ["Eagle shoulder cap", "shoulder"],
+      ["Wolf spirit sleeve", "upperArm"], ["Shamanic neck band", "neck"], ["Geometric rib wrap", "ribs"],
+      ["Spirit crest blade", "shoulderBlade"], ["Wrist & hand glyphs", "hand"], ["Totem calf sleeve", "calf"] ] },
+    { "id": "tat-09", "kind": "tattoo", "sheet": "tattoos/tattoos-09.jpeg", "skinPieces": [3, 5, 6, 8, 9], "label": "Steampunk clockwork", "pieces": [
+      ["Chrono back piece", "back"], ["Gearwork chestplate", "chest"], ["Clockwork sleeve", "upperArm"],
+      ["Piston forearm", "forearm"], ["Collar cogwheels", "neck"], ["Flank steamwork", "ribs"],
+      ["Gear crest blade", "shoulderBlade"], ["Hand & wrist cogs", "hand"], ["Mechanic leg wrap", "calf"] ] },
+    { "id": "tat-10", "kind": "tattoo", "sheet": "tattoos/tattoos-10.jpeg", "skip": [8], "skinPieces": [4, 8, 9], "label": "Holy paladin & celestial", "pieces": [
+      ["Seraphim back wings", "back"], ["Sacred sun chest", "chest"], ["Angelic sleeve", "upperArm"],
+      ["Liturgy forearm", "forearm"], ["Divine neck collar", "neck"], ["Holy order rib wrap", "ribs"],
+      ["Guardian blade crest", "shoulderBlade"], ["Sacred wrist & hand", "hand"], ["Sacred light leg sleeve", "calf"] ] },
+    { "id": "tat-11", "kind": "tattoo", "sheet": "tattoos/tattoos-11.jpeg", "skinPieces": [3, 4, 8, 9], "label": "Druidic woodland", "pieces": [
+      ["Sylvan forest back", "back"], ["Triskelion chest", "chest"], ["Oak & ivy sleeve", "upperArm"],
+      ["Ivy vine forearm", "forearm"], ["Forest antler collar", "neck"], ["Sylvan rib wrap", "ribs"],
+      ["Lunar oak blade", "shoulderBlade"], ["Nature wrist & hand", "hand"], ["Woodland calf sleeve", "calf"] ] },
+    { "id": "tat-12", "kind": "tattoo", "sheet": "tattoos/tattoos-12.jpeg", "label": "Assassin & shadow rogue", "pieces": [
+      ["Shadow raven back", "back"], ["Dagger & rose chest", "chest"], ["Venomous sleeve", "upperArm"],
+      ["Blade & cipher forearm", "forearm"], ["Rogue collar mark", "neck"], ["Guild cipher rib", "ribs"],
+      ["Shadow blade crest", "shoulderBlade"], ["Covert hand & wrist", "hand"], ["Hidden blade leg wrap", "calf"] ] }
+  ]
+}

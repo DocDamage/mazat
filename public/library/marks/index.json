@@ -1,0 +1,1524 @@
+{
+ "sets": [
+  {
+   "id": "scr-01",
+   "kind": "scar",
+   "label": "Combat scars & slashes"
+  },
+  {
+   "id": "scr-03",
+   "kind": "scar",
+   "label": "Beast mauls & monster claw scars"
+  },
+  {
+   "id": "scr-04",
+   "kind": "scar",
+   "label": "Surgical, stitched & trauma scars"
+  },
+  {
+   "id": "scr-05",
+   "kind": "scar",
+   "label": "Arcane, occult & runic scarring"
+  },
+  {
+   "id": "scr-06",
+   "kind": "scar",
+   "label": "Cybernetic seams & implant scars"
+  },
+  {
+   "id": "scr-07",
+   "kind": "scar",
+   "label": "Dueling & rapier puncture scars"
+  },
+  {
+   "id": "scr-08",
+   "kind": "scar",
+   "label": "Frostbite & cold weather scars"
+  },
+  {
+   "id": "scr-09",
+   "kind": "scar",
+   "label": "Barbed wire & trench scars"
+  },
+  {
+   "id": "scr-11",
+   "kind": "scar",
+   "label": "Poisoned blade & corrosion scars"
+  },
+  {
+   "id": "scr-12",
+   "kind": "scar",
+   "label": "Rope, shackle & captivity scars"
+  },
+  {
+   "id": "tat-01",
+   "kind": "tattoo",
+   "label": "Celtic & runic warrior"
+  },
+  {
+   "id": "tat-02",
+   "kind": "tattoo",
+   "label": "Arcane glowing mana"
+  },
+  {
+   "id": "tat-03",
+   "kind": "tattoo",
+   "label": "Dark eldritch & horror"
+  },
+  {
+   "id": "tat-04",
+   "kind": "tattoo",
+   "label": "Japanese irezumi"
+  },
+  {
+   "id": "tat-05",
+   "kind": "tattoo",
+   "label": "Cybernetic tech"
+  },
+  {
+   "id": "tat-06",
+   "kind": "tattoo",
+   "label": "Adventurer & maritime"
+  },
+  {
+   "id": "tat-07",
+   "kind": "tattoo",
+   "label": "Draconic scaled"
+  },
+  {
+   "id": "tat-08",
+   "kind": "tattoo",
+   "label": "Tribal & shamanic totem"
+  },
+  {
+   "id": "tat-09",
+   "kind": "tattoo",
+   "label": "Steampunk clockwork"
+  },
+  {
+   "id": "tat-10",
+   "kind": "tattoo",
+   "label": "Holy paladin & celestial"
+  },
+  {
+   "id": "tat-11",
+   "kind": "tattoo",
+   "label": "Druidic woodland"
+  },
+  {
+   "id": "tat-12",
+   "kind": "tattoo",
+   "label": "Assassin & shadow rogue"
+  }
+ ],
+ "marks": [
+  {
+   "id": "scr-01-01",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Facial eye slash",
+   "region": "eye",
+   "file": "marks/scr-01-01.png"
+  },
+  {
+   "id": "scr-01-02",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Chest blade laceration",
+   "region": "chest",
+   "file": "marks/scr-01-02.png"
+  },
+  {
+   "id": "scr-01-03",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Shoulder claw scars",
+   "region": "shoulder",
+   "file": "marks/scr-01-03.png"
+  },
+  {
+   "id": "scr-01-04",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Stitched abdomen scar",
+   "region": "abdomen",
+   "file": "marks/scr-01-04.png"
+  },
+  {
+   "id": "scr-01-05",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Forearm parry scar",
+   "region": "forearm",
+   "file": "marks/scr-01-05.png"
+  },
+  {
+   "id": "scr-01-06",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Throat & neck laceration",
+   "region": "neck",
+   "file": "marks/scr-01-06.png"
+  },
+  {
+   "id": "scr-01-07",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Back blade slash",
+   "region": "back",
+   "file": "marks/scr-01-07.png"
+  },
+  {
+   "id": "scr-01-08",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Beast claw mark",
+   "region": "ribs",
+   "file": "marks/scr-01-08.png"
+  },
+  {
+   "id": "scr-01-09",
+   "set": "scr-01",
+   "kind": "scar",
+   "label": "Thigh slash wound",
+   "region": "thigh",
+   "file": "marks/scr-01-09.png"
+  },
+  {
+   "id": "scr-03-01",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Triple face claw",
+   "region": "face",
+   "file": "marks/scr-03-01.png"
+  },
+  {
+   "id": "scr-03-02",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Quad claw chest maul",
+   "region": "chest",
+   "file": "marks/scr-03-02.png"
+  },
+  {
+   "id": "scr-03-03",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Shoulder beast tear",
+   "region": "shoulder",
+   "file": "marks/scr-03-03.png"
+  },
+  {
+   "id": "scr-03-04",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Predator bite mark",
+   "region": "upperArm",
+   "file": "marks/scr-03-04.png"
+  },
+  {
+   "id": "scr-03-05",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Forearm shred marks",
+   "region": "forearm",
+   "file": "marks/scr-03-05.png"
+  },
+  {
+   "id": "scr-03-07",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Rib beast scrape",
+   "region": "ribs",
+   "file": "marks/scr-03-07.png"
+  },
+  {
+   "id": "scr-03-08",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Monster talon grip",
+   "region": "upperArm",
+   "file": "marks/scr-03-08.png"
+  },
+  {
+   "id": "scr-03-09",
+   "set": "scr-03",
+   "kind": "scar",
+   "label": "Thigh claw maul",
+   "region": "thigh",
+   "file": "marks/scr-03-09.png"
+  },
+  {
+   "id": "scr-04-01",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Craniotomy stitches",
+   "region": "temple",
+   "file": "marks/scr-04-01.png"
+  },
+  {
+   "id": "scr-04-02",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Sternotomy chest scar",
+   "region": "chest",
+   "file": "marks/scr-04-02.png"
+  },
+  {
+   "id": "scr-04-03",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Shoulder staple line",
+   "region": "shoulder",
+   "file": "marks/scr-04-03.png"
+  },
+  {
+   "id": "scr-04-04",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Abdominal suture scar",
+   "region": "abdomen",
+   "file": "marks/scr-04-04.png"
+  },
+  {
+   "id": "scr-04-05",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Puncture & drain scars",
+   "region": "abdomen",
+   "file": "marks/scr-04-05.png"
+  },
+  {
+   "id": "scr-04-06",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Spine incision scar",
+   "region": "spine",
+   "file": "marks/scr-04-06.png"
+  },
+  {
+   "id": "scr-04-07",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Hip / flank trauma scar",
+   "region": "ribs",
+   "file": "marks/scr-04-07.png"
+  },
+  {
+   "id": "scr-04-08",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Forearm reconstruction",
+   "region": "forearm",
+   "file": "marks/scr-04-08.png"
+  },
+  {
+   "id": "scr-04-09",
+   "set": "scr-04",
+   "kind": "scar",
+   "label": "Knee joint suture",
+   "region": "knee",
+   "file": "marks/scr-04-09.png"
+  },
+  {
+   "id": "scr-05-02",
+   "set": "scr-05",
+   "kind": "scar",
+   "label": "Sacrificial chest crest",
+   "region": "chest",
+   "file": "marks/scr-05-02.png"
+  },
+  {
+   "id": "scr-05-03",
+   "set": "scr-05",
+   "kind": "scar",
+   "label": "Occult eye brand",
+   "region": "face",
+   "file": "marks/scr-05-03.png"
+  },
+  {
+   "id": "scr-05-05",
+   "set": "scr-05",
+   "kind": "scar",
+   "label": "Throat ritual scars",
+   "region": "neck",
+   "file": "marks/scr-05-05.png"
+  },
+  {
+   "id": "scr-05-07",
+   "set": "scr-05",
+   "kind": "scar",
+   "label": "Branded shoulder sigil",
+   "region": "shoulder",
+   "file": "marks/scr-05-07.png"
+  },
+  {
+   "id": "scr-05-08",
+   "set": "scr-05",
+   "kind": "scar",
+   "label": "Hand ritual markings",
+   "region": "hand",
+   "file": "marks/scr-05-08.png"
+  },
+  {
+   "id": "scr-06-01",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Neural spine seams",
+   "region": "spine",
+   "file": "marks/scr-06-01.png"
+  },
+  {
+   "id": "scr-06-02",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Cyber-heart chest seam",
+   "region": "chest",
+   "file": "marks/scr-06-02.png"
+  },
+  {
+   "id": "scr-06-04",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Subdermal hardware lines",
+   "region": "shoulder",
+   "file": "marks/scr-06-04.png"
+  },
+  {
+   "id": "scr-06-06",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Prosthetic border scar",
+   "region": "upperArm",
+   "file": "marks/scr-06-06.png"
+  },
+  {
+   "id": "scr-06-07",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Rib chip insertion",
+   "region": "ribs",
+   "file": "marks/scr-06-07.png"
+  },
+  {
+   "id": "scr-06-08",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Wrist interface scar",
+   "region": "wrist",
+   "file": "marks/scr-06-08.png"
+  },
+  {
+   "id": "scr-06-09",
+   "set": "scr-06",
+   "kind": "scar",
+   "label": "Calf implant seam",
+   "region": "calf",
+   "file": "marks/scr-06-09.png"
+  },
+  {
+   "id": "scr-07-01",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Schmiss dueling scar",
+   "region": "cheek",
+   "file": "marks/scr-07-01.png"
+  },
+  {
+   "id": "scr-07-02",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Rapier clavicle thrust",
+   "region": "neck",
+   "file": "marks/scr-07-02.png"
+  },
+  {
+   "id": "scr-07-03",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Chest pierce scar",
+   "region": "chest",
+   "file": "marks/scr-07-03.png"
+  },
+  {
+   "id": "scr-07-04",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Parrying forearm nicks",
+   "region": "forearm",
+   "file": "marks/scr-07-04.png"
+  },
+  {
+   "id": "scr-07-05",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Shoulder thrust puncture",
+   "region": "shoulder",
+   "file": "marks/scr-07-05.png"
+  },
+  {
+   "id": "scr-07-06",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Rib fencing slash",
+   "region": "ribs",
+   "file": "marks/scr-07-06.png"
+  },
+  {
+   "id": "scr-07-07",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Back lunge pierce",
+   "region": "back",
+   "file": "marks/scr-07-07.png"
+  },
+  {
+   "id": "scr-07-08",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Flank puncture wound",
+   "region": "ribs",
+   "file": "marks/scr-07-08.png"
+  },
+  {
+   "id": "scr-07-09",
+   "set": "scr-07",
+   "kind": "scar",
+   "label": "Thigh thrust scar",
+   "region": "thigh",
+   "file": "marks/scr-07-09.png"
+  },
+  {
+   "id": "scr-08-01",
+   "set": "scr-08",
+   "kind": "scar",
+   "label": "Facial frostbite scar",
+   "region": "cheek",
+   "file": "marks/scr-08-01.png"
+  },
+  {
+   "id": "scr-08-02",
+   "set": "scr-08",
+   "kind": "scar",
+   "label": "Frost crack shoulder",
+   "region": "shoulder",
+   "file": "marks/scr-08-02.png"
+  },
+  {
+   "id": "scr-08-04",
+   "set": "scr-08",
+   "kind": "scar",
+   "label": "Extensor frost lesion",
+   "region": "forearm",
+   "file": "marks/scr-08-04.png"
+  },
+  {
+   "id": "scr-08-05",
+   "set": "scr-08",
+   "kind": "scar",
+   "label": "Frostbite hand trauma",
+   "region": "hand",
+   "file": "marks/scr-08-05.png"
+  },
+  {
+   "id": "scr-08-07",
+   "set": "scr-08",
+   "kind": "scar",
+   "label": "Back ice-splinter scar",
+   "region": "back",
+   "file": "marks/scr-08-07.png"
+  },
+  {
+   "id": "scr-08-09",
+   "set": "scr-08",
+   "kind": "scar",
+   "label": "Calf freezing scar",
+   "region": "calf",
+   "file": "marks/scr-08-09.png"
+  },
+  {
+   "id": "scr-09-01",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Jagged wire chest rake",
+   "region": "chest",
+   "file": "marks/scr-09-01.png"
+  },
+  {
+   "id": "scr-09-03",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Shoulder wire snag",
+   "region": "shoulder",
+   "file": "marks/scr-09-03.png"
+  },
+  {
+   "id": "scr-09-04",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Rib wire tear",
+   "region": "ribs",
+   "file": "marks/scr-09-04.png"
+  },
+  {
+   "id": "scr-09-05",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Neck / collar wire cut",
+   "region": "neck",
+   "file": "marks/scr-09-05.png"
+  },
+  {
+   "id": "scr-09-07",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Flank tearing scar",
+   "region": "ribs",
+   "file": "marks/scr-09-07.png"
+  },
+  {
+   "id": "scr-09-08",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Wrist wire scrape",
+   "region": "wrist",
+   "file": "marks/scr-09-08.png"
+  },
+  {
+   "id": "scr-09-09",
+   "set": "scr-09",
+   "kind": "scar",
+   "label": "Calf wire laceration",
+   "region": "calf",
+   "file": "marks/scr-09-09.png"
+  },
+  {
+   "id": "scr-11-01",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Poison blade chest scar",
+   "region": "chest",
+   "file": "marks/scr-11-01.png"
+  },
+  {
+   "id": "scr-11-02",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Toxic shoulder splatter",
+   "region": "shoulder",
+   "file": "marks/scr-11-02.png"
+  },
+  {
+   "id": "scr-11-03",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Venomous cheek scar",
+   "region": "cheek",
+   "file": "marks/scr-11-03.png"
+  },
+  {
+   "id": "scr-11-04",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Necrotic forearm scar",
+   "region": "forearm",
+   "file": "marks/scr-11-04.png"
+  },
+  {
+   "id": "scr-11-05",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Acid corrosion neck scar",
+   "region": "neck",
+   "file": "marks/scr-11-05.png"
+  },
+  {
+   "id": "scr-11-06",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Back envenomed slash",
+   "region": "back",
+   "file": "marks/scr-11-06.png"
+  },
+  {
+   "id": "scr-11-08",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Wrist envenomed puncture",
+   "region": "wrist",
+   "file": "marks/scr-11-08.png"
+  },
+  {
+   "id": "scr-11-09",
+   "set": "scr-11",
+   "kind": "scar",
+   "label": "Calf corrosion scar",
+   "region": "calf",
+   "file": "marks/scr-11-09.png"
+  },
+  {
+   "id": "scr-12-04",
+   "set": "scr-12",
+   "kind": "scar",
+   "label": "Rope burn throat scar",
+   "region": "neck",
+   "file": "marks/scr-12-04.png"
+  },
+  {
+   "id": "scr-12-06",
+   "set": "scr-12",
+   "kind": "scar",
+   "label": "Shoulder binding scar",
+   "region": "shoulder",
+   "file": "marks/scr-12-06.png"
+  },
+  {
+   "id": "scr-12-07",
+   "set": "scr-12",
+   "kind": "scar",
+   "label": "Rib scourge lashes",
+   "region": "ribs",
+   "file": "marks/scr-12-07.png"
+  },
+  {
+   "id": "scr-12-08",
+   "set": "scr-12",
+   "kind": "scar",
+   "label": "Forearm rope friction",
+   "region": "forearm",
+   "file": "marks/scr-12-08.png"
+  },
+  {
+   "id": "tat-01-01",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Full back piece",
+   "region": "back",
+   "file": "marks/tat-01-01.png"
+  },
+  {
+   "id": "tat-01-02",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Chest knotwork",
+   "region": "chest",
+   "file": "marks/tat-01-02.png"
+  },
+  {
+   "id": "tat-01-03",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Upper sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-01-03.png"
+  },
+  {
+   "id": "tat-01-04",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Forearm wrap",
+   "region": "forearm",
+   "file": "marks/tat-01-04.png"
+  },
+  {
+   "id": "tat-01-05",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Neck & collar",
+   "region": "neck",
+   "file": "marks/tat-01-05.png"
+  },
+  {
+   "id": "tat-01-06",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Rib & flank",
+   "region": "ribs",
+   "file": "marks/tat-01-06.png"
+  },
+  {
+   "id": "tat-01-07",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Shoulder blade crest",
+   "region": "shoulderBlade",
+   "file": "marks/tat-01-07.png"
+  },
+  {
+   "id": "tat-01-08",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Hand & wrist runes",
+   "region": "hand",
+   "file": "marks/tat-01-08.png"
+  },
+  {
+   "id": "tat-01-09",
+   "set": "tat-01",
+   "kind": "tattoo",
+   "label": "Calf & leg band",
+   "region": "calf",
+   "file": "marks/tat-01-09.png"
+  },
+  {
+   "id": "tat-02-01",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Celestial back piece",
+   "region": "back",
+   "file": "marks/tat-02-01.png"
+  },
+  {
+   "id": "tat-02-02",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Arcane chest sigil",
+   "region": "chest",
+   "file": "marks/tat-02-02.png"
+  },
+  {
+   "id": "tat-02-03",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Mana sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-02-03.png"
+  },
+  {
+   "id": "tat-02-04",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Conduit forearm",
+   "region": "forearm",
+   "file": "marks/tat-02-04.png"
+  },
+  {
+   "id": "tat-02-05",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Astral neck mark",
+   "region": "neck",
+   "file": "marks/tat-02-05.png"
+  },
+  {
+   "id": "tat-02-06",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Flank spell matrix",
+   "region": "ribs",
+   "file": "marks/tat-02-06.png"
+  },
+  {
+   "id": "tat-02-07",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Shoulder sigil",
+   "region": "shoulder",
+   "file": "marks/tat-02-07.png"
+  },
+  {
+   "id": "tat-02-08",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Hand & palm glyphs",
+   "region": "hand",
+   "file": "marks/tat-02-08.png"
+  },
+  {
+   "id": "tat-02-09",
+   "set": "tat-02",
+   "kind": "tattoo",
+   "label": "Leg leylines",
+   "region": "calf",
+   "file": "marks/tat-02-09.png"
+  },
+  {
+   "id": "tat-03-01",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Eldritch back piece",
+   "region": "back",
+   "file": "marks/tat-03-01.png"
+  },
+  {
+   "id": "tat-03-02",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Thorny chest plate",
+   "region": "chest",
+   "file": "marks/tat-03-02.png"
+  },
+  {
+   "id": "tat-03-03",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Eye & tentacle sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-03-03.png"
+  },
+  {
+   "id": "tat-03-04",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Skeletal forearm",
+   "region": "forearm",
+   "file": "marks/tat-03-04.png"
+  },
+  {
+   "id": "tat-03-05",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Throat thorns",
+   "region": "neck",
+   "file": "marks/tat-03-05.png"
+  },
+  {
+   "id": "tat-03-06",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Flank occult rib",
+   "region": "ribs",
+   "file": "marks/tat-03-06.png"
+  },
+  {
+   "id": "tat-03-07",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Blade sigil",
+   "region": "shoulderBlade",
+   "file": "marks/tat-03-07.png"
+  },
+  {
+   "id": "tat-03-08",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Hand & knuckle marks",
+   "region": "hand",
+   "file": "marks/tat-03-08.png"
+  },
+  {
+   "id": "tat-03-09",
+   "set": "tat-03",
+   "kind": "tattoo",
+   "label": "Briar leg sleeve",
+   "region": "calf",
+   "file": "marks/tat-03-09.png"
+  },
+  {
+   "id": "tat-04-01",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Ryu back piece",
+   "region": "back",
+   "file": "marks/tat-04-01.png"
+  },
+  {
+   "id": "tat-04-02",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Munewari chest",
+   "region": "chest",
+   "file": "marks/tat-04-02.png"
+  },
+  {
+   "id": "tat-04-03",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Oni sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-04-03.png"
+  },
+  {
+   "id": "tat-04-04",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Koi forearm",
+   "region": "forearm",
+   "file": "marks/tat-04-04.png"
+  },
+  {
+   "id": "tat-04-05",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Hannya sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-04-05.png"
+  },
+  {
+   "id": "tat-04-06",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Flank waves",
+   "region": "ribs",
+   "file": "marks/tat-04-06.png"
+  },
+  {
+   "id": "tat-04-07",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Tiger shoulder",
+   "region": "shoulder",
+   "file": "marks/tat-04-07.png"
+  },
+  {
+   "id": "tat-04-09",
+   "set": "tat-04",
+   "kind": "tattoo",
+   "label": "Leg irezumi wrap",
+   "region": "calf",
+   "file": "marks/tat-04-09.png"
+  },
+  {
+   "id": "tat-05-01",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Cyber back matrix",
+   "region": "back",
+   "file": "marks/tat-05-01.png"
+  },
+  {
+   "id": "tat-05-02",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Chest core plate",
+   "region": "chest",
+   "file": "marks/tat-05-02.png"
+  },
+  {
+   "id": "tat-05-04",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Forearm data bus",
+   "region": "forearm",
+   "file": "marks/tat-05-04.png"
+  },
+  {
+   "id": "tat-05-05",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Neck interface",
+   "region": "neck",
+   "file": "marks/tat-05-05.png"
+  },
+  {
+   "id": "tat-05-07",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Shoulder node",
+   "region": "shoulder",
+   "file": "marks/tat-05-07.png"
+  },
+  {
+   "id": "tat-05-08",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Hand cyber-glyphs",
+   "region": "hand",
+   "file": "marks/tat-05-08.png"
+  },
+  {
+   "id": "tat-05-09",
+   "set": "tat-05",
+   "kind": "tattoo",
+   "label": "Leg conduit wrap",
+   "region": "calf",
+   "file": "marks/tat-05-09.png"
+  },
+  {
+   "id": "tat-06-01",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Kraken back piece",
+   "region": "back",
+   "file": "marks/tat-06-01.png"
+  },
+  {
+   "id": "tat-06-02",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Eagle chest piece",
+   "region": "chest",
+   "file": "marks/tat-06-02.png"
+  },
+  {
+   "id": "tat-06-03",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Nautical sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-06-03.png"
+  },
+  {
+   "id": "tat-06-04",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Dagger forearm",
+   "region": "forearm",
+   "file": "marks/tat-06-04.png"
+  },
+  {
+   "id": "tat-06-05",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Collar swallows",
+   "region": "neck",
+   "file": "marks/tat-06-05.png"
+  },
+  {
+   "id": "tat-06-06",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Flank tiger & rose",
+   "region": "ribs",
+   "file": "marks/tat-06-06.png"
+  },
+  {
+   "id": "tat-06-07",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Compass shoulder",
+   "region": "shoulder",
+   "file": "marks/tat-06-07.png"
+  },
+  {
+   "id": "tat-06-08",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Hand & wrist stars",
+   "region": "hand",
+   "file": "marks/tat-06-08.png"
+  },
+  {
+   "id": "tat-06-09",
+   "set": "tat-06",
+   "kind": "tattoo",
+   "label": "Lighthouse leg wrap",
+   "region": "calf",
+   "file": "marks/tat-06-09.png"
+  },
+  {
+   "id": "tat-07-01",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Dragonwing back piece",
+   "region": "back",
+   "file": "marks/tat-07-01.png"
+  },
+  {
+   "id": "tat-07-02",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Dragon head chest",
+   "region": "chest",
+   "file": "marks/tat-07-02.png"
+  },
+  {
+   "id": "tat-07-03",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Scaled shoulder cap",
+   "region": "shoulder",
+   "file": "marks/tat-07-03.png"
+  },
+  {
+   "id": "tat-07-04",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Clawed forearm sleeve",
+   "region": "forearm",
+   "file": "marks/tat-07-04.png"
+  },
+  {
+   "id": "tat-07-05",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Draconic throat marks",
+   "region": "neck",
+   "file": "marks/tat-07-05.png"
+  },
+  {
+   "id": "tat-07-06",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Flank scale wrap",
+   "region": "ribs",
+   "file": "marks/tat-07-06.png"
+  },
+  {
+   "id": "tat-07-07",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Shoulder blade embers",
+   "region": "shoulderBlade",
+   "file": "marks/tat-07-07.png"
+  },
+  {
+   "id": "tat-07-08",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Dragon claw hand",
+   "region": "hand",
+   "file": "marks/tat-07-08.png"
+  },
+  {
+   "id": "tat-07-09",
+   "set": "tat-07",
+   "kind": "tattoo",
+   "label": "Scaled calf sleeve",
+   "region": "calf",
+   "file": "marks/tat-07-09.png"
+  },
+  {
+   "id": "tat-08-01",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Totem spirit back",
+   "region": "back",
+   "file": "marks/tat-08-01.png"
+  },
+  {
+   "id": "tat-08-02",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Bear spirit chest",
+   "region": "chest",
+   "file": "marks/tat-08-02.png"
+  },
+  {
+   "id": "tat-08-03",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Eagle shoulder cap",
+   "region": "shoulder",
+   "file": "marks/tat-08-03.png"
+  },
+  {
+   "id": "tat-08-04",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Wolf spirit sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-08-04.png"
+  },
+  {
+   "id": "tat-08-05",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Shamanic neck band",
+   "region": "neck",
+   "file": "marks/tat-08-05.png"
+  },
+  {
+   "id": "tat-08-06",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Geometric rib wrap",
+   "region": "ribs",
+   "file": "marks/tat-08-06.png"
+  },
+  {
+   "id": "tat-08-07",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Spirit crest blade",
+   "region": "shoulderBlade",
+   "file": "marks/tat-08-07.png"
+  },
+  {
+   "id": "tat-08-08",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Wrist & hand glyphs",
+   "region": "hand",
+   "file": "marks/tat-08-08.png"
+  },
+  {
+   "id": "tat-08-09",
+   "set": "tat-08",
+   "kind": "tattoo",
+   "label": "Totem calf sleeve",
+   "region": "calf",
+   "file": "marks/tat-08-09.png"
+  },
+  {
+   "id": "tat-09-01",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Chrono back piece",
+   "region": "back",
+   "file": "marks/tat-09-01.png"
+  },
+  {
+   "id": "tat-09-02",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Gearwork chestplate",
+   "region": "chest",
+   "file": "marks/tat-09-02.png"
+  },
+  {
+   "id": "tat-09-03",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Clockwork sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-09-03.png"
+  },
+  {
+   "id": "tat-09-04",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Piston forearm",
+   "region": "forearm",
+   "file": "marks/tat-09-04.png"
+  },
+  {
+   "id": "tat-09-05",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Collar cogwheels",
+   "region": "neck",
+   "file": "marks/tat-09-05.png"
+  },
+  {
+   "id": "tat-09-06",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Flank steamwork",
+   "region": "ribs",
+   "file": "marks/tat-09-06.png"
+  },
+  {
+   "id": "tat-09-07",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Gear crest blade",
+   "region": "shoulderBlade",
+   "file": "marks/tat-09-07.png"
+  },
+  {
+   "id": "tat-09-08",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Hand & wrist cogs",
+   "region": "hand",
+   "file": "marks/tat-09-08.png"
+  },
+  {
+   "id": "tat-09-09",
+   "set": "tat-09",
+   "kind": "tattoo",
+   "label": "Mechanic leg wrap",
+   "region": "calf",
+   "file": "marks/tat-09-09.png"
+  },
+  {
+   "id": "tat-10-01",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Seraphim back wings",
+   "region": "back",
+   "file": "marks/tat-10-01.png"
+  },
+  {
+   "id": "tat-10-02",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Sacred sun chest",
+   "region": "chest",
+   "file": "marks/tat-10-02.png"
+  },
+  {
+   "id": "tat-10-03",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Angelic sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-10-03.png"
+  },
+  {
+   "id": "tat-10-04",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Liturgy forearm",
+   "region": "forearm",
+   "file": "marks/tat-10-04.png"
+  },
+  {
+   "id": "tat-10-05",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Divine neck collar",
+   "region": "neck",
+   "file": "marks/tat-10-05.png"
+  },
+  {
+   "id": "tat-10-06",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Holy order rib wrap",
+   "region": "ribs",
+   "file": "marks/tat-10-06.png"
+  },
+  {
+   "id": "tat-10-07",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Guardian blade crest",
+   "region": "shoulderBlade",
+   "file": "marks/tat-10-07.png"
+  },
+  {
+   "id": "tat-10-09",
+   "set": "tat-10",
+   "kind": "tattoo",
+   "label": "Sacred light leg sleeve",
+   "region": "calf",
+   "file": "marks/tat-10-09.png"
+  },
+  {
+   "id": "tat-11-01",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Sylvan forest back",
+   "region": "back",
+   "file": "marks/tat-11-01.png"
+  },
+  {
+   "id": "tat-11-02",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Triskelion chest",
+   "region": "chest",
+   "file": "marks/tat-11-02.png"
+  },
+  {
+   "id": "tat-11-03",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Oak & ivy sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-11-03.png"
+  },
+  {
+   "id": "tat-11-04",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Ivy vine forearm",
+   "region": "forearm",
+   "file": "marks/tat-11-04.png"
+  },
+  {
+   "id": "tat-11-05",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Forest antler collar",
+   "region": "neck",
+   "file": "marks/tat-11-05.png"
+  },
+  {
+   "id": "tat-11-06",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Sylvan rib wrap",
+   "region": "ribs",
+   "file": "marks/tat-11-06.png"
+  },
+  {
+   "id": "tat-11-07",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Lunar oak blade",
+   "region": "shoulderBlade",
+   "file": "marks/tat-11-07.png"
+  },
+  {
+   "id": "tat-11-08",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Nature wrist & hand",
+   "region": "hand",
+   "file": "marks/tat-11-08.png"
+  },
+  {
+   "id": "tat-11-09",
+   "set": "tat-11",
+   "kind": "tattoo",
+   "label": "Woodland calf sleeve",
+   "region": "calf",
+   "file": "marks/tat-11-09.png"
+  },
+  {
+   "id": "tat-12-01",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Shadow raven back",
+   "region": "back",
+   "file": "marks/tat-12-01.png"
+  },
+  {
+   "id": "tat-12-02",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Dagger & rose chest",
+   "region": "chest",
+   "file": "marks/tat-12-02.png"
+  },
+  {
+   "id": "tat-12-03",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Venomous sleeve",
+   "region": "upperArm",
+   "file": "marks/tat-12-03.png"
+  },
+  {
+   "id": "tat-12-04",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Blade & cipher forearm",
+   "region": "forearm",
+   "file": "marks/tat-12-04.png"
+  },
+  {
+   "id": "tat-12-05",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Rogue collar mark",
+   "region": "neck",
+   "file": "marks/tat-12-05.png"
+  },
+  {
+   "id": "tat-12-06",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Guild cipher rib",
+   "region": "ribs",
+   "file": "marks/tat-12-06.png"
+  },
+  {
+   "id": "tat-12-07",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Shadow blade crest",
+   "region": "shoulderBlade",
+   "file": "marks/tat-12-07.png"
+  },
+  {
+   "id": "tat-12-08",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Covert hand & wrist",
+   "region": "hand",
+   "file": "marks/tat-12-08.png"
+  },
+  {
+   "id": "tat-12-09",
+   "set": "tat-12",
+   "kind": "tattoo",
+   "label": "Hidden blade leg wrap",
+   "region": "calf",
+   "file": "marks/tat-12-09.png"
+  }
+ ]
+}

@@ -25,6 +25,7 @@ import {
 } from "./avatar.js";
 import { celFabric, solarFabric } from "./cel.js";
 import { applyDecal, mapPixels, textKey, tipColor } from "./materials/layers.js";
+import { bakeMarks, marksFor, marksKey, skinJoints } from "./materials/marks.js";
 import { clayRGBA, keepsColor, noirRGBA } from "./render/palettes.js";
 import { assemble, shape, refineFace, fitBrows, stream } from "./fit.js";
 import { loadRig, preparedBase } from "./rig.js";
@@ -86,10 +87,10 @@ function mangaMap(png, name) {
   );
 }
 // The body skin before sculpting, for lines that follow the shape of a limb.
-function restingSkin(model, material) {
+function restingSkin(model, material, node = "Body") {
   const { doc } = model;
   const mesh =
-    doc.meshes[doc.nodes.find((n) => n.name === "Body" && n.mesh != null).mesh];
+    doc.meshes[doc.nodes.find((n) => n.name === node && n.mesh != null).mesh];
   const parts = mesh.primitives.filter((q) => q.material === material);
   if (!parts.length) return;
   const { POSITION, TEXCOORD_0 } = parts[0].attributes;
@@ -508,6 +509,15 @@ export async function compose(p, lib, load, beforeSculpt) {
     !imported && p.decals?.body
       ? [textKey(p.decals.body.image), p.decals.body.opacity ?? 100].join()
       : "";
+  // Scars and tattoos are painted on the skin before clothing goes over it.
+  const bodyMarks = imported ? "" : marksKey(p.marks, "body");
+  const stamps = {};
+  const paintMarks = async (image, material, node, target) => {
+    const own = marksFor(p.marks, target);
+    for (const m of own) stamps[m.id] ??= await load("marks/" + m.id + ".png");
+    const skin = restingSkin(model, material, node);
+    return skin ? bakeMarks(image, skin, skinJoints(model), own, stamps) : image;
+  };
   const changes = fitted.maps || new Map(),
     skin = skinFor(lib, p.tone),
     color = lib.hair.find((h) => h.label === p.hair);
@@ -554,6 +564,8 @@ export async function compose(p, lib, load, beforeSculpt) {
       }
       image = skins.get(key);
     }
+    if (bodyMarks && role === "body")
+      image = await paintMarks(image || imageAt(model, i), i, "Body", "body");
     if (bodyDecal && role === "body") image = decal("body", image || imageAt(model, i));
     if (skin && role === "face")
       image = faceColor(
@@ -608,6 +620,7 @@ export async function compose(p, lib, load, beforeSculpt) {
         muscled,
         p.toenails,
         ...(bodyDecal ? [bodyDecal] : []),
+        ...(bodyMarks ? [bodyMarks] : []),
         customHarness,
         rig,
         p.tone,
@@ -637,7 +650,13 @@ export async function compose(p, lib, load, beforeSculpt) {
       image = dressSkin(
         imageAt(model, i),
         image,
-        p.outfit + "/" + p.tone + "/" + muscled + (bodyDecal && "/" + bodyDecal),
+        p.outfit +
+          "/" +
+          p.tone +
+          "/" +
+          muscled +
+          (bodyDecal && "/" + bodyDecal) +
+          (bodyMarks && "/" + bodyMarks),
         p.outfit,
         rig === "Ella"
           ? await fabricMap(rig + "-" + i + ".png", imageAt(model, i))
@@ -714,6 +733,8 @@ export async function compose(p, lib, load, beforeSculpt) {
           unpainted,
         );
     }
+    if (!imported && role === "face" && marksKey(p.marks, "face"))
+      image = await paintMarks(image || imageAt(model, i), i, "Face", "face");
     if (!imported && role === "face" && p.decals?.face)
       image = decal("face", image || imageAt(model, i));
     if (!imported && role === "face" && (p.facePaint || p.facialHair))

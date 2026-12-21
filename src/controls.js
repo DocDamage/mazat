@@ -33,6 +33,7 @@ import {
 } from "./soft-tissue.js";
 import { bald, defaultScalp, hairRack, hairColors } from "./hair.js";
 import { t } from "./i18n.js";
+import { markRegions, marksFor, maxMarks } from "./materials/marks.js";
 import { accents } from "./render/palettes.js";
 import {
   tintAll,
@@ -147,6 +148,13 @@ export function resetSection(p, initial, tab) {
     else if (initial.decals?.[k]) (p.decals ??= {})[k] = structuredClone(initial.decals[k]);
     else delete p.decals[k];
   if (p.decals && !Object.keys(p.decals).length) delete p.decals;
+  if (tab === "Body" || tab === "Face") {
+    const target = tab === "Body" ? "body" : "face";
+    const others = (p.marks ?? []).filter((m) => markRegions[m.region]?.target !== target);
+    const marks = [...others, ...structuredClone(marksFor(initial.marks, target))];
+    if (marks.length) p.marks = marks;
+    else delete p.marks;
+  }
   if (tab === "Body") {
     if (initial.sculpt) p.sculpt = structuredClone(initial.sculpt);
     else delete p.sculpt;
@@ -156,6 +164,29 @@ export function resetSection(p, initial, tab) {
           p.values[key] = initial.values[key];
   }
 }
+const regionLabels = {
+  face: "Face",
+  eye: "Eye",
+  cheek: "Cheek",
+  temple: "Temple",
+  neck: "Neck & collar",
+  chest: "Chest",
+  abdomen: "Abdomen",
+  torso: "Whole torso",
+  ribs: "Ribs & flank",
+  back: "Back",
+  spine: "Spine",
+  shoulderBlade: "Shoulder blade",
+  shoulder: "Shoulder",
+  upperArm: "Upper arm",
+  forearm: "Forearm",
+  wrist: "Wrist",
+  hand: "Back of hand",
+  thigh: "Thigh",
+  knee: "Knee",
+  calf: "Calf",
+  ankle: "Ankle",
+};
 function node(tag, cls, text) {
   const el = document.createElement(tag);
   el.className = cls;
@@ -491,6 +522,123 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       root.append(
         node("p", "outfit-note", "Use a transparent PNG with the same UV layout as the texture."),
       );
+  }
+  // Scars and tattoos from the library. Each one is a separate layer in the
+  // project, baked into the skin texture of its body area.
+  function marksControls() {
+    const catalog = lib.marks;
+    if (!catalog?.marks?.length) return;
+    const applied = p.marks ?? [];
+    heading("Scars & tattoos", applied.length + " / " + maxMarks);
+    const sets = node("select", "wide");
+    sets.setAttribute("aria-label", t("Scar and tattoo set"));
+    for (const [kind, label] of [["tattoo", "Tattoos"], ["scar", "Scars"]]) {
+      const group = document.createElement("optgroup");
+      group.label = t(label);
+      for (const s of catalog.sets.filter((x) => x.kind === kind))
+        group.append(new Option(t(s.label), s.id));
+      sets.append(group);
+    }
+    sets.value = root.dataset.markSet || sets.options[0].value;
+    const pieces = node("div", "");
+    root.append(sets, pieces);
+    const showSet = () => {
+      root.dataset.markSet = sets.value;
+      pieces.replaceChildren();
+      options(
+        catalog.marks
+          .filter((m) => m.set === sets.value)
+          .map((m) => ({ label: m.label, value: m, img: m.file, background: "#e8c8b4" })),
+        null,
+        (m) => {
+          if (applied.length >= maxMarks)
+            return root.append(node("p", "outfit-note", "Remove a mark to add another."));
+          root.dataset.markIndex = applied.length;
+          change((q) => {
+            const mark = { id: m.id, region: m.region };
+            if (markRegions[m.region].sided) mark.side = "left";
+            (q.marks ??= []).push(mark);
+          });
+        },
+        "trait-grid",
+        pieces,
+      );
+    };
+    sets.onchange = showSet;
+    showSet();
+    if (!applied.length) {
+      root.append(node("p", "outfit-note", "Pick a mark to add it. Marks under clothing stay hidden."));
+      return;
+    }
+    heading("On this character");
+    const active = Math.min(Number(root.dataset.markIndex) || 0, applied.length - 1);
+    options(
+      applied.map((m, i) => {
+        const entry = catalog.marks.find((x) => x.id === m.id);
+        return { label: entry?.label ?? m.id, value: i, img: entry?.file, background: "#e8c8b4" };
+      }),
+      active,
+      (i) => {
+        root.dataset.markIndex = i;
+        panel(root, tab, p, lib, parts, change, upload, tissue);
+      },
+      "trait-grid",
+    );
+    const mark = applied[active];
+    const edit = (apply, key) =>
+      change((q) => apply(q.marks[active]), key && "marks." + active + "." + key);
+    const area = node("select", "wide");
+    area.setAttribute("aria-label", t("Body area"));
+    for (const [value, label] of Object.entries(regionLabels))
+      area.add(new Option(t(label), value));
+    area.value = mark.region;
+    area.onchange = () =>
+      edit((m) => {
+        m.region = area.value;
+        if (markRegions[m.region].sided) m.side ??= "left";
+        else delete m.side;
+      });
+    heading("Body area");
+    root.append(area);
+    if (markRegions[mark.region].sided)
+      options(
+        [
+          { label: "Left", value: "left" },
+          { label: "Right", value: "right" },
+        ],
+        mark.side,
+        (side) => edit((m) => (m.side = side)),
+        "build-options",
+      );
+    const range = (label, key, low, high, fallback) => {
+      const input = slider(label, mark[key] ?? fallback, low, (value) =>
+        edit((m) => {
+          if (value === fallback) delete m[key];
+          else m[key] = value;
+        }, key),
+      high);
+      input.ondblclick = () => edit((m) => delete m[key]);
+    };
+    range("Size", "size", 25, 250, 100);
+    range("Rotation", "rotate", -180, 180, 0);
+    range("Move across", "x", -100, 100, 0);
+    range("Move up", "y", -100, 100, 0);
+    range("Mark opacity", "opacity", 0, 100, 100);
+    const flip = node("button", "outline wide", mark.flip ? "Unmirror" : "Mirror");
+    flip.onclick = () =>
+      edit((m) => {
+        if (m.flip) delete m.flip;
+        else m.flip = true;
+      });
+    const remove = node("button", "quiet wide", "Remove mark");
+    remove.onclick = () => {
+      root.dataset.markIndex = Math.max(0, active - 1);
+      change((q) => {
+        q.marks.splice(active, 1);
+        if (!q.marks.length) delete q.marks;
+      });
+    };
+    root.append(flip, remove);
   }
   const earPalette = () =>
     palette("earColors", earDefaults, "Ear color", "Custom ear hex color");
@@ -1228,6 +1376,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       palette.onchange();
     }
     if (stock && !lib.importOnly) decalControls("body", "Body decal");
+    if (stock && !lib.importOnly) marksControls();
     if (!sculptEnabled && parts.face && parts.body) {
       heading("Proportions");
       sliders(groups.Body);
