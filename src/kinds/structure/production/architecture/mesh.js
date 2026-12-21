@@ -26,6 +26,33 @@ export function taperGeometry(w,h,d,taper=0,apex=0){
  g.setIndex(new BufferAttribute(new Uint16Array(idx),1));
  return g;
 }
+// Flat slab with any convex outline (x,z points in the module's own frame),
+// extruded over the module height. Roads, paths and paving use it so strips
+// meet at mitred bends without overlaps or gaps.
+export function prismGeometry(points,w,h,d){
+ if(!Array.isArray(points)||points.length<3||points.length>12||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||Math.abs(p[0])>w/2+1e-4||Math.abs(p[1])>d/2+1e-4))throw Error('Invalid prism outline');
+ let area=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];area+=a[0]*b[1]-b[0]*a[1]}
+ const ring=area<0?points:points.slice().reverse();
+ for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],c=ring[(i+2)%ring.length];if((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])>1e-9)throw Error('Prism outline must be convex')}
+ if(Math.abs(area)<1e-4)throw Error('Prism outline has no area');
+ const top=ring.map(([x,z])=>[x,h/2,z]),bottom=ring.map(([x,z])=>[x,-h/2,z]),faces=[top,bottom.slice().reverse()];
+ for(let i=0;i<ring.length;i++){const j=(i+1)%ring.length;faces.push([bottom[i],bottom[j],top[j],top[i]])}
+ const centre=[0,0,0].map((_,k)=>top.reduce((a,p)=>a+p[k],0)/top.length);centre[1]=0;
+ const pos=[],nor=[],uv=[],idx=[];
+ for(let f of faces){
+  const e1=f[1].map((v,i)=>v-f[0][i]),e2=f[2].map((v,i)=>v-f[0][i]);
+  let n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  const mid=[0,1,2].map(k=>f.reduce((a,p)=>a+p[k],0)/f.length);
+  if(n.reduce((a,v,k)=>a+v*(mid[k]-centre[k]),0)<0){f=f.slice().reverse();n=n.map(v=>-v)}
+  const len=Math.hypot(...n)||1,base=pos.length/3,flat=Math.abs(n[1])>.5?[0,2]:Math.abs(n[0])>Math.abs(n[2])?[2,1]:[0,1];
+  for(const p of f){pos.push(...p);nor.push(...n.map(v=>v/len));uv.push(p[flat[0]]+.5,p[flat[1]]+.5)}
+  for(let i=1;i<f.length-1;i++)idx.push(base,base+i,base+i+1);
+ }
+ const g=new BufferGeometry();
+ g.setAttribute('position',new BufferAttribute(new Float32Array(pos),3));g.setAttribute('normal',new BufferAttribute(new Float32Array(nor),3));g.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2));
+ g.setIndex(new BufferAttribute(new Uint16Array(idx),1));
+ return g;
+}
 // Faceted closed crown or bush: a low-poly icosphere stretched to the module
 // size. Flat facets suit the stylised look and keep every LOD a sealed solid.
 export function blobGeometry(w,h,d,lod=0){
@@ -53,6 +80,7 @@ export function architectureMesh(row,palette,lod=0,state='intact'){
  if(taper)g=taperGeometry(w,h,d,row.taper??0,row.apex??0);
  else if(shape==='cone'){g=new CylinderGeometry(0,.5,h,[10,7,5][lod],1,false);g.scale(w,1,d)}
  else if(shape==='blob')g=blobGeometry(w,h,d,lod);
+ else if(shape==='prism')g=prismGeometry(row.points,w,h,d);
  else if(shape==='round'){g=new CylinderGeometry(.5,.5,h,[12,8,6][lod],1,false);g.scale(w,1,d)}
  else throw Error('Unknown module shape');
  const slot=shape==='round'?'mat_trim':'mat_ext';

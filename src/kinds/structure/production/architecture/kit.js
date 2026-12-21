@@ -10,18 +10,19 @@ import {EXTENDED,extensionParts} from './extensions.js';
 import {componentPlan,planner} from './plan.js';
 import {customPlan} from './custom-plan.js';
 import {plantPlan} from './plants.js';
+import {roadPlan} from './roads.js';
 import {buildingPlan} from './building.js';
 import {mechanismRows,transformMotion} from './mechanisms.js';
 import {architectureMesh} from './mesh.js';
 const encode=x=>new TextEncoder().encode(JSON.stringify(x));
 const license={author:'Original MAZAT procedural architecture',license:'CC0-1.0',source:'architecture plan + mesh'};
-const getRows=(s,options)=>s.category==='custom'?customPlan(s,options):s.category==='plants'?plantPlan(s,options):s.category==='buildings'?buildingPlan(s,options):Object.hasOwn(EXTENDED,s.category)?extensionParts(s,planner):mechanismRows(s,componentPlan(s));
+const getRows=(s,options)=>s.category==='custom'?customPlan(s,options):s.category==='plants'?plantPlan(s,options):s.category==='roads'?roadPlan(s,options):s.category==='buildings'?buildingPlan(s,options):Object.hasOwn(EXTENDED,s.category)?extensionParts(s,planner):mechanismRows(s,componentPlan(s));
 export function compositionRows(entries,{regional=false,plans=null}={}){
  if(!Array.isArray(entries)||!entries.length||entries.length>(regional?120:24))throw Error(regional?'Use 1–120 placements per regional kit':'Use 1–24 placements per live section');
  const rows=[];
  for(const [i,entry] of entries.entries()){
   const s=selection(entry.type,entry.style,entry.size,entry.material),offset=entry.position,Q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),(entry.rotation??0)*Math.PI/180);
-  if(!Array.isArray(offset)||offset.length!==3||offset.some(v=>!Number.isFinite(v)||Math.abs(v)>64)||!(s.category==='custom'||s.category==='plants'?Number.isFinite(entry.rotation??0)&&(entry.rotation??0)>=0&&(entry.rotation??0)<360:[0,90,180,270].includes(entry.rotation??0)))throw Error('Invalid placement');
+  if(!Array.isArray(offset)||offset.length!==3||offset.some(v=>!Number.isFinite(v)||Math.abs(v)>64)||!(s.category==='custom'||s.category==='plants'||s.category==='roads'?Number.isFinite(entry.rotation??0)&&(entry.rotation??0)>=0&&(entry.rotation??0)<360:[0,90,180,270].includes(entry.rotation??0)))throw Error('Invalid placement');
   const parts=plans?.get(i)?.[0]?.rows??getRows(s,entry.options??{});
   for(const r of parts){
    const center=new Vector3(...r.center).applyQuaternion(Q).add(new Vector3(...offset)).toArray();
@@ -56,7 +57,7 @@ export async function buildArchitectureKit(options,{legacy=true,lods=true,compos
  const files=new Map(),kitRevision=await sha256(encode({version:2,s,rows})),basePalette=palette(s.style,s.material),manifest={version:1,kind:'structure',name:composition?'Custom architecture':s.label,kit:'production_architecture',kitRevision,palette:basePalette,damagedAt:.5,pieces:[],assets:{},architecture:{...s,composition:!!composition}},builders=Array.from({length:lods?3:1},()=>new StaticBuilder(basePalette,{kind:'structure',schemaVersion:1,name:s.label})),nodes=[],moduleStats=[],triangles=[0,0,0],cache=new Map();
  async function store(bytes,colliders,chunks,solver,surfaceCollision=false){const digest=await sha256(bytes),path='states/'+digest+'.glb';files.set(path,bytes);return {path,sha256:digest,sourceSha256:digest,bytes:bytes.length,colliders,chunks,solverMaterial:solver,...(surfaceCollision?{surfaceCollision:true}:{})}}
  for(const row of rows){
-  const p=material(row.material),pal=palette(row.style,row.material),key=JSON.stringify([row.size,row.material,row.pattern,row.shape,row.style,row.tint??null,row.colors??null,row.taper??null,row.apex??null]),volume=row.size.reduce((a,b)=>a*b,1),health=Math.round(Math.max(28,Math.min(220,({steel:180,concrete:140,stone:115,glass:44,wood:85}[p.solver])*Math.max(.45,Math.min(1.4,volume**(1/3))))));
+  const p=material(row.material),pal=palette(row.style,row.material),key=JSON.stringify([row.size,row.material,row.pattern,row.shape,row.style,row.tint??null,row.colors??null,row.taper??null,row.apex??null,row.points??null]),volume=row.size.reduce((a,b)=>a*b,1),health=Math.round(Math.max(28,Math.min(220,({steel:180,concrete:140,stone:115,glass:44,wood:85}[p.solver])*Math.max(.45,Math.min(1.4,volume**(1/3))))));
   if(row.tint!==undefined){
    if(!/^#[0-9a-f]{6}$/i.test(row.tint))throw Error('Invalid module tint');
    for(const k of Object.keys(pal))pal[k]=row.tint;
