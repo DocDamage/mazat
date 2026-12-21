@@ -25,8 +25,11 @@ function spec(type,sides='both'){
 }
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],len=v=>Math.hypot(v[0],v[1]),unit=v=>{const l=len(v);return [v[0]/l,v[1]/l]};
 const left=d=>[-d[1],d[0]];
+// A point may carry a third value: its height above the placement, so roads
+// can follow the ground. Slabs between points slope to match.
 export function validatePath(path){
- if(!Array.isArray(path)||path.length<2||path.length>16||path.some(p=>!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&Math.abs(v)<=60)))throw Error('Draw a road of 2–16 points within 60 m of its centre');
+ if(!Array.isArray(path)||path.length<2||path.length>16||path.some(p=>!Array.isArray(p)||p.length!==2&&p.length!==3||!p.every(v=>Number.isFinite(v)&&Math.abs(v)<=60)||p.length===3&&Math.abs(p[2])>30))throw Error('Draw a road of 2–16 points within 60 m of its centre');
+ for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1];if(Math.abs((b[2]??0)-(a[2]??0))>.25*len(sub(b,a)))throw Error('Road slopes are limited to 25%')}
  for(let i=0;i<path.length-1;i++)if(len(sub(path[i+1],path[i]))<1)throw Error('Road points must be at least 1 m apart');
  for(let i=1;i<path.length-1;i++){
   const a=unit(sub(path[i],path[i-1])),b=unit(sub(path[i+1],path[i]));
@@ -51,17 +54,19 @@ const convex=pts=>{let sign=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts
 // Split long segments so pieces break up at a believable size.
 function chunked(path,max){
  const out=[path[0]];
- for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],n=Math.max(1,Math.ceil(len(sub(b,a))/max));for(let k=1;k<=n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+ for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],n=Math.max(1,Math.ceil(len(sub(b,a))/max));for(let k=1;k<=n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,...(a.length>2||b.length>2?[(a[2]??0)+((b[2]??0)-(a[2]??0))*k/n]:[])])}
  return out;
 }
 function builder(s){
  const {rows,box}=planner({...s,size:'standard'});
- const slab=(id,poly,y0,y1,supports,material,colour)=>{
+ // lift: optional height of each outline point; the slab keeps its thickness.
+ const slab=(id,poly,y0,y1,supports,material,colour,lift=null)=>{
+  const low=lift?Math.min(...lift):0,rise=lift?.map(v=>+(v-low).toFixed(4)),up=rise?Math.max(...rise):0;
   if(!convex(poly))throw Error('A bend is too tight for this road: leave about '+Math.ceil(reachOf(poly))+' m of straight road on each side of it, or soften it');
   const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2;
-  const size=[Math.max(.02,Math.max(...xs)-Math.min(...xs)),y1-y0,Math.max(.02,Math.max(...zs)-Math.min(...zs))];
-  box(id,[cx,(y0+y1)/2,cz],size,supports,material,'plain',[0,0,0,1],'prism');
-  const row=rows.at(-1);row.points=poly.map(([x,z])=>[+(x-cx).toFixed(5),+(z-cz).toFixed(5)]);
+  const size=[Math.max(.02,Math.max(...xs)-Math.min(...xs)),y1-y0+up,Math.max(.02,Math.max(...zs)-Math.min(...zs))];
+  box(id,[cx,low+(y0+y1+up)/2,cz],size,supports,material,'plain',[0,0,0,1],'prism');
+  const row=rows.at(-1);row.points=poly.map(([x,z])=>[+(x-cx).toFixed(5),+(z-cz).toFixed(5)]);if(up>1e-4)row.lift=rise;
   row.colors={mat_ext:colour,mat_int:colour,mat_trim:colour};return id;
  };
  return {rows,box,slab};
@@ -72,9 +77,9 @@ function lay(b,prefix,path,sp,{crossing=false,boardwalk=false}={}){
  for(let i=0;i<path.length-1;i++){
   const tag=prefix+i+'_',ground=new Map();
   for(const [name,[d0,d1],[y0,y1],material,colour,kind] of sp.layers){
-   const poly=[off(i,d0),off(i+1,d0),off(i+1,d1),off(i,d1)];
-   if(kind==='paint'){if(!crossing)b.slab(tag+name,poly,y0,y1,[ground.get('road')],material,colour);continue}
-   ground.set(name,b.slab(tag+name,poly,y0,y1,[],material,colour));base.push(tag+name);
+   const poly=[off(i,d0),off(i+1,d0),off(i+1,d1),off(i,d1)],h0=path[i][2]??0,h1=path[i+1][2]??0,lift=h0||h1?[h0,h1,h1,h0]:null;
+   if(kind==='paint'){if(!crossing)b.slab(tag+name,poly,y0,y1,[ground.get('road')],material,colour,lift);continue}
+   ground.set(name,b.slab(tag+name,poly,y0,y1,[],material,colour,lift));base.push(tag+name);
    if(kind==='water'||kind==='ground')b.rows.at(-1).surface=kind;
   }
   if(boardwalk){
@@ -160,6 +165,7 @@ export function roadPlan(s,options={}){
  if(!ROAD_SIDES.includes(o.sides))throw Error('Invalid road sides');
  validatePath(o.path);
  const sp=spec(s.type,o.sides),boardwalk=!!sp.boardwalk;
+ if(boardwalk&&o.path.some(p=>p[2]))throw Error('Boardwalks stay level: give their points no height');
  // Shorter pieces break up nicely; lengthen them until the road fits a section.
  for(const max of boardwalk?[3,4,5,6]:[12,16,24,36,60]){
   const b=builder(s);

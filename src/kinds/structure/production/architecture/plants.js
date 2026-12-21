@@ -17,7 +17,21 @@ const LEAVES={
 };
 const EVERGREEN={spruce:['#2f5236','#35593a','#2a4a31'],pine:['#35553a','#3c5e3f'],cypress:['#2f4a35','#38543b','#29432f'],palm:['#4f8a3a','#5b9440','#46803a'],date_palm:['#7d8f5a','#879a62','#738552']};
 const FLOWERS=['#d8434f','#f2c84b','#f4f1ea','#b25fc4','#f08a3c','#e86fa0','#5d7fd6'];
+// A grove: options.points lists [x,z] or [x,z,y] spots, one plant at each with
+// its own seed, all in one placement (up to 12, within one live section).
 export function plantPlan(s,options={}){
+ if(options.points===undefined)return singlePlant(s,options);
+ const {points,...rest}=options,seed=rest.seed??1;
+ if(!Array.isArray(points)||points.length<1||points.length>12||points.some(p=>!Array.isArray(p)||p.length<2||p.length>3||!p.every(v=>Number.isFinite(v)&&Math.abs(v)<=60)))throw Error('A grove takes 1–12 points within 60 m of its centre');
+ const rows=[];
+ for(const [k,[x,z,y=0]] of points.entries()){
+  const tag='g'+k+'_';
+  for(const r of singlePlant(s,{...rest,seed:(seed+k*7919)%2**31}))rows.push({...r,id:tag+r.id,supports:r.supports.map(id=>tag+id),center:[r.center[0]+x,r.center[1]+y,r.center[2]+z]});
+ }
+ if(rows.length>96)throw Error('Too many plants for one live section: use fewer points');
+ return rows;
+}
+function singlePlant(s,options={}){
  const o={seed:1,season:'summer',length:4,...options};
  if(!Object.hasOwn(PLANTS,s.type))throw Error('Unknown plant');
  if(!Number.isInteger(o.seed)||o.seed<0||o.seed>2**31||!PLANT_SEASONS.includes(o.season))throw Error('Invalid plant options');

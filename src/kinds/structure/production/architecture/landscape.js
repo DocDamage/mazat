@@ -1,5 +1,5 @@
 import {planner} from './plan.js';
-import {stripPlan,slabBuilder,validatePath} from './roads.js';
+import {stripPlan,slabBuilder,validatePath,roadReach,crossingReach} from './roads.js';
 import {TERRAIN,TERRAIN_SURFACES,TERRAIN_SIZES,WATER,SHORES} from './landscape-catalog.js';
 // Ground and water for whole places. Terrain is a grid of sealed heightfield
 // tiles sampled from one continuous height function (a preset, or baked
@@ -47,12 +47,12 @@ function bakedHeight({cells,values},S){
 // level is the water placement's height; bank is how far above it the bank sits.
 const BLEND=6;
 function validateBasins(list){
- if(!Array.isArray(list)||list.length>24)throw Error('Invalid terrain basins');
+ if(!Array.isArray(list)||list.length>128)throw Error('Invalid terrain basins');
  for(const b of list){
   const pts=b?.points,num=v=>Number.isFinite(v)&&Math.abs(v)<=200;
   if(!['area','line'].includes(b?.kind)||!Array.isArray(pts)||pts.length<2||pts.length>32||pts.some(q=>!Array.isArray(q)||q.length!==2||!q.every(num))||![b.level,b.floor,b.bank].every(num))throw Error('Invalid terrain basins');
   if(b.kind==='area'&&!(b.width>=0&&b.width<=10))throw Error('Invalid terrain basins');
-  if(b.kind==='line'&&![...b.water,...b.banks].every(num))throw Error('Invalid terrain basins');
+  if(b.kind==='line'&&(![...b.water,...b.banks].every(num)||b.levels!==undefined&&(!Array.isArray(b.levels)||b.levels.length!==pts.length||!b.levels.every(num))))throw Error('Invalid terrain basins');
  }
 }
 const segDist=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l:0,c=Math.max(0,Math.min(1,t));return {t,d:Math.hypot(p[0]-a[0]-dx*c,p[1]-a[1]-dz*c),s:l?((p[1]-a[1])*dx-(p[0]-a[0])*dz)/Math.sqrt(l)*-1:0}};
@@ -61,39 +61,52 @@ function zone(b,p){
  if(b.kind==='area'){
   let inside=false;const P=b.points;
   for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,zi]=P[i],[xj,zj]=P[j];if((zi>p[1])!==(zj>p[1])&&p[0]<(xj-xi)*(p[1]-zi)/(zj-zi)+xi)inside=!inside}
-  if(inside)return 'water';
+  if(inside)return ['water',b.level];
   const d=Math.min(...P.map((a,i)=>segDist(p,a,P[(i+1)%P.length]).d));
-  return d<=b.width?'bank':d-b.width;
+  return [d<=b.width?'bank':d-b.width,b.level];
  }
  let best=null;const last=b.points.length-2;
  for(let i=0;i<=last;i++){const r=segDist(p,b.points[i],b.points[i+1]);if(!best||r.d<best.d)best={...r,i}}
  const [w0,w1]=b.water,[b0,b1]=b.banks;
  // Only the line's own two ends are open; around a bend's outer corner the
  // nearest point is the bend itself, still alongside the water.
- if(best.i===0&&best.t<0||best.i===last&&best.t>1)return best.d;
+ // A sloping road gives each point its own level, blended along the segment.
+ const t=Math.max(0,Math.min(1,best.t)),level=b.levels?b.levels[best.i]+(b.levels[best.i+1]-b.levels[best.i])*t:b.level;
+ if(best.i===0&&best.t<0||best.i===last&&best.t>1)return [best.d,level];
  // segDist's s is measured to the right; flip so left of travel is positive.
  const lat=-Math.sign(best.s)*best.d;
- if(lat>=w0&&lat<=w1)return 'water';
- if(lat>=b0&&lat<=b1)return 'bank';
- return lat<b0?b0-lat:lat-b1;
+ if(lat>=w0&&lat<=w1&&w1>w0)return ['water',level];
+ if(lat>=b0&&lat<=b1)return ['bank',level];
+ return [lat<b0?b0-lat:lat-b1,level];
 }
 function carve(height,basins){
  return (x,z)=>{
   // Water wins over a neighbour's bank, and a bank over a blend, so a river
   // mouth never fills the lake it runs into.
-  const h=height(x,z),zones=basins.map(b=>[b,zone(b,[x,z])]);
-  const wet=zones.filter(([,w])=>w==='water');if(wet.length)return Math.min(...wet.map(([b])=>b.floor));
-  const bank=zones.find(([,w])=>w==='bank');if(bank)return bank[0].level+bank[0].bank;
+  const h=height(x,z),zones=basins.map(b=>{const [w,level]=zone(b,[x,z]);return [b,w,level]});
+  const wet=zones.filter(([,w])=>w==='water');if(wet.length)return Math.min(...wet.map(([b,,l])=>b.floor+l-b.level));
+  // Overlapping banks average, so the result never depends on basin order.
+  const banks=zones.filter(([,w])=>w==='bank');if(banks.length)return banks.reduce((a,[b,,l])=>a+l+b.bank,0)/banks.length;
   const near=zones.filter(([,w])=>w<BLEND).sort((p,q)=>p[1]-q[1])[0];
   if(!near)return h;
-  const t=near[1]/BLEND,k=t*t*(3-2*t);return (near[0].level+near[0].bank)*(1-k)+h*k;
+  const t=near[1]/BLEND,k=t*t*(3-2*t);return (near[2]+near[0].bank)*(1-k)+h*k;
  };
 }
 const BASIN={lake:{bank:.1,floor:-.5},river:{bank:.2,floor:-.5},canal:{bank:.45,floor:-.6},beach:{bank:.08,floor:-.5}};
-// World-space basin for a water placement, or null for anything else.
+// Ground sits just under roads, intersections and buildings so they rest on it.
+const SEAT=-.03,ROAD_TYPES=['street','main_street','country_road','gravel_lane','footpath'];
+// World-space basin for a water body, road, intersection or outline building;
+// null for anything that leaves the ground alone.
 function worldBasin(e){
+ const o=e.options??{},a=(e.rotation??0)*Math.PI/180,[px,py,pz]=e.position,put=([x,z])=>[px+x*Math.cos(a)+z*Math.sin(a),pz-x*Math.sin(a)+z*Math.cos(a)];
+ if(ROAD_TYPES.includes(e.type)){
+  const path=o.path??[[-6,0],[6,0]],r=roadReach(e.type,o.sides??'both');
+  return {kind:'line',points:path.map(put),levels:path.map(p=>py+(p[2]??0)),water:[0,0],banks:[-r,r],level:py,bank:SEAT,floor:py+SEAT};
+ }
+ if(e.type==='intersection'){const r=crossingReach(o.road??'street');return {kind:'area',points:[[-r,-r],[r,-r],[r,r],[-r,r]].map(put),width:0,level:py,bank:SEAT,floor:py+SEAT}}
+ if(e.type==='outline_building'&&o.outline)return {kind:'area',points:o.outline.map(put),width:1.2,level:py,bank:SEAT,floor:py+SEAT};
  if(!Object.hasOwn(WATER,e.type))return null;
- const o=e.options??{},a=(e.rotation??0)*Math.PI/180,[px,py,pz]=e.position,put=([x,z])=>[px+x*Math.cos(a)+z*Math.sin(a),pz-x*Math.sin(a)+z*Math.cos(a)],{bank,floor}=BASIN[e.type];
+ const {bank,floor}=BASIN[e.type];
  if(e.type==='lake'){const outline=o.outline??[[-6,-4],[6,-5],[8,3],[-5,5]];return {kind:'area',points:outline.map(put),width:(o.shore??'sand')==='none'?0:2.5,level:py,bank,floor:py+floor}}
  const w=o.width??{river:10,canal:6,beach:10}[e.type],h=w/2;
  const [water,banks]={river:[[-h,h],[-h-2,h+2]],canal:[[-h,h],[-h-2.3,h+2.3]],beach:[[-2-w,-2],[-2-w,6]]}[e.type];
@@ -102,23 +115,32 @@ function worldBasin(e){
 }
 // Write the basin of every water body over each terrain into that terrain's
 // options. Run before each commit so moved or removed water updates the ground.
-export function carveTerrain(entries){
+// Basins of the given placements, in the local frame of one terrain placement.
+export function terrainBasins(entries,e){
  const basins=entries.map(worldBasin).filter(Boolean);
- return entries.map(e=>{
-  if(!Object.hasOwn(TERRAIN,e.type))return e;
-  const S=e.options?.size??32,a=(e.rotation??0)*Math.PI/180,[tx,ty,tz]=e.position,reach=S/Math.SQRT2+BLEND+12;
+ const S=e.options?.size??32,a=(e.rotation??0)*Math.PI/180,[tx,ty,tz]=e.position,reach=S/Math.SQRT2+BLEND+12;
   // World to terrain-local: undo the placement's offset and turn.
   const local=([x,z])=>{const dx=x-tx,dz=z-tz;return [+(dx*Math.cos(a)-dz*Math.sin(a)).toFixed(3),+(dx*Math.sin(a)+dz*Math.cos(a)).toFixed(3)]};
-  const near=basins.filter(b=>b.points.some(p=>Math.hypot(p[0]-tx,p[1]-tz)<reach)||b.points.some((p,i)=>i&&segDist([tx,tz],b.points[i-1],p).d<reach)).slice(0,24);
-  const {basins:_,...options}=e.options??{};
-  return near.length?{...e,options:{...options,basins:near.map(b=>({...b,points:b.points.map(local),level:b.level-ty,floor:b.floor-ty}))}}:{...e,options};
+  // Water first, so a full basin list still keeps every lake and river.
+  const near=basins.filter(b=>b.points.some(p=>Math.hypot(p[0]-tx,p[1]-tz)<reach)||b.points.some((p,i)=>i&&segDist([tx,tz],b.points[i-1],p).d<reach)).sort((p,q)=>(q.floor<q.level+SEAT)-(p.floor<p.level+SEAT)).slice(0,128);
+  return near.map(b=>({...b,points:b.points.map(local),level:+(b.level-ty).toFixed(3),floor:+(b.floor-ty).toFixed(3),...(b.levels?{levels:b.levels.map(v=>+(v-ty).toFixed(3))}:{})}));
+}
+// Write the basins of every water body, road, crossing and outline building
+// over each terrain into that terrain's options. Run before each commit so
+// moved or removed placements update the ground. options.edge (basins of
+// features beyond this plan, such as a neighbouring town tile) is kept as is.
+export function carveTerrain(entries){
+ return entries.map(e=>{
+  if(!Object.hasOwn(TERRAIN,e.type))return e;
+  const near=terrainBasins(entries.filter(x=>x!==e&&!Object.hasOwn(TERRAIN,x.type)),e),{basins:_,...options}=e.options??{};
+  return near.length?{...e,options:{...options,basins:near}}:{...e,options};
  });
 }
 function terrainPlan(s,options){
  const o={size:32,relief:1,seed:1,surface:'grass',...options},S=o.size;
  if(!TERRAIN_SIZES.includes(S)||!(o.relief>=0&&o.relief<=2)||!Number.isInteger(o.seed)||o.seed<0||o.seed>2**31||!Object.hasOwn(TERRAIN_SURFACES,o.surface))throw Error('Invalid terrain options');
- if(o.basins!==undefined)validateBasins(o.basins);
- const base=o.heights?bakedHeight(o.heights,S):terrainHeight(s.type,o),height=o.basins?.length?carve(base,o.basins):base,colour=TERRAIN_SURFACES[o.surface],{rows,box}=planner({...s,size:'standard'});
+ if(o.basins!==undefined)validateBasins(o.basins);if(o.edge!==undefined)validateBasins(o.edge);
+ const all=[...o.basins??[],...o.edge??[]],base=o.heights?bakedHeight(o.heights,S):terrainHeight(s.type,o),height=all.length?carve(base,all):base,colour=TERRAIN_SURFACES[o.surface],{rows,box}=planner({...s,size:'standard'});
  const tiles=S/TILE;
  for(let tj=0;tj<tiles;tj++)for(let ti=0;ti<tiles;ti++){
   const x0=-S/2+ti*TILE,z0=-S/2+tj*TILE,H=[];

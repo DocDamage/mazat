@@ -7,6 +7,8 @@ import {ROADS,ROAD_SIDES,CROSSING_KINDS,CROSSING_ROADS} from './road-catalog.js'
 import {crossingReach,roadReach,validatePath} from './roads.js';
 import {TERRAIN,TERRAIN_SURFACES,TERRAIN_SIZES,WATER,SHORES} from './landscape-catalog.js';
 import {carveTerrain} from './landscape.js';
+import {TOWN_PLACES,TOWN_TILE,TOWN_ATTRIBUTION} from './town-places.js';
+import {loadTown,townModel,townTile,townSummary} from './town.js';
 import {compositionRows} from './kit.js';
 import {buildRegionalKit,splitPlacements} from './regions.js';
 import {validateSupport,collapse,initialHealth} from '../../advanced/support-graph.js';
@@ -68,6 +70,10 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  let currentOutline=[[-4,-3.5],[4,-3.5],[4,3.5],[-4,3.5]],sketch=[];
  const isOutline=()=>group.value==='custom'&&type.value==='outline_building';
  const outlineOptions=()=>({outline:currentOutline,floors:Number(outlineFloors.value),roof:outlineRoof.value,porch:porch.value,chimney:chimney.checked,widowsWalk:widowsWalk.checked,seed:seedValue()});
+ // Plan zoom (pixels per metre) and whether pieces at every height are drawn.
+ const zoom=field('Plan zoom',[['10','28 × 24 m'],['5','56 × 48 m'],['3.5','80 × 68 m'],['2','140 × 120 m']]),allLevels=check('Plan shows all heights');
+ const K=()=>Number(zoom.value);
+ zoom.onchange=()=>draw();allLevels.onchange=()=>draw();
  const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room'],['outline','Draw outline building'],['road','Draw road'],['water','Draw water (lake, river, canal, beach)'],['plant','Click to place (plants, crossings, terrain)']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
  const options=()=>isOutline()?outlineOptions():isPlant()?plantOptions():isTerrain()?terrainOptions():isWater()?waterOptions():isRoad()?roadOptions():group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
  function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:isPlant()?PLANTS:isRoad()?ROADS:isTerrain()?TERRAIN:isWater()?WATER:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
@@ -118,9 +124,9 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
   const yCurrent=Number(y.value);
   for(const r of rows){const i=r.placement??Number(r.id.split('_')[0].slice(1));const entry=entries[i];if(!entry)continue;
    const delta=drag?.i===i?[entry.position[0]-drag.original[i].position[0],entry.position[2]-drag.original[i].position[2]]:[0,0];
-   if(entry.category==='buildings'?Math.abs(r.center[1]-yCurrent)>1.8:Math.abs(entry.position[1]-yCurrent)>1.4)continue;const angle=2*Math.atan2(r.rotation[1],r.rotation[3]);g.save();g.translate(140+(r.center[0]+delta[0])*10,120+(r.center[2]+delta[1])*10);g.rotate(-angle);g.fillStyle=i===Number(list.value)?'#f0bb72':'#7aafbc';g.globalAlpha=.6;g.fillRect(-r.size[0]*5,-r.size[2]*5,r.size[0]*10,r.size[2]*10);g.restore()}
-  for(const [i,e] of entries.entries()){if(Math.abs(e.position[1]-yCurrent)>1.4)continue;g.fillStyle='#fff';g.fillText(String(i+1),140+e.position[0]*10,120+e.position[2]*10)}
-  if(sketch.length){g.strokeStyle='#f0bb72';g.fillStyle='#f0bb72';g.lineWidth=2;g.beginPath();sketch.forEach(([px,pz],i)=>{const cx=140+px*10,cz=120+pz*10;i?g.lineTo(cx,cz):g.moveTo(cx,cz)});g.stroke();g.lineWidth=1;for(const [px,pz] of sketch)g.fillRect(138+px*10,118+pz*10,4,4)}
+   if(!allLevels.checked&&(entry.category==='buildings'?Math.abs(r.center[1]-yCurrent)>1.8:Math.abs(entry.position[1]-yCurrent)>1.4))continue;const angle=2*Math.atan2(r.rotation[1],r.rotation[3]);g.save();g.translate(140+(r.center[0]+delta[0])*K(),120+(r.center[2]+delta[1])*K());g.rotate(-angle);g.fillStyle=i===Number(list.value)?'#f0bb72':'#7aafbc';g.globalAlpha=.6;g.fillRect(-r.size[0]*K()/2,-r.size[2]*K()/2,r.size[0]*K(),r.size[2]*K());g.restore()}
+  for(const [i,e] of entries.entries()){if(!allLevels.checked&&Math.abs(e.position[1]-yCurrent)>1.4)continue;g.fillStyle='#fff';g.fillText(String(i+1),140+e.position[0]*K(),120+e.position[2]*K())}
+  if(sketch.length){g.strokeStyle='#f0bb72';g.fillStyle='#f0bb72';g.lineWidth=2;g.beginPath();sketch.forEach(([px,pz],i)=>{const cx=140+px*K(),cz=120+pz*K();i?g.lineTo(cx,cz):g.moveTo(cx,cz)});g.stroke();g.lineWidth=1;for(const [px,pz] of sketch)g.fillRect(138+px*K(),118+pz*K(),4,4)}
  }
  function refresh(selected=entries.length-1){
   const levels=floorLevels(entries);
@@ -164,13 +170,47 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  });
  button('Finish drawing',()=>{try{tool.value==='road'?finishRoad():tool.value==='water'?finishWater():finishOutline()}catch(err){sketch=[];draw();reportError(err)}});
  button('Cancel drawing',()=>{sketch=[];draw()});
+ // Town generator: pick a real place and a 64 m tile on its map, then build
+ // that tile as editable placements. The seed varies buildings and trees only.
+ const townPlace=field('Town',Object.entries(TOWN_PLACES).map(([id,p])=>[id,p.name])),townSeed=number('Town seed',1,1,999999,1),townSeason=field('Town season',PLANT_SEASONS.map(x=>[x,x]));
+ const townMap=document.createElement('canvas');townMap.width=264;townMap.height=208;townMap.setAttribute('aria-label','Town map: click a tile to choose it');townMap.style.cssText='display:block;width:100%;cursor:crosshair;background:#1b2430;margin:4px 0';root.append(townMap);
+ const townNote=document.createElement('p');townNote.style.cssText='font-size:11px;opacity:.8;margin:2px 0 6px';townNote.textContent='Choose a town tile on the map.';root.append(townNote);
+ let townData=null,townPick=null;const tg=townMap.getContext('2d');
+ const townSeedValue=()=>Math.max(1,Math.min(999999,Math.round(Number(townSeed.value)||1)));
+ async function openTown(){
+  townData=null;drawTown();townNote.textContent='Loading map data…';
+  const id=townPlace.value,data=await loadTown(id);if(townPlace.value!==id)return;
+  townData={id,data,model:townModel(id,data,townSeedValue())};townData.cells=townSummary(townData.model);
+  townPick??=[Math.floor(townData.model.cols/2),Math.floor(townData.model.rows/2)];
+  townNote.textContent=data.name+' · '+townData.model.cols+' × '+townData.model.rows+' tiles of '+TOWN_TILE+' m. '+TOWN_ATTRIBUTION;drawTown();
+ }
+ function drawTown(){
+  tg.fillStyle='#1b2430';tg.fillRect(0,0,264,208);if(!townData)return;
+  const {data,model,cells}=townData,k=Math.min(264/data.size[0],208/data.size[1]),w=data.water;
+  tg.fillStyle='#2f5f8a';w.runs.forEach((r,j)=>{for(let n=0;n<r.length;n+=2)tg.fillRect(r[n]*w.step*k,j*w.step*k,r[n+1]*w.step*k+.5,w.step*k+.5)});
+  tg.strokeStyle='#d8c27a';tg.lineWidth=.7;for(const r of model.roads){tg.beginPath();r.path.forEach((p,i)=>i?tg.lineTo(p[0]*k,p[1]*k):tg.moveTo(p[0]*k,p[1]*k));tg.stroke()}
+  tg.fillStyle='#e6e1d6';for(const h of model.houses)tg.fillRect(h.c[0]*k-.6,h.c[1]*k-.6,1.2,1.2);
+  tg.strokeStyle='rgba(255,255,255,.12)';for(let i=0;i<=model.cols;i++){tg.beginPath();tg.moveTo(i*TOWN_TILE*k,0);tg.lineTo(i*TOWN_TILE*k,model.rows*TOWN_TILE*k);tg.stroke()}for(let j=0;j<=model.rows;j++){tg.beginPath();tg.moveTo(0,j*TOWN_TILE*k);tg.lineTo(model.cols*TOWN_TILE*k,j*TOWN_TILE*k);tg.stroke()}
+  if(townPick){const [i,j]=townPick,c=cells[j][i];tg.strokeStyle='#f0bb72';tg.lineWidth=2;tg.strokeRect(i*TOWN_TILE*k,j*TOWN_TILE*k,TOWN_TILE*k,TOWN_TILE*k);tg.lineWidth=1;townNote.dataset.tile=i+','+j;townNote.firstChild&&(townNote.title=c.houses+' buildings')}
+ }
+ townMap.onclick=e=>{if(!townData)return;const b=townMap.getBoundingClientRect(),{data,model}=townData,k=Math.min(264/data.size[0],208/data.size[1]);const i=Math.floor((e.clientX-b.left)/b.width*264/k/TOWN_TILE),j=Math.floor((e.clientY-b.top)/b.height*208/k/TOWN_TILE);if(i<0||j<0||i>=model.cols||j>=model.rows)return;townPick=[i,j];drawTown();const c=townData.cells[j][i];townNote.textContent='Tile '+i+','+j+': about '+c.houses+' buildings. '+TOWN_ATTRIBUTION};
+ townPlace.onchange=()=>{townPick=null;openTown().catch(reportError)};
+ townSeed.onchange=()=>{if(townData)openTown().catch(reportError)};
+ button('Build town tile',async()=>{
+  if(!townData)await openTown();if(!townPick)throw Error('Choose a tile on the town map');
+  const [i,j]=townPick,t=townTile(townData.model,i,j,{season:townSeason.value}),c=t.stats.counts;
+  commit(t.entries,0);zoom.value='2';allLevels.checked=true;draw();
+  const lost=Object.values(t.stats.dropped).reduce((a,b)=>a+b,0);
+  townNote.textContent=`${townData.data.name}, tile ${i},${j} (seed ${townSeedValue()}): ${c.building+c.shed} buildings, ${c.road+c.path} roads and paths, ${c.trees} groves, ${c.water} water, ${t.stats.rows} pieces in ${t.stats.sections} sections${lost?`, ${lost} left out`:''}. ${TOWN_ATTRIBUTION}`;
+ });
+ openTown().catch(()=>{});
  button('New variation',()=>{seed.value=Math.floor(Math.random()*999999);const i=list.selectedIndex;if(i>=0&&(entries[i]?.type==='outline_building'||entries[i]?.category==='plants'||entries[i]?.category==='terrain')){const next=structuredClone(entries);next[i]={...next[i],options:{...next[i].options,seed:Number(seed.value)}};commit(next);list.value=String(i)}});
  tool.onchange=()=>{sketch=[];draw()};
  button('Undo architecture',()=>{if(hist.length){redo.push(snapshot());restore(hist.pop())}});
  button('Redo architecture',()=>{if(redo.length){hist.push(snapshot());restore(redo.pop())}});
  list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;if(e.category==='roads'){const o=e.options??{};if(o.path)currentPath=o.path;if(o.sides)roadSides.value=o.sides;if(o.road)crossingRoad.value=o.road;if(o.kind)crossingKind.value=o.kind;if(o.crosswalks!==undefined)crosswalks.checked=o.crosswalks;syncOptions();draw();return}if(e.category==='terrain'){const o=e.options??{};seed.value=o.seed??1;terrainSize.value=String(o.size??32);relief.value=o.relief??1;ground.value=o.surface??'grass';syncOptions();draw();return}if(e.category==='water'){const o=e.options??{};if(o.outline)currentLake=o.outline;if(o.path)currentStream=o.path;if(o.width)waterWidth.value=o.width;if(o.shore)shore.value=o.shore;syncOptions();draw();return}if(e.category==='plants'){const o=e.options??{};seed.value=o.seed??1;season.value=o.season??'summer';if(o.length)plantLength.value=o.length;syncOptions();draw();return}if(e.type==='outline_building'){const o=e.options;currentOutline=o.outline;outlineFloors.value=o.floors;outlineRoof.value=o.roof;porch.value=o.porch;chimney.checked=o.chimney;widowsWalk.checked=o.widowsWalk;seed.value=o.seed;syncOptions();draw();return}for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
  y.oninput=draw;
- const point=e=>{const b=canvas.getBoundingClientRect();return [Math.round(((e.clientX-b.left)/b.width*280-140)/5)/2,Math.round(((e.clientY-b.top)/b.height*240-120)/5)/2]};
+ const point=e=>{const b=canvas.getBoundingClientRect();return [Math.round(((e.clientX-b.left)/b.width*280-140)/K()*2)/2,Math.round(((e.clientY-b.top)/b.height*240-120)/K()*2)/2]};
  // Click corners; click the first corner again (or Finish outline) to build.
  function finishOutline(){
   if(sketch.length<3)throw Error('Click at least three corners');

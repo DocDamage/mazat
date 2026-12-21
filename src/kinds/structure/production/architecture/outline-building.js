@@ -101,7 +101,8 @@ function attempt(s,o,plan,runs,look,opt){
  const siding=look?look.sidings[Math.floor(rng()*look.sidings.length)]:null,roofColour=look?look.roofs[Math.floor(rng()*look.roofs.length)]:null;
  const shutter=look?look.shutters[Math.floor(rng()*look.shutters.length)]:null,doorColour=look?look.doors[Math.floor(rng()*look.doors.length)]:null;
  const paint=(c)=>c&&({mat_ext:c,mat_int:shade(c,.92),mat_trim:shade(c,.78)});
- const wallMat=s.material,wallPattern=wallMat==='brick'?'brick':wallMat==='stone'?'stone':look?.pattern??'panel';
+ // Low detail keeps walls flat (no siding or mortar lines) for big or distant buildings.
+ const wallMat=s.material,wallPattern=o.detail==='low'?'plain':wallMat==='brick'?'brick':wallMat==='stone'?'stone':look?.pattern??'panel';
  const sidingColours=wallMat==='brick'&&look?paint(look.brick):paint(siding);
  const colour=(id,c)=>{if(c&&id)rows.find(r=>r.id===id).colors=c;return id};
  const {angle}=plan,rot=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),-angle);
@@ -277,7 +278,8 @@ function attempt(s,o,plan,runs,look,opt){
  return rows.length>BUDGET?null:rows;
 }
 export function outlinePlan(s,options={}){
- const o={floors:2,roof:'gable',porch:'none',widowsWalk:false,chimney:false,seed:1,front:null,...options};
+ const o={floors:2,roof:'gable',porch:'none',widowsWalk:false,chimney:false,seed:1,front:null,detail:'full',...options};
+ if(!['full','low'].includes(o.detail))throw Error('Outline detail is full or low');
  if(!Number.isInteger(o.floors)||o.floors<1||o.floors>4)throw Error('Outline buildings have 1–4 storeys');
  if(!OUTLINE_ROOFS.includes(o.roof))throw Error('Unknown outline roof');
  if(!OUTLINE_PORCHES.includes(o.porch))throw Error('Unknown porch');
@@ -292,7 +294,7 @@ export function outlinePlan(s,options={}){
   const a=o.outline[o.front],b=o.outline[(o.front+1)%o.outline.length],m=toLocal([(a[0]+b[0])/2,(a[1]+b[1])/2]);
   frontRun=runs.reduce((best,r,i)=>{const d=x=>{const t=Math.max(x.from,Math.min(x.to,x.axis==='u'?m[0]:m[1])),p=x.axis==='u'?[t,x.at]:[x.at,t];return Math.hypot(p[0]-m[0],p[1]-m[1])};return d(r)<d(runs[best])?i:best},0);
  }
- const look=LOOKS[s.style]??null,base={roof:o.roof,shutters:!!look,extras:true,sideless:false,bay:look?.bay??3};
+ const look=LOOKS[s.style]??null,base={roof:o.roof,shutters:!!look&&o.detail!=='low',extras:true,sideless:false,bay:look?.bay??3};
  // Fewer windows, then no shutters, then no extras, until the house fits.
  const tries=[base,{...base,shutters:false},{...base,shutters:false,bay:3.4},{...base,shutters:false,bay:4.5},{...base,shutters:false,bay:6},{...base,shutters:false,bay:6,extras:false},{...base,shutters:false,bay:6,extras:false,sideless:true}];
  for(const opt of tries){const rows=attempt(s,{...o,frontRun},plan,runs,look,opt);if(rows)return rows}
