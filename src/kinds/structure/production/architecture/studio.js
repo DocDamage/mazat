@@ -2,12 +2,13 @@ import {duplicateFloor,removePlacement,roomRise,floorLevels,placementLimit,valid
 import {CUSTOM,wallPlacement,roomPlacements,STOREY} from './custom-plan.js';
 import {GROUPS,BUILDINGS,ALL_STYLES,SIZES,MATERIALS,selection} from './catalog.js';
 import {OUTLINE_ROOFS,OUTLINE_PORCHES,validateOutline} from './outline-building.js';
+import {PLANTS,PLANT_SEASONS} from './plant-catalog.js';
 import {compositionRows} from './kit.js';
 import {buildRegionalKit,splitPlacements} from './regions.js';
 import {validateSupport,collapse,initialHealth} from '../../advanced/support-graph.js';
 export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,report}){
  const field=(label,values)=>{const l=document.createElement('label'),e=document.createElement('select');l.textContent=label+' ';l.append(e);root.append(l);for(const [id,name] of values)e.add(new Option(name,id));return e};
- const group=field('Architecture category',[...Object.keys(GROUPS),'buildings','custom'].map(x=>[x,x]));
+ const group=field('Architecture category',[...Object.keys(GROUPS),'buildings','custom','plants'].map(x=>[x,x]));
  const type=field('Architecture component',[]),style=field('Architectural style',Object.entries(ALL_STYLES).map(([id,v])=>[id,v[0]])),size=field('Architecture size',Object.keys(SIZES).map(x=>[x,x])),mat=field('Architecture material',[['default','Default'],...MATERIALS.map(x=>[x,x])]);
  const number=(label,value,min,max,step)=>{const l=document.createElement('label'),e=document.createElement('input');l.textContent=label+' ';e.type='number';Object.assign(e,{value,min,max,step});l.append(e);root.append(l);return e};
  const floors=number('Building floors',2,1,MAX_STOREYS,1),width=number('Building width (m)',8,6,18,.5),depth=number('Building depth (m)',7,6,18,.5),roof=field('Building roof',['default','flat','gable','hip','parapet','none'].map(x=>[x,x]));
@@ -39,14 +40,19 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  const check=label=>{const l=document.createElement('label'),e=document.createElement('input');e.type='checkbox';l.append(e,' '+label);root.append(l);return e};
  const chimney=check('Chimney'),widowsWalk=check("Widow's walk"),seed=number('Variation seed',1,0,999999,1);
  outlineRoof.value='gable';porch.value='front';chimney.checked=true;
- const outlineFields=[outlineFloors,outlineRoof,porch,chimney,widowsWalk,seed];
+ const outlineFields=[outlineFloors,outlineRoof,porch,chimney,widowsWalk];
+ // Plants: a season and, for hedges, flower beds and vine rows, a length.
+ const season=field('Plant season',PLANT_SEASONS.map(x=>[x,x])),plantLength=number('Plant row length',4,1,12,.5);
+ const isPlant=()=>group.value==='plants',isPlantRow=()=>isPlant()&&['hedge','flower_bed','vine_row'].includes(type.value);
+ const seedValue=()=>Math.max(0,Math.round(Number(seed.value)||0));
+ const plantOptions=()=>({seed:seedValue(),season:season.value,...(isPlantRow()?{length:Number(plantLength.value)}:{})});
  let currentOutline=[[-4,-3.5],[4,-3.5],[4,3.5],[-4,3.5]],sketch=[];
  const isOutline=()=>group.value==='custom'&&type.value==='outline_building';
- const outlineOptions=()=>({outline:currentOutline,floors:Number(outlineFloors.value),roof:outlineRoof.value,porch:porch.value,chimney:chimney.checked,widowsWalk:widowsWalk.checked,seed:Math.max(0,Math.round(Number(seed.value)||0))});
- const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room'],['outline','Draw outline building']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
- const options=()=>isOutline()?outlineOptions():group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
- function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
- function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom'||isOutline();for(const e of outlineFields)e.parentElement.hidden=!isOutline();for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
+ const outlineOptions=()=>({outline:currentOutline,floors:Number(outlineFloors.value),roof:outlineRoof.value,porch:porch.value,chimney:chimney.checked,widowsWalk:widowsWalk.checked,seed:seedValue()});
+ const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room'],['outline','Draw outline building'],['plant','Place plants']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
+ const options=()=>isOutline()?outlineOptions():isPlant()?plantOptions():group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
+ function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:isPlant()?PLANTS:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
+ function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom'||isOutline();for(const e of outlineFields)e.parentElement.hidden=!isOutline();seed.parentElement.hidden=!isOutline()&&!isPlant();season.parentElement.hidden=!isPlant();plantLength.parentElement.hidden=!isPlantRow();for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
   const block=building&&type.value==='city_block';
   presets.style.display=building&&!block?'flex':'none';
   if(building){
@@ -139,11 +145,11 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  });
  button('Finish outline',()=>finishOutline());
  button('Cancel outline',()=>{sketch=[];draw()});
- button('New variation',()=>{seed.value=Math.floor(Math.random()*999999);const i=list.selectedIndex;if(i>=0&&entries[i]?.type==='outline_building'){const next=structuredClone(entries);next[i]={...next[i],options:{...next[i].options,seed:Number(seed.value)}};commit(next);list.value=String(i)}});
+ button('New variation',()=>{seed.value=Math.floor(Math.random()*999999);const i=list.selectedIndex;if(i>=0&&(entries[i]?.type==='outline_building'||entries[i]?.category==='plants')){const next=structuredClone(entries);next[i]={...next[i],options:{...next[i].options,seed:Number(seed.value)}};commit(next);list.value=String(i)}});
  tool.onchange=()=>{sketch=[];draw()};
  button('Undo architecture',()=>{if(hist.length){redo.push(snapshot());restore(hist.pop())}});
  button('Redo architecture',()=>{if(redo.length){hist.push(snapshot());restore(redo.pop())}});
- list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;if(e.type==='outline_building'){const o=e.options;currentOutline=o.outline;outlineFloors.value=o.floors;outlineRoof.value=o.roof;porch.value=o.porch;chimney.checked=o.chimney;widowsWalk.checked=o.widowsWalk;seed.value=o.seed;syncOptions();draw();return}for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
+ list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;if(e.category==='plants'){const o=e.options??{};seed.value=o.seed??1;season.value=o.season??'summer';if(o.length)plantLength.value=o.length;syncOptions();draw();return}if(e.type==='outline_building'){const o=e.options;currentOutline=o.outline;outlineFloors.value=o.floors;outlineRoof.value=o.roof;porch.value=o.porch;chimney.checked=o.chimney;widowsWalk.checked=o.widowsWalk;seed.value=o.seed;syncOptions();draw();return}for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
  y.oninput=draw;
  const point=e=>{const b=canvas.getBoundingClientRect();return [Math.round(((e.clientX-b.left)/b.width*280-140)/5)/2,Math.round(((e.clientY-b.top)/b.height*240-120)/5)/2]};
  // Click corners; click the first corner again (or Finish outline) to build.
@@ -155,7 +161,13 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
   const m=mat.value==='default'?'wood':mat.value;
   commit([...entries,{...selection('outline_building',style.value,'standard',m),position:[cx,Number(y.value),cz],rotation:0,options:outlineOptions()}]);
  }
- canvas.onpointerdown=e=>{const [px,pz]=point(e);if(tool.value==='outline'){
+ canvas.onpointerdown=e=>{const [px,pz]=point(e);if(tool.value==='plant'){
+   // Each click drops the current plant with a fresh seed. Trees get a random
+   // turn; hedges, beds and vine rows keep the chosen facing so rows line up.
+   try{if(!isPlant())throw Error('Choose a plant in the plants category');seed.value=Math.floor(Math.random()*999999);
+    commit([...entries,{...current(),position:[px,Number(y.value),pz],rotation:isPlantRow()?Number(facing.value):Math.floor(Math.random()*360)}])}catch(err){reportError(err)}
+   return}
+  if(tool.value==='outline'){
    if(sketch.length>=3&&Math.hypot(px-sketch[0][0],pz-sketch[0][1])<.6){try{finishOutline()}catch(err){reportError(err)}return}
    if(!sketch.some(p=>p[0]===px&&p[1]===pz))sketch.push([px,pz]);draw();return}
   if(tool.value!=='move'){anchor=[px,pz];canvas.setPointerCapture(e.pointerId);return}const i=entries.findIndex(a=>Math.hypot(a.position[0]-px,a.position[2]-pz)<1.2&&Math.abs(a.position[1]-Number(y.value))<1.4);if(i<0){x.value=px;z.value=pz;return}list.value=String(i);list.onchange();drag={i,original:structuredClone(entries)};canvas.setPointerCapture(e.pointerId)};

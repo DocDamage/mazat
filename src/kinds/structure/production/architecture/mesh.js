@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,CylinderGeometry} from 'three';
+import {BufferAttribute,BufferGeometry,CylinderGeometry,IcosahedronGeometry,Vector3} from 'three';
 import {linearColor} from '../../glb.js';
 import {packGlb} from '../../static-container.js';
 import {wallMesh} from '../wall-mesh.js';
@@ -26,6 +26,23 @@ export function taperGeometry(w,h,d,taper=0,apex=0){
  g.setIndex(new BufferAttribute(new Uint16Array(idx),1));
  return g;
 }
+// Faceted closed crown or bush: a low-poly icosphere stretched to the module
+// size. Flat facets suit the stylised look and keep every LOD a sealed solid.
+export function blobGeometry(w,h,d,lod=0){
+ // Small pieces (flowers, fruit) read the same with the coarse mesh.
+ const src=new IcosahedronGeometry(.5,lod<2&&Math.max(w,h,d)>=.45?1:0);src.scale(w,h,d);
+ const pos=src.attributes.position,n=pos.count,nor=new Float32Array(n*3),a=new Vector3(),b=new Vector3(),c=new Vector3();
+ for(let i=0;i<n;i+=3){
+  a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1);c.fromBufferAttribute(pos,i+2);
+  const f=c.clone().sub(b).cross(a.clone().sub(b)).normalize();
+  for(let k=0;k<3;k++)f.toArray(nor,(i+k)*3);
+ }
+ const g=new BufferGeometry();
+ g.setAttribute('position',new BufferAttribute(new Float32Array(pos.array),3));g.setAttribute('normal',new BufferAttribute(nor,3));
+ g.setAttribute('uv',new BufferAttribute(new Float32Array(src.attributes.uv.array),2));
+ g.setIndex(new BufferAttribute(Uint16Array.from({length:n},(_,i)=>i),1));src.dispose();
+ return g;
+}
 // Closed polygon column with actual circular-ish cross-section; box modules use
 // tested wall grid. No runtime fracture is precomputed.
 export function architectureMesh(row,palette,lod=0,state='intact'){
@@ -34,8 +51,11 @@ export function architectureMesh(row,palette,lod=0,state='intact'){
  const [w,h,d]=row.size,taper=shape==='taper';
  let g;
  if(taper)g=taperGeometry(w,h,d,row.taper??0,row.apex??0);
- else{g=new CylinderGeometry(.5,.5,h,[12,8,6][lod],1,false);g.scale(w,1,d)}
- const slot=taper?'mat_ext':'mat_trim';
+ else if(shape==='cone'){g=new CylinderGeometry(0,.5,h,[10,7,5][lod],1,false);g.scale(w,1,d)}
+ else if(shape==='blob')g=blobGeometry(w,h,d,lod);
+ else if(shape==='round'){g=new CylinderGeometry(.5,.5,h,[12,8,6][lod],1,false);g.scale(w,1,d)}
+ else throw Error('Unknown module shape');
+ const slot=shape==='round'?'mat_trim':'mat_ext';
  const doc={asset:{version:'2.0',generator:'MAZAT architecture CC0'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:'module',mesh:0}],meshes:[{primitives:[]}],materials:[{name:slot,pbrMetallicRoughness:{baseColorFactor:[...linearColor(palette[slot]).map(v=>v*(state==='damaged'?.76:1)),1],metallicFactor:row.material==='steel'?.75:0,roughnessFactor:.65}}],accessors:[],bufferViews:[],buffers:[{byteLength:0}]};
  const chunks=[];let length=0;
  function append(arr,type,size,target){const data=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength),v=doc.bufferViews.push({buffer:0,byteOffset:length,byteLength:data.length,target})-1;chunks.push(data);length+=data.length;const a={bufferView:v,componentType:arr instanceof Uint16Array?5123:5126,count:arr.length/size,type};if(type==='VEC3'&&v===0){a.min=[Infinity,Infinity,Infinity];a.max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<arr.length;i++){a.min[i%3]=Math.min(a.min[i%3],arr[i]);a.max[i%3]=Math.max(a.max[i%3],arr[i])}}return doc.accessors.push(a)-1}

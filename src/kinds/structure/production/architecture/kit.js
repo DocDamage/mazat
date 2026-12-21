@@ -9,18 +9,19 @@ import {palette,selection} from './catalog.js';
 import {EXTENDED,extensionParts} from './extensions.js';
 import {componentPlan,planner} from './plan.js';
 import {customPlan} from './custom-plan.js';
+import {plantPlan} from './plants.js';
 import {buildingPlan} from './building.js';
 import {mechanismRows,transformMotion} from './mechanisms.js';
 import {architectureMesh} from './mesh.js';
 const encode=x=>new TextEncoder().encode(JSON.stringify(x));
 const license={author:'Original MAZAT procedural architecture',license:'CC0-1.0',source:'architecture plan + mesh'};
-const getRows=(s,options)=>s.category==='custom'?customPlan(s,options):s.category==='buildings'?buildingPlan(s,options):Object.hasOwn(EXTENDED,s.category)?extensionParts(s,planner):mechanismRows(s,componentPlan(s));
+const getRows=(s,options)=>s.category==='custom'?customPlan(s,options):s.category==='plants'?plantPlan(s,options):s.category==='buildings'?buildingPlan(s,options):Object.hasOwn(EXTENDED,s.category)?extensionParts(s,planner):mechanismRows(s,componentPlan(s));
 export function compositionRows(entries,{regional=false,plans=null}={}){
  if(!Array.isArray(entries)||!entries.length||entries.length>(regional?120:24))throw Error(regional?'Use 1–120 placements per regional kit':'Use 1–24 placements per live section');
  const rows=[];
  for(const [i,entry] of entries.entries()){
   const s=selection(entry.type,entry.style,entry.size,entry.material),offset=entry.position,Q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),(entry.rotation??0)*Math.PI/180);
-  if(!Array.isArray(offset)||offset.length!==3||offset.some(v=>!Number.isFinite(v)||Math.abs(v)>64)||!(s.category==='custom'?Number.isFinite(entry.rotation??0)&&(entry.rotation??0)>=0&&(entry.rotation??0)<360:[0,90,180,270].includes(entry.rotation??0)))throw Error('Invalid placement');
+  if(!Array.isArray(offset)||offset.length!==3||offset.some(v=>!Number.isFinite(v)||Math.abs(v)>64)||!(s.category==='custom'||s.category==='plants'?Number.isFinite(entry.rotation??0)&&(entry.rotation??0)>=0&&(entry.rotation??0)<360:[0,90,180,270].includes(entry.rotation??0)))throw Error('Invalid placement');
   const parts=plans?.get(i)?.[0]?.rows??getRows(s,entry.options??{});
   for(const r of parts){
    const center=new Vector3(...r.center).applyQuaternion(Q).add(new Vector3(...offset)).toArray();
