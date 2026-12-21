@@ -34,14 +34,17 @@ export function validatePath(path){
  }
 }
 // Offset point of vertex k at lateral distance d, mitred between its segments.
+// A path whose last point repeats its first is a closed loop (a lake shore):
+// its first and last vertices are mitred like any other bend.
 function offsetter(path){
- const dirs=path.slice(1).map((p,i)=>unit(sub(p,path[i]))),normals=dirs.map(left);
+ const dirs=path.slice(1).map((p,i)=>unit(sub(p,path[i]))),normals=dirs.map(left),loop=path.length>3&&len(sub(path[0],path.at(-1)))<EPS;
+ const mitre=(p,a,b,d)=>{const m=unit([a[0]+b[0],a[1]+b[1]]),s=d/(m[0]*b[0]+m[1]*b[1]);return [p[0]+m[0]*s,p[1]+m[1]*s]};
  return (k,d)=>{
   const p=path[k];
+  if(loop&&(k===0||k===path.length-1))return mitre(p,normals.at(-1),normals[0],d);
   if(k===0)return [p[0]+normals[0][0]*d,p[1]+normals[0][1]*d];
   if(k===path.length-1){const n=normals.at(-1);return [p[0]+n[0]*d,p[1]+n[1]*d]}
-  const a=normals[k-1],b=normals[k],m=unit([a[0]+b[0],a[1]+b[1]]),s=d/(m[0]*b[0]+m[1]*b[1]);
-  return [p[0]+m[0]*s,p[1]+m[1]*s];
+  return mitre(p,normals[k-1],normals[k],d);
  };
 }
 const convex=pts=>{let sign=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],c=pts[(i+2)%pts.length],x=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(x)<1e-9)continue;if(sign&&Math.sign(x)!==sign)return false;sign=Math.sign(x)}return true};
@@ -72,6 +75,7 @@ function lay(b,prefix,path,sp,{crossing=false,boardwalk=false}={}){
    const poly=[off(i,d0),off(i+1,d0),off(i+1,d1),off(i,d1)];
    if(kind==='paint'){if(!crossing)b.slab(tag+name,poly,y0,y1,[ground.get('road')],material,colour);continue}
    ground.set(name,b.slab(tag+name,poly,y0,y1,[],material,colour));base.push(tag+name);
+   if(kind==='water'||kind==='ground')b.rows.at(-1).surface=kind;
   }
   if(boardwalk){
    // Posts at both edges of each span's start carry the deck and the rails.
@@ -133,6 +137,18 @@ function intersection(s,o){
  if(o.kind==='tee')for(const l of edge)rect('closed_'+l[0],-h,h,l[1][0],l[1][1],l[2][0],l[2][1],l[3],l[4]);
  return b.rows;
 }
+// Shared with water: lay any set of layers along a path (open, or closed when
+// its last point repeats the first) in pieces that fit one live section.
+export function stripPlan(s,path,layers,{pieces=[12,16,24,36,60],extra=null}={}){
+ for(const max of pieces){
+  const b=builder(s);
+  lay(b,'s',chunked(path,max),{half:0,layers});
+  if(extra)extra(b);
+  if(b.rows.length<=BUDGET)return b.rows;
+ }
+ throw Error('Too long for one live section. Draw it in two parts.');
+}
+export {builder as slabBuilder};
 export function roadPlan(s,options={}){
  if(!Object.hasOwn(ROADS,s.type))throw Error('Unknown road');
  if(s.type==='intersection'){

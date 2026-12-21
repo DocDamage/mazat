@@ -5,12 +5,14 @@ import {OUTLINE_ROOFS,OUTLINE_PORCHES,validateOutline} from './outline-building.
 import {PLANTS,PLANT_SEASONS} from './plant-catalog.js';
 import {ROADS,ROAD_SIDES,CROSSING_KINDS,CROSSING_ROADS} from './road-catalog.js';
 import {crossingReach,roadReach,validatePath} from './roads.js';
+import {TERRAIN,TERRAIN_SURFACES,TERRAIN_SIZES,WATER,SHORES} from './landscape-catalog.js';
+import {carveTerrain} from './landscape.js';
 import {compositionRows} from './kit.js';
 import {buildRegionalKit,splitPlacements} from './regions.js';
 import {validateSupport,collapse,initialHealth} from '../../advanced/support-graph.js';
 export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,report}){
  const field=(label,values)=>{const l=document.createElement('label'),e=document.createElement('select');l.textContent=label+' ';l.append(e);root.append(l);for(const [id,name] of values)e.add(new Option(name,id));return e};
- const group=field('Architecture category',[...Object.keys(GROUPS),'buildings','custom','plants','roads'].map(x=>[x,x]));
+ const group=field('Architecture category',[...Object.keys(GROUPS),'buildings','custom','plants','roads','terrain','water'].map(x=>[x,x]));
  const type=field('Architecture component',[]),style=field('Architectural style',Object.entries(ALL_STYLES).map(([id,v])=>[id,v[0]])),size=field('Architecture size',Object.keys(SIZES).map(x=>[x,x])),mat=field('Architecture material',[['default','Default'],...MATERIALS.map(x=>[x,x])]);
  const number=(label,value,min,max,step)=>{const l=document.createElement('label'),e=document.createElement('input');l.textContent=label+' ';e.type='number';Object.assign(e,{value,min,max,step});l.append(e);root.append(l);return e};
  const floors=number('Building floors',2,1,MAX_STOREYS,1),width=number('Building width (m)',8,6,18,.5),depth=number('Building depth (m)',7,6,18,.5),roof=field('Building roof',['default','flat','gable','hip','parapet','none'].map(x=>[x,x]));
@@ -53,14 +55,23 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  let currentPath=[[-6,0],[6,0]];
  const isRoad=()=>group.value==='roads',isCrossing=()=>isRoad()&&type.value==='intersection';
  const roadOptions=()=>isCrossing()?{road:crossingRoad.value,kind:crossingKind.value,crosswalks:crosswalks.checked}:{path:currentPath,sides:roadSides.value};
+ // Terrain is placed with a click; water is drawn: lakes corner by corner, rivers,
+ // canals and beaches along a line like roads.
+ const terrainSize=field('Terrain size',TERRAIN_SIZES.map(x=>[x,x+' × '+x+' m'])),relief=number('Terrain relief',1,0,2,.1),ground=field('Ground surface',Object.keys(TERRAIN_SURFACES).map(x=>[x,x]));
+ terrainSize.value='32';
+ const waterWidth=number('Water width',10,3,30,.5),shore=field('Lake shore',SHORES.map(x=>[x,x]));
+ let currentLake=[[-6,-4],[6,-5],[8,3],[-5,5]],currentStream=[[-10,0],[10,0]];
+ const isTerrain=()=>group.value==='terrain',isWater=()=>group.value==='water',isLake=()=>isWater()&&type.value==='lake';
+ const terrainOptions=()=>({size:Number(terrainSize.value),relief:Number(relief.value),surface:ground.value,seed:seedValue()});
+ const waterOptions=()=>isLake()?{outline:currentLake,shore:shore.value}:{path:currentStream,width:Number(waterWidth.value)};
  const plantOptions=()=>({seed:seedValue(),season:season.value,...(isPlantRow()?{length:Number(plantLength.value)}:{})});
  let currentOutline=[[-4,-3.5],[4,-3.5],[4,3.5],[-4,3.5]],sketch=[];
  const isOutline=()=>group.value==='custom'&&type.value==='outline_building';
  const outlineOptions=()=>({outline:currentOutline,floors:Number(outlineFloors.value),roof:outlineRoof.value,porch:porch.value,chimney:chimney.checked,widowsWalk:widowsWalk.checked,seed:seedValue()});
- const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room'],['outline','Draw outline building'],['road','Draw road'],['plant','Click to place (plants, crossings)']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
- const options=()=>isOutline()?outlineOptions():isPlant()?plantOptions():isRoad()?roadOptions():group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
- function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:isPlant()?PLANTS:isRoad()?ROADS:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
- function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom'||isOutline();for(const e of outlineFields)e.parentElement.hidden=!isOutline();seed.parentElement.hidden=!isOutline()&&!isPlant();season.parentElement.hidden=!isPlant();plantLength.parentElement.hidden=!isPlantRow();roadSides.parentElement.hidden=!isRoad()||isCrossing()||!['street','main_street'].includes(type.value);for(const e of [crossingRoad,crossingKind,crosswalks])e.parentElement.hidden=!isCrossing();for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
+ const tool=field('Plan tool',[['move','Select / move'],['wall','Draw wall'],['room','Draw room'],['outline','Draw outline building'],['road','Draw road'],['water','Draw water (lake, river, canal, beach)'],['plant','Click to place (plants, crossings, terrain)']]),supportInput=number('Support placement (0 = automatic)',0,0,120,1);
+ const options=()=>isOutline()?outlineOptions():isPlant()?plantOptions():isTerrain()?terrainOptions():isWater()?waterOptions():isRoad()?roadOptions():group.value==='custom'?{length:Number(length.value),height:Number(height.value),thickness:Number(thickness.value),opening:opening.value,...(type.value.endsWith('_panel')?{rise:roomRise(entries)}:{})}:group.value==='buildings'?{floors:buildingCount(),width:Number(width.value),depth:Number(depth.value),...(roof.value==='default'?{}:{roof:roof.value})}:{};
+ function syncType(){type.replaceChildren();const types=group.value==='buildings'?BUILDINGS:group.value==='custom'?CUSTOM:isPlant()?PLANTS:isRoad()?ROADS:isTerrain()?TERRAIN:isWater()?WATER:GROUPS[group.value];for(const id of Object.keys(types))type.add(new Option(id.replaceAll('_',' '),id));syncOptions()}
+ function syncOptions(){const building=group.value==='buildings';for(const e of [length,height,thickness,opening])e.parentElement.hidden=group.value!=='custom'||isOutline();for(const e of outlineFields)e.parentElement.hidden=!isOutline();seed.parentElement.hidden=!isOutline()&&!isPlant()&&!isTerrain();for(const e of [terrainSize,relief,ground])e.parentElement.hidden=!isTerrain();waterWidth.parentElement.hidden=!isWater()||isLake();shore.parentElement.hidden=!isLake();season.parentElement.hidden=!isPlant();plantLength.parentElement.hidden=!isPlantRow();roadSides.parentElement.hidden=!isRoad()||isCrossing()||!['street','main_street'].includes(type.value);for(const e of [crossingRoad,crossingKind,crosswalks])e.parentElement.hidden=!isCrossing();for(const e of [floors,width,depth,roof])e.parentElement.hidden=!building;summary.hidden=!building;
   const block=building&&type.value==='city_block';
   presets.style.display=building&&!block?'flex':'none';
   if(building){
@@ -128,7 +139,7 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  function snapshot(){return {entries:structuredClone(entries),elevation:y.value,selected:list.selectedIndex}}
  function restore(state){entries=state.entries;y.value=state.elevation;refresh(state.selected);supportInput.value=(entries[state.selected]?.supports?.[0]??-1)+1}
  function commit(next,elevation=y.value){
-  validatePlan(next);
+  next=carveTerrain(next);validatePlan(next);
   const sections=next.length?splitPlacements(next):[];
   hist.push(snapshot());if(hist.length>50)hist.shift();redo.length=0;
   entries=next;planRows(sections);y.value=elevation;refresh();
@@ -151,13 +162,13 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
   const next=stackToStoreys(entries,Number(goal.value));
   commit(next.entries,next.elevation);supportInput.value=0;
  });
- button('Finish drawing',()=>tool.value==='road'?finishRoad():finishOutline());
+ button('Finish drawing',()=>{try{tool.value==='road'?finishRoad():tool.value==='water'?finishWater():finishOutline()}catch(err){sketch=[];draw();reportError(err)}});
  button('Cancel drawing',()=>{sketch=[];draw()});
- button('New variation',()=>{seed.value=Math.floor(Math.random()*999999);const i=list.selectedIndex;if(i>=0&&(entries[i]?.type==='outline_building'||entries[i]?.category==='plants')){const next=structuredClone(entries);next[i]={...next[i],options:{...next[i].options,seed:Number(seed.value)}};commit(next);list.value=String(i)}});
+ button('New variation',()=>{seed.value=Math.floor(Math.random()*999999);const i=list.selectedIndex;if(i>=0&&(entries[i]?.type==='outline_building'||entries[i]?.category==='plants'||entries[i]?.category==='terrain')){const next=structuredClone(entries);next[i]={...next[i],options:{...next[i].options,seed:Number(seed.value)}};commit(next);list.value=String(i)}});
  tool.onchange=()=>{sketch=[];draw()};
  button('Undo architecture',()=>{if(hist.length){redo.push(snapshot());restore(hist.pop())}});
  button('Redo architecture',()=>{if(redo.length){hist.push(snapshot());restore(redo.pop())}});
- list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;if(e.category==='roads'){const o=e.options??{};if(o.path)currentPath=o.path;if(o.sides)roadSides.value=o.sides;if(o.road)crossingRoad.value=o.road;if(o.kind)crossingKind.value=o.kind;if(o.crosswalks!==undefined)crosswalks.checked=o.crosswalks;syncOptions();draw();return}if(e.category==='plants'){const o=e.options??{};seed.value=o.seed??1;season.value=o.season??'summer';if(o.length)plantLength.value=o.length;syncOptions();draw();return}if(e.type==='outline_building'){const o=e.options;currentOutline=o.outline;outlineFloors.value=o.floors;outlineRoof.value=o.roof;porch.value=o.porch;chimney.checked=o.chimney;widowsWalk.checked=o.widowsWalk;seed.value=o.seed;syncOptions();draw();return}for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
+ list.onchange=()=>{const e=entries[list.selectedIndex];if(!e)return;group.value=e.category;syncType();type.value=e.type;syncOptions();style.value=e.style;size.value=e.size;mat.value=e.material;[x,y,z].forEach((v,i)=>v.value=e.position[i]);if(![...facing.options].some(o=>Number(o.value)===e.rotation))facing.add(new Option(e.rotation.toFixed(1)+'°',String(e.rotation)));facing.value=e.rotation;supportInput.value=(e.supports?.[0]??-1)+1;if(e.category==='roads'){const o=e.options??{};if(o.path)currentPath=o.path;if(o.sides)roadSides.value=o.sides;if(o.road)crossingRoad.value=o.road;if(o.kind)crossingKind.value=o.kind;if(o.crosswalks!==undefined)crosswalks.checked=o.crosswalks;syncOptions();draw();return}if(e.category==='terrain'){const o=e.options??{};seed.value=o.seed??1;terrainSize.value=String(o.size??32);relief.value=o.relief??1;ground.value=o.surface??'grass';syncOptions();draw();return}if(e.category==='water'){const o=e.options??{};if(o.outline)currentLake=o.outline;if(o.path)currentStream=o.path;if(o.width)waterWidth.value=o.width;if(o.shore)shore.value=o.shore;syncOptions();draw();return}if(e.category==='plants'){const o=e.options??{};seed.value=o.seed??1;season.value=o.season??'summer';if(o.length)plantLength.value=o.length;syncOptions();draw();return}if(e.type==='outline_building'){const o=e.options;currentOutline=o.outline;outlineFloors.value=o.floors;outlineRoof.value=o.roof;porch.value=o.porch;chimney.checked=o.chimney;widowsWalk.checked=o.widowsWalk;seed.value=o.seed;syncOptions();draw();return}for(const [k,v] of Object.entries(e.options??{})){const target={floors,width,depth,roof,length,height,thickness,opening}[k];if(target)target.value=v}describeBuilding();draw()};
  y.oninput=draw;
  const point=e=>{const b=canvas.getBoundingClientRect();return [Math.round(((e.clientX-b.left)/b.width*280-140)/5)/2,Math.round(((e.clientY-b.top)/b.height*240-120)/5)/2]};
  // Click corners; click the first corner again (or Finish outline) to build.
@@ -168,6 +179,15 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
   currentOutline=outline;group.value='custom';syncType();type.value='outline_building';syncOptions();
   const m=mat.value==='default'?'wood':mat.value;
   commit([...entries,{...selection('outline_building',style.value,'standard',m),position:[cx,Number(y.value),cz],rotation:0,options:outlineOptions()}]);
+ }
+ // Lakes close on their first corner; rivers, canals and beaches end on a repeated click.
+ function finishWater(){
+  if(!isWater())throw Error('Choose a lake, river, canal or beach in the water category');
+  if(sketch.length<(isLake()?3:2))throw Error(isLake()?'Click at least three shore points':'Click at least two points');
+  const xs=sketch.map(p=>p[0]),zs=sketch.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2;
+  const local=sketch.map(([px,pz])=>[+(px-cx).toFixed(3),+(pz-cz).toFixed(3)]);sketch=[];
+  if(isLake())currentLake=local;else{validatePath(local);currentStream=local}
+  commit([...entries,{...current(),position:[cx,Number(y.value),cz],rotation:0}]);
  }
  // Road ends near an intersection arm snap onto it and leave it in a straight line.
  function snapRoad(px,pz,radius){
@@ -198,11 +218,15 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
    if(snap){const into=step(snap.point,snap.out);if(Math.hypot(into[0]-last[0],into[1]-last[1])>.3)sketch.push(into);sketch.push(snap.point);try{finishRoad()}catch(err){sketch=[];reportError(err)}draw();return}
    if(last&&Math.hypot(last[0]-px,last[1]-pz)<.3){try{finishRoad()}catch(err){sketch=[];reportError(err)}draw();return}
    sketch.push([px,pz]);draw();return}
+  if(tool.value==='water'){
+   const first=sketch[0],last=sketch.at(-1),done=isLake()?sketch.length>=3&&Math.hypot(px-first[0],pz-first[1])<.6:last&&Math.hypot(px-last[0],pz-last[1])<.3;
+   if(done){try{finishWater()}catch(err){sketch=[];reportError(err)}draw();return}
+   if(!sketch.some(p=>p[0]===px&&p[1]===pz))sketch.push([px,pz]);draw();return}
   if(tool.value==='plant'){
    // Each click drops the current plant with a fresh seed. Trees get a random
    // turn; hedges, beds and vine rows keep the chosen facing so rows line up.
-   try{if(isCrossing()){commit([...entries,{...current(),position:[px,Number(y.value),pz],rotation:Number(facing.value)}]);return}
-    if(!isPlant())throw Error('Choose a plant, or an intersection in the roads category');seed.value=Math.floor(Math.random()*999999);
+   try{if(isCrossing()||isTerrain()){commit([...entries,{...current(),position:[px,Number(y.value),pz],rotation:Number(facing.value)}]);return}
+    if(!isPlant())throw Error('Choose a plant, a terrain, or an intersection in the roads category');seed.value=Math.floor(Math.random()*999999);
     commit([...entries,{...current(),position:[px,Number(y.value),pz],rotation:isPlantRow()?Number(facing.value):Math.floor(Math.random()*360)}])}catch(err){reportError(err)}
    return}
   if(tool.value==='outline'){

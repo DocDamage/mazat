@@ -53,6 +53,46 @@ export function prismGeometry(points,w,h,d){
  g.setIndex(new BufferAttribute(new Uint16Array(idx),1));
  return g;
 }
+// Closed ground tile: a smooth height grid on top, skirt walls that follow its
+// edges down to a flat base, and a base fanned to every edge vertex so the solid
+// stays sealed. heights holds (cells+1)^2 values relative to the module centre.
+// Coarser LODs sample every 2nd and 4th grid line.
+export function heightfieldGeometry(heights,cells,w,h,d,lod=0){
+ if(!Number.isInteger(cells)||cells<4||cells>16||cells%4||!Array.isArray(heights)&&!ArrayBuffer.isView(heights)||heights.length!==(cells+1)**2||![...heights].every(v=>Number.isFinite(v)&&v<=h/2+1e-4&&v>=-h/2+.1))throw Error('Invalid heightfield');
+ const step=[1,2,4][lod]??1,m=cells/step,n=m+1,at=(i,j)=>heights[(j*step)*(cells+1)+i*step],X=i=>-w/2+w*i/m,Z=j=>-d/2+d*j/m,base=-h/2;
+ const pos=[],nor=[],uv=[],idx=[];
+ // Top: shared vertices with smooth normals from neighbouring heights.
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const y=at(i,j),dx=(at(Math.min(m,i+1),j)-at(Math.max(0,i-1),j))/(X(Math.min(m,i+1))-X(Math.max(0,i-1))),dz=(at(i,Math.min(m,j+1))-at(i,Math.max(0,j-1)))/(Z(Math.min(m,j+1))-Z(Math.max(0,j-1)));
+  const l=Math.hypot(dx,1,dz);pos.push(X(i),y,Z(j));nor.push(-dx/l,1/l,-dz/l);uv.push(X(i)/4,Z(j)/4);
+ }
+ for(let j=0;j<m;j++)for(let i=0;i<m;i++){const k=j*n+i;idx.push(k,k+n,k+1,k+1,k+n,k+n+1)}
+ const flat=(quad,normal)=>{const b=pos.length/3;for(const p of quad){pos.push(...p);nor.push(...normal);uv.push((p[0]+p[2])/4,p[1]/4)}idx.push(b,b+1,b+2,b,b+2,b+3)};
+ // Skirts, wound outward: walk each edge so the outside is on the right.
+ const edges=[[i=>[X(i),Z(0),at(i,0)],[0,0,-1]],[i=>[X(m-i),Z(m),at(m-i,m)],[0,0,1]],[i=>[X(0),Z(m-i),at(0,m-i)],[-1,0,0]],[i=>[X(m),Z(i),at(m,i)],[1,0,0]]];
+ const ring=[];
+ for(const [p,normal] of edges)for(let i=0;i<m;i++){
+  const [x0,z0,y0]=p(i),[x1,z1,y1]=p(i+1);
+  const q=[[x0,base,z0],[x1,base,z1],[x1,y1,z1],[x0,y0,z0]],e1=[x1-x0,0,z1-z0],e2=[0,1,0],c=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  flat(c[0]*normal[0]+c[2]*normal[2]>0?q:q.slice().reverse(),normal);
+ }
+ // Base: a fan from the centre to every boundary vertex, facing down.
+ for(let i=0;i<=m;i++)ring.push([X(i),Z(0)]);for(let j=1;j<=m;j++)ring.push([X(m),Z(j)]);for(let i=m-1;i>=0;i--)ring.push([X(i),Z(m)]);for(let j=m-1;j>0;j--)ring.push([X(0),Z(j)]);
+ const c0=pos.length/3;pos.push(0,base,0);nor.push(0,-1,0);uv.push(0,0);
+ for(const [x,z] of ring){pos.push(x,base,z);nor.push(0,-1,0);uv.push(x/4,z/4)}
+ for(let i=0;i<ring.length;i++){const a=c0+1+i,b=c0+1+(i+1)%ring.length;idx.push(c0,a,b)}
+ // Orient every triangle outward from the tile's middle; the top is always up.
+ const P=k=>[pos[k*3],pos[k*3+1],pos[k*3+2]],topCount=m*m*6;
+ for(let t=0;t<idx.length;t+=3){
+  const [a,b,c]=[P(idx[t]),P(idx[t+1]),P(idx[t+2])],e1=b.map((v,i)=>v-a[i]),e2=c.map((v,i)=>v-a[i]),nx=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  const mid=[0,1,2].map(k=>(a[k]+b[k]+c[k])/3),outward=t<topCount?nx[1]>0:t>=idx.length-ring.length*3?nx[1]<0:nx[0]*mid[0]+nx[2]*mid[2]>0;
+  if(!outward)[idx[t+1],idx[t+2]]=[idx[t+2],idx[t+1]];
+ }
+ const g=new BufferGeometry();
+ g.setAttribute('position',new BufferAttribute(new Float32Array(pos),3));g.setAttribute('normal',new BufferAttribute(new Float32Array(nor),3));g.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2));
+ g.setIndex(new BufferAttribute(new Uint16Array(idx),1));
+ return g;
+}
 // Faceted closed crown or bush: a low-poly icosphere stretched to the module
 // size. Flat facets suit the stylised look and keep every LOD a sealed solid.
 export function blobGeometry(w,h,d,lod=0){
@@ -81,6 +121,7 @@ export function architectureMesh(row,palette,lod=0,state='intact'){
  else if(shape==='cone'){g=new CylinderGeometry(0,.5,h,[10,7,5][lod],1,false);g.scale(w,1,d)}
  else if(shape==='blob')g=blobGeometry(w,h,d,lod);
  else if(shape==='prism')g=prismGeometry(row.points,w,h,d);
+ else if(shape==='heightfield')g=heightfieldGeometry(row.heights,row.cells,w,h,d,lod);
  else if(shape==='round'){g=new CylinderGeometry(.5,.5,h,[12,8,6][lod],1,false);g.scale(w,1,d)}
  else throw Error('Unknown module shape');
  const slot=shape==='round'?'mat_trim':'mat_ext';

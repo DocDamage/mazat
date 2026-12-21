@@ -2,6 +2,7 @@ import {EXTENDED} from './extensions.js';
 import {CUSTOM} from './custom-plan.js';
 import {PLANTS} from './plant-catalog.js';
 import {ROADS} from './road-catalog.js';
+import {TERRAIN,WATER} from './landscape-catalog.js';
 // Original stylized architecture; meters, fictional gameplay material presets.
 export const STYLES={
  medieval:['Medieval fantasy','#9b896b','#68432f','#b4a385','#7397a1'],
@@ -39,9 +40,9 @@ export const BUILDINGS={
 };
 export const MATERIALS=['brick','asphalt','drywall','plaster','ceramic','plastic','aluminum','copper','reinforced_concrete','wood','glass','steel','stone','concrete'];
 export function selection(type,style='modern',size='standard',material=null){
- const category=Object.keys(GROUPS).find(k=>Object.hasOwn(GROUPS[k],type))??(Object.hasOwn(BUILDINGS,type)?'buildings':Object.hasOwn(CUSTOM,type)?'custom':Object.hasOwn(PLANTS,type)?'plants':Object.hasOwn(ROADS,type)?'roads':null);
+ const category=Object.keys(GROUPS).find(k=>Object.hasOwn(GROUPS[k],type))??(Object.hasOwn(BUILDINGS,type)?'buildings':Object.hasOwn(CUSTOM,type)?'custom':Object.hasOwn(PLANTS,type)?'plants':Object.hasOwn(ROADS,type)?'roads':Object.hasOwn(TERRAIN,type)?'terrain':Object.hasOwn(WATER,type)?'water':null);
  if(!category||!Object.hasOwn(ALL_STYLES,style)||!Object.hasOwn(SIZES,size)||material!==null&&!MATERIALS.includes(material))throw Error('Invalid architectural selection');
- const defaultMaterial=GROUPS[category]?.[type]??CUSTOM[type]??PLANTS[type]??ROADS[type]??'reinforced_concrete';
+ const defaultMaterial=GROUPS[category]?.[type]??CUSTOM[type]??PLANTS[type]??ROADS[type]??TERRAIN[type]??WATER[type]??'reinforced_concrete';
  return {type,category,style,size,material:material??defaultMaterial,id:[type,style,size,...(material&&material!==defaultMaterial?[material]:[])].join('-'),label:type.replaceAll('_',' ')+' / '+ALL_STYLES[style][0]+' / '+size};
 }
 // The editor exposes every style and size. Expanded families ship three
