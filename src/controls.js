@@ -439,7 +439,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
     heading(
       tabs[slot],
       tiles.find((x) => x.value === selected)?.label ||
-        tiles.length + " options",
+        t("{count} options").replace("{count}", tiles.length),
     );
     if (hair) {
       const groups = [...new Set(tiles.map((x) => x.group).filter(Boolean))];
@@ -713,7 +713,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
       options(
         brows.map((n) => ({
           value: n,
-          label: "Brow " + n,
+          label: t("Brow") + " " + n,
           img: "features/brow-" + n + ".png",
         })),
         p.brow,
@@ -941,7 +941,7 @@ export function panel(root, tab, p, lib, parts, change, upload) {
         const n = (duplicates.get(label) || 0) + 1;
         duplicates.set(label, n);
         select.add(
-          new Option(n === 1 ? label : label + " · Variant " + n, key),
+          new Option(t(label) + (n === 1 ? "" : " · " + t("Variant") + " " + n), key),
         );
       }
       current =

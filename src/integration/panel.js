@@ -17,7 +17,7 @@ export async function integration(dialog, lib) {
  <div class="model-head"><strong>Models</strong><button class="outline" type="button" id="add-model"><i data-lucide="plus"></i>Add files</button></div>
  <input type="file" id="engine-files" multiple accept=".vrm,.avatar.json,.json" hidden>
  <section class="model-list"></section>
- <footer><span role="status"></span><button class="primary" type="submit" disabled><i data-lucide="download"></i>Get integration kit</button></footer>
+ <footer><span role="status" dir="auto"></span><button class="primary" type="submit" disabled><i data-lucide="download"></i>Get integration kit</button></footer>
  <div class="handoff" hidden><p></p><textarea rows="4" readonly aria-label="Agent instructions"></textarea><button type="button" class="outline"><i data-lucide="copy"></i>Copy instructions</button></div>
  </form>`,
     "integrate",
@@ -54,6 +54,7 @@ export async function integration(dialog, lib) {
     button.dataset.engine = key;
     button.innerHTML = "<strong></strong><small></small>";
     button.firstChild.textContent = info.name;
+    button.lastChild.dir = "ltr";
     button.lastChild.textContent = info.version;
     button.onclick = () => choose(key);
     get(".engine-list").append(button);

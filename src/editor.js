@@ -7,6 +7,7 @@ import {
   languages,
   setLanguage,
   languageChoice,
+  applyLanguage,
 } from "./i18n.js";
 import { heroMode, setHeroMode, hasHero } from "./hero.js";
 import { shadingFor } from "./shading.js";
@@ -15,6 +16,7 @@ import "@fontsource/cinzel/latin-600.css";
 import "@fontsource-variable/cormorant-garamond";
 import "./style.css";
 import "./studio.css";
+import "./locale.css";
 import { initMotion, animateIn } from "./motion.js";
 import {
   createIcons,
@@ -142,6 +144,17 @@ function theme() {
 }
 device.addEventListener("change", theme);
 theme();
+function refreshLanguage() {
+  updateLabels();
+  if (lib?.importOnly) $("open").lastChild.textContent = t("Open VRM or project");
+  if ($("try-sample")) $("try-sample").textContent = t("Try a sample");
+  if (recipe) {
+    syncPlayback();
+    if (loaded) refreshPanel();
+    else $("heading").textContent = t(tab);
+  } else if (lib) showRecent();
+  if (lib && !lib.importOnly) templates($("gallery"));
+}
 function settings() {
   function segment(label, key, values) {
     return (
@@ -179,15 +192,7 @@ function settings() {
   select.value = languageChoice();
   select.onchange = () => {
     setLanguage(select.value);
-    updateLabels();
-    if (lib?.importOnly) $("open").lastChild.textContent = t("Open VRM or project");
-    if ($("try-sample")) $("try-sample").textContent = t("Try a sample");
-    if (recipe) {
-      syncPlayback();
-      if (loaded) refreshPanel();
-      else $("heading").textContent = t(tab);
-    } else if (lib) showRecent();
-    if (lib && !lib.importOnly) templates($("gallery"));
+    refreshLanguage();
     settings();
     $("language").focus();
   };
@@ -239,7 +244,7 @@ function templates(root, full = false) {
       () => openProject(fromTemplate(m.id)),
     );
     const body = t(findModel(m.recipe.base).body);
-    item.title = [m.name, body, buildLabel(m.recipe.build ?? "Sculpt")].join(
+    item.title = [m.name, body, t(buildLabel(m.recipe.build ?? "Sculpt"))].join(
       " · ",
     );
     item.setAttribute("aria-label", item.title);
@@ -287,6 +292,7 @@ function styles() {
             () =>
               openProject({
                 ...(usesSculpt(build) ? sculptStarter(id) : project(id, true)),
+                name: t("Untitled character"),
                 build,
               }),
           ),
@@ -451,6 +457,19 @@ for (const [name, icon] of Object.entries({
   $("categories").append(btn);
 }
 const updateLabels = bindLabels(document.body);
+function followBrowserLanguage() {
+  if (languageChoice() !== "system") return;
+  // Keep in-progress modal forms intact until they close.
+  const active = document.querySelector("dialog[open]");
+  if (active && !active.classList.contains("preferences")) {
+    active.addEventListener("close", followBrowserLanguage, { once: true });
+    return;
+  }
+  applyLanguage();
+  refreshLanguage();
+  if (active) settings();
+}
+window.addEventListener("languagechange", followBrowserLanguage);
 function actions() {
   $("undo").disabled = !undo.length;
   $("redo").disabled = !redo.length;
@@ -469,7 +488,7 @@ function rebuild(delay = 0) {
     () =>
       worker.postMessage({
         ticket,
-        recipe: { ...recipe, name: recipe.name.trim() || "Untitled character" },
+        recipe: { ...recipe, name: recipe.name.trim() || t("Untitled character") },
       }),
     delay,
   );
@@ -582,7 +601,7 @@ bind("reset", () =>
 $("name").oninput = () => change((q) => (q.name = $("name").value), "name");
 $("name").onblur = () => {
   if (!recipe?.name.trim() && recipe) {
-    $("name").value = "Untitled character";
+    $("name").value = t("Untitled character");
     change((q) => (q.name = $("name").value), "name");
   }
 };
