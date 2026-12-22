@@ -8,8 +8,12 @@ Create a rigged Chibi, Anime or PS2 character for a game or animation. Try a dif
 
 ## Buildings, creatures and towns
 
+[View the architecture renders](docs/level%20skinning/render-review/README.md) · [Implementation plan](docs/level%20skinning/MAZAT_Level_Skinning_v2.md) · [Test results and open work](docs/level%20skinning/MAZAT_IMPLEMENTATION_PROGRESS.md)
+
 Structures opens Structure Studio. Its architectural construction tools include a reviewed GLB reconstruction workflow. The generated outline changes openings. Retain source assets and review the shape, rights, floor plan and entrance before approving. Source-only tools require a complete checkout and npm ci.
 
+- Run `node tools/kinds/verify-identity.mjs ../mazat-identity-review` to check 18 building types, four high-rises, six repaired features and five mapped building uses in a new folder.
+- Add `--paint` to the skin fixture command for the three painted house studies. Add `--district` to the town check for street and district materials.
 - Run `node tools/kinds/skin-fixture.mjs ../mazat-skin-demo` to make three regional kits and a Godot test project.
 - Run `node tools/kinds/check-town.mjs ../mazat-town-demo` for the 25-tile Godot test with a local Godot executable on PATH.
 - Run `node tools/kinds/check-block.mjs ../mazat-block-demo` to restyle three real blocks and walk them in Godot. `node tools/kinds/skin-lots.mjs check PLACE LOTS.json` reviews your own list against the street.

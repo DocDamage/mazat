@@ -40,6 +40,7 @@ export function placement(scan,review){
  if(scan.buildings?.length>1&&review.isolated!==true)throw Error('Source contains '+scan.buildings.length+' separate buildings. Export one per source, or set isolated to true to rebuild only the traced outline');
  const p=profile(region);
  const options={outline,floors,front,seed:seed(uid),skin:region,roof:p.roof,porch:p.porch,chimney:p.chimney,widowsWalk:p.widowsWalk,...(keep?{openings:structuredClone(review.openings)}:{}),...(review.partitions!==undefined?{partitions:structuredClone(review.partitions)}:{}),...(review.rooms!==undefined?{rooms:structuredClone(review.rooms)}:{}),...(review.details!==undefined?{details:structuredClone(review.details)}:{})};
+ if(review.artPass!==undefined)options.artPass=review.artPass;
  return {...selection('outline_building',p.style,'standard',p.material),uid,position:[0,0,0],rotation:0,options,
   provenance:{owner,license,sourceHash,origin,shift:measured.shift}};
 }
@@ -104,7 +105,8 @@ export async function generate(scan,review){
  const [x,y,z]=review.origin,[dx,dz]=entry.provenance.shift;
  const audit={version:1,review,source:scan.source,analysis:{parts:scan.parts,notes:scan.notes,planes:scan.planes},
   grid:fit(review.outline),sceneTranslation:[x+dx,y,z+dz],revision:map.revision,
-  modules:kit.allRows.length,triangles:kit.triangles,seed:entry.options.seed,rooms:plan.rooms.map(({id,floor,walkable,name,use})=>({id,floor,walkable,...(use?{name,use}:{})})),suppressed,...(inside.details?{details:inside.details}:{}),...(overlay?{openings:overlay}:{})};
+  modules:kit.allRows.length,triangles:kit.triangles,seed:entry.options.seed,rooms:plan.rooms.map(({id,floor,walkable,name,use})=>({id,floor,walkable,...(use?{name,use}:{})})),suppressed,...(inside.details?{details:inside.details}:{}),...(overlay?{openings:overlay}:{}),
+  ...(kit.finish?{nearWithFinish:kit.finish.info.totalNear}:{})};
  kit.files.set('skin.json',new TextEncoder().encode(JSON.stringify(audit,null,2)));
  return {...result,entry,audit};
 }

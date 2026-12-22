@@ -11,7 +11,17 @@ export function regionalLoader(kit){
   const row=rooms.find(x=>x.key===key);
   if(!row)throw Error('Unknown building region');
   const result=await loadWallPreview(row.kit);
-  if(kit.skinPreview)toon(result.room);
+  try{
+   if(row.kit.district){
+    const {districtPreview}=await import('./skin/finish/district-preview.js');
+    districtPreview(result.room,row.kit.district);
+   }
+   if(kit.skinPreview)toon(result.room);
+   if(row.kit.finish){
+    const {attachFinish}=await import('./skin/finish/preview.js');
+    attachFinish(result.room,row.kit.finish);
+   }
+  }catch(e){result.room.dispose();throw e}
   return result;
  };
  loader.regions=rooms;

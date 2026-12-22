@@ -12,6 +12,19 @@ import {walkLines} from './town-walks.js';
 //   town/town.json
 //   town/tiles/t_<i>_<j>/regions.json, manifest.json, …, tile.json
 const T=TOWN_TILE,encode=x=>new TextEncoder().encode(JSON.stringify(x));
+// Trace walk segments on the actual top faces. This also follows the
+// narrowing sidewalks on the fork, the turning court and the graded landing.
+export function fittedWalk(kit,cx,cz){
+ const lines=[];
+ for(const {kit:k} of kit.sections)for(const r of k.rows){
+  if(!/^p\d+_s\d+_(walk[LR]|shoulder[LR]|lane|path)$/.test(r.id)||r.points?.length!==4)continue;
+  const lift=r.lift??[0,0,0,0],top=r.center[1]+r.size[1]/2-Math.max(...lift);
+  const mid=(i,j)=>[cx+r.center[0]+(r.points[i][0]+r.points[j][0])/2,
+   cz+r.center[2]+(r.points[i][1]+r.points[j][1])/2,top+(lift[i]+lift[j])/2];
+  lines.push([mid(0,3),mid(1,2)]);
+ }
+ return lines;
+}
 // Water volumes of a tile: each water slab's outline and surface, tile-local.
 function waterVolumes(entries){
  const out=[];
@@ -25,7 +38,7 @@ function waterVolumes(entries){
 }
 export const tileId=(i,j)=>'t_'+i+'_'+j;
 // write(path,bytes) is awaited for every file; progress(done,total) after each tile.
-export async function exportTown(id,{seed=1,season='summer',area=null,spawn=null,lots=[],write,progress=()=>{}}){
+export async function exportTown(id,{seed=1,season='summer',area=null,spawn=null,lots=[],district=false,write,progress=()=>{}}){
  const place=TOWN_PLACES[id];if(!place)throw Error('Unknown town');
  const data=await loadTown(id),plain=townModel(id,data,seed),m=assignLots(plain,lots);
  const [i0,j0,i1,j1]=area??[0,0,m.cols-1,m.rows-1];
@@ -36,14 +49,19 @@ export async function exportTown(id,{seed=1,season='summer',area=null,spawn=null
  }
  // Refuse a block that does not fit before the first file is written.
  const block=approveBlock(plain,lots);
- const lines=walkLines(m),tiles=[],total=(i1-i0+1)*(j1-j0+1);let done=0;
+ const lines=walkLines(m),crossings=walkLines(m,[]),tiles=[],total=(i1-i0+1)*(j1-j0+1);let done=0;
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
   const t=townTile(m,i,j,{season}),e=t.entries,folder='town/tiles/'+tileId(i,j)+'/';
   const kit=await buildRegionalKit({...e[0],building:e[0].options},{legacy:true,composition:e});
+  if(district){
+   const {coatDistrict}=await import('./skin/finish/district.js');
+   coatDistrict(kit);
+  }
   // Godot reads the piece states and LOD proxies; current.glb is a preview only.
   for(const [p,b] of kit.files)if(!/(^|\/)current\.glb$/.test(p))await write(folder+p,b);
   const x0=i*T,z0=j*T,cx=x0+T/2,cz=z0+T/2,walk=[];
-  for(const l of lines)for(const piece of clip(l,x0,z0,x0+T,z0+T))if(piece.length>1)walk.push(piece.map(q=>[+(q[0]-cx).toFixed(2),+q[2].toFixed(2),+(q[1]-cz).toFixed(2)]));
+  const navigation=e.some(v=>v.options?.repair)?crossings.concat(fittedWalk(kit,cx,cz)):lines;
+  for(const l of navigation)for(const piece of clip(l,x0,z0,x0+T,z0+T))if(piece.length>1)walk.push(piece.map(q=>[+(q[0]-cx).toFixed(2),+q[2].toFixed(2),+(q[1]-cz).toFixed(2)]));
   const bindings=[];
   for(const [slot,entry] of e.entries()){
    if(!entry.uid)continue;

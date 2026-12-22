@@ -1,3 +1,4 @@
+import {addBuildingIdentity} from './building-identity.js';
 import {fitUtilities,placeUtilityZone} from './utility-layout.js';
 import {routePlacements} from './utility-catalog.js';
 // Each live region has its own bounded graph, mesh collection and fracture queue.
@@ -21,7 +22,7 @@ export const MAX_REGIONS=24;
 function fullPlan(s,options){
  if(!(options.floors>4)){
   const rows=localBuilding(s,options);
-  return fitUtilities(s,options,[{id:'main',rows,links:[]},...prefabExtras(s,options,rows)]);
+  return addBuildingIdentity(s,options,fitUtilities(s,options,[{id:'main',rows,links:[]},...prefabExtras(s,options,rows)]));
  }
  if(!Number.isInteger(options.floors)||options.floors>20||s.type==='city_block')throw Error('Choose 1–20 floors for a single building');
  const sections=tallSections(s,options),d=options.depth??BUILDINGS[s.type][1];
@@ -35,7 +36,7 @@ function fullPlan(s,options){
   if(r.motion)r.motion.pivot=new Vector3(...r.motion.pivot).add(offset).toArray();
  }
  sections.push({id:'lift',rows,links:[{id:pit,source:'foundation'}]});
- return fitUtilities(s,options,sections);
+ return addBuildingIdentity(s,options,fitUtilities(s,options,sections));
 }
 // Near-LOD triangles of planned rows; each live section must stay under 20 000.
 export const SECTION_TRIANGLES=20000;
@@ -124,6 +125,10 @@ export async function buildRegionalKit(options,{composition=null,legacy=true}={}
    k.asset.id=options.id;
    k.files.set('manifest.json',encode(k.manifest));
    k.files.set('asset.json',encode(k.asset));
+  }
+  if(composition?.some(e=>e.options?.artPass)){
+   const {addFinish}=await import('./skin/finish/build.js');
+   await addFinish(k,composition);
   }
   const path=id==='main'?'.':'regions/'+id;
   const prefix=id==='main'?'':path+'/';

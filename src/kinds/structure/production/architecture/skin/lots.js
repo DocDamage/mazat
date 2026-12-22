@@ -34,7 +34,7 @@ export function assignLots(model,overrides){
   if(!Number.isInteger(job.seed)||job.seed<0||job.seed>2147483647)throw Error('Supply a stable lot seed');
   if(job.front!==undefined&&(!Number.isInteger(job.front)||job.front<0||job.front>=h.outline.length))throw Error('Lot front must be an outline edge: '+job.uid);
   return level({...h,material:p.material,skinEntry:{uid:job.uid,style:p.style},
-   options:{...h.options,...(job.front===undefined?{}:{front:job.front}),skin:p.id,seed:job.seed,roof:p.roof,porch:p.porch,chimney:p.chimney,widowsWalk:p.widowsWalk}});
+   options:{...h.options,...(job.artPass===undefined?{}:{artPass:job.artPass}),...(job.front===undefined?{}:{front:job.front}),skin:p.id,seed:job.seed,roof:p.roof,porch:p.porch,chimney:p.chimney,widowsWalk:p.widowsWalk}});
  });
  if(found.size!==keys.size)throw Error('Unmatched lot');
  return {...model,houses};

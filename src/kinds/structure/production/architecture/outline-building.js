@@ -1,3 +1,4 @@
+import {parcelPlan} from './parcel-shell.js';
 import {furnish} from './furnishings.js';
 import {profile} from './skin/profiles.js';
 import {validateOpenings} from './skin/openings.js';
@@ -10,6 +11,7 @@ import {Quaternion,Vector3,Matrix4} from 'three';
 import {regionalDetails} from './skin/detail-profiles.js';
 import {panelled,planked,steps,pier,taperPost} from './surfaces/fittings.js';
 import {finishShell,regionalFinish} from './surfaces/finish.js';
+import {checkStyle} from './skin/finish/details.js';
 import {planner} from './plan.js';
 // Buildings that fill a drawn or mapped outline. The outline is squared to its
 // main direction and split into up to four rectangular wings. Walls follow the
@@ -17,6 +19,12 @@ import {planner} from './plan.js';
 // Everything is built from closed box and tapered modules like the stock kit.
 export const OUTLINE_ROOFS=['flat','parapet','gable','hip','gambrel','mansard','saltbox'];
 export const OUTLINE_PORCHES=['none','front'];
+// [window width, sill height, lintel projection] in metres. Mapped uses
+// keep their footprint and hinge even on a saturated 96-piece floor plan.
+const townBays=Object.freeze({
+ house:[1.05,.85,.11],shop:[1.56,.52,.56],church:[.81,.47,.22],
+ shed:[.78,1.21,.33],other:[1.32,.94,.18]
+});
 const RISE=2.8,SLAB=.16,WALL=.2,FOUND=.3,CELL=.5,BUDGET=96,EPS=1e-6;
 // Colours per regional style. Other styles use their stock palette.
 const LOOKS={
@@ -154,7 +162,17 @@ function attempt(s,o,plan,runs,look,opt){
  let decks=found;
  // The front run holds the door: the run closest to the requested outline edge.
  const front=runs[o.frontRun];
+ const use=o.mappedUse;
+ if(use!==undefined&&(!Object.hasOwn(townBays,use)||o.skin))throw Error('Invalid mapped building use');
+ const bay=use?townBays[use]:null;
  const runFrame=run=>{const len=run.to-run.from,mid=(run.from+run.to)/2,inset=run.at-run.out*WALL/2;return {len,mid,pos:t=>run.axis==='u'?[t,inset]:[inset,t],yaw:run.axis==='u'?0:Math.PI/2}};
+ const painted=o.artPass!==undefined,craft=painted&&o.skin==='craftsman';
+ if(painted){
+  checkStyle(o);
+  const b=plan.rects[0],width=b.u[1]-b.u[0],depth=b.v[1]-b.v[0];
+  if(width<7||width>9||depth>width||front.out!==1||front.axis!=='u')
+   throw Error('painted-v1 requires a 7 to 9 m wide house facing positive local V with the ridge along U');
+ }
  if(o.skin&&n>1){
   const r=plan.rects[0];
   if(plan.rects.length!==1||plan.local.length!==4||r.u[1]-r.u[0]<6||r.v[1]-r.v[0]<6.5||front.axis!=='u')
@@ -167,14 +185,14 @@ function attempt(s,o,plan,runs,look,opt){
    const {len,mid,pos,yaw}=runFrame(run),tag='f'+level+'_w'+ri+'_',base=plan.rects.map((r,i)=>overlaps(run,r)?decks[i]:null).filter(Boolean);
    const sup=base.length?base:decks,door=level===0&&run===front;
    let count=len<1.6?0:Math.max(0,Math.floor((len-.6)/opt.bay));
-   if(door)count=Math.max(1,count);
+   if(door)count=craft?3:Math.max(1,count);
    if(opt.sideless&&run!==front)count=0;
    const parts=[],cuts=o.cuts?.filter(c=>c.floor===level&&c.run===ri);
    if(cuts?.length)parts.push(...openWall({add,colour,pos,rot,rows,run,ri,tag,y,h,yaw,sup,wall:WALL,wallMat,wallPattern,sidingColours,
     door:paint(doorColour),shutter:opt.shutters&&run===front?paint(shutter):null},cuts));
    else if(o.cuts||!count){parts.push(add(tag+'solid',...(([a,b])=>[a,y+h/2,b])(pos(mid)),[len,h,WALL],sup,wallMat,wallPattern,yaw));colour(parts[0],sidingColours)}
    else{
-    const ww=form?.window?Math.min(form.window[0],len/count-.5):Math.min(1.05,opt.bay*.45),top=2.15,sill=form?.window?.[1]??.85,doorAt=door?Math.floor(count/2):-1,step=len/count,dw=1.05;
+    const ww=form?.window?Math.min(form.window[0],len/count-.5):craft?Math.min(door?1.48:2.04,len/Math.max(1,count)-.66):(bay?Math.min(bay[0],opt.bay*.45,len/count-.28):Math.min(1.05,opt.bay*.45)),top=2.15,sill=form?.window?.[1]??bay?.[1]??.85,doorAt=door?Math.floor(count/2):-1,step=len/count,dw=1.05;
     const opening=i=>i===doorAt?dw:ww;
     let edge=run.from;
     for(let i=0;i<=count;i++){
@@ -183,6 +201,13 @@ function attempt(s,o,plan,runs,look,opt){
      if(i<count)edge=end+opening(i);
     }
     const [la,lb]=pos(mid),lintel=colour(add(tag+'lintel',la,y+top+(h-top)/2,lb,[len,h-top,WALL],parts.length?parts:sup,wallMat,wallPattern,yaw),sidingColours);
+    if(door&&bay){
+     // Extend the lintel outwards only. Keep the 2.15 m clearance under it.
+     const row=rows.at(-1),project=bay[2],scale=row.size[2]/WALL;
+     const dir=new Vector3(run.axis==='u'?0:run.out,0,run.axis==='u'?run.out:0).applyQuaternion(rot);
+     row.size[2]+=project*scale;
+     row.center=row.center.map((v,i)=>v+dir.getComponent(i)*project*scale/2);
+    }
     parts.push(lintel);
     for(let i=0;i<count;i++){
      const t=run.from+step*(i+.5),[a,b]=pos(t);
@@ -349,7 +374,7 @@ function attempt(s,o,plan,runs,look,opt){
   const span=(along,across)=>front.axis==='u'?[along,across]:[across,along];
   const yawOut=(front.axis==='u'?0:Math.PI/2)+(out<0?Math.PI:0);
   const [du,dv]=at(0,depth/2),[sx,sz]=span(plen,depth),deck=add('porch',du,FOUND/2,dv,[sx,FOUND,sz],[],'wood','vertical',0,{colors:trimColours});
-  const count=piers?2:Math.max(2,Math.round(plen/2.6)+1),posts=[];
+  const count=piers||craft?2:Math.max(2,Math.round(plen/2.6)+1),posts=[];
   for(let i=0;i<count;i++){
    if(piers){
     const [pu,pv]=at((i?1:-1)*(plen/2-.38),depth-.38),low=1.15;
@@ -359,7 +384,7 @@ function attempt(s,o,plan,runs,look,opt){
    const t=-plen/2+.15+(plen-.3)*i/(count-1),[pu,pv]=at(t,depth-.15);
    // A post never stands in front of a door. The beam spans the gap.
    if(i>0&&i<count-1&&doors.some(c=>centre+t>c.from-.25&&centre+t<c.to+.25))continue;
-   posts.push(add('porchpost'+i,pu,FOUND+1.25,pv,[.16,2.5,.16],[deck],'wood','plain',0,{shape:'round',colors:trimColours}))}
+   posts.push(add('porchpost'+i,pu,FOUND+1.25,pv,craft?[.31,2.5,.31]:[.16,2.5,.16],[deck],'wood','plain',0,{shape:craft?'box':'round',colors:trimColours}))}
   const [bu,bv]=at(0,depth-(piers?.38:.15)),[bx,bz]=span(plen,.2),beam=add('porchbeam',bu,FOUND+(piers?2.62:2.58),bv,piers?[bx,.24,bz*1.4]:[bx,.16,bz],posts,'wood','plain',0,{colors:trimColours});
   const high=FOUND+RISE-SLAB-.05,low=FOUND+2.7,run=depth+.2,slant=Math.hypot(run,high-low),[ru,rv]=at(0,run/2);
   // Regional porches fall away from the house, unless a balcony sits on them.
@@ -391,6 +416,25 @@ function attempt(s,o,plan,runs,look,opt){
    add('entrance_ramp',front.axis==='u'?t:v,h/2-.04/Math.cos(a),front.axis==='u'?v:t,
     [1.35,.08,Math.hypot(d,h)],[porched?'porch':'fnd0'],'stone','plain',yaw,{pitch:a});
   }
+ }
+ if(use==='church'){
+  // Attach to the true highest available bearing, including saltbox roofs.
+  const anchor=rows.filter(r=>/^r[0-9]+_(ridge|lid)$/.test(r.id)).sort((a,b)=>b.center[1]-a.center[1])[0];
+  if(!anchor)return null;
+  const scale=anchor.size[1]/(anchor.id.endsWith('_lid')?.24:.18);
+  const pos=new Vector3(...anchor.center).divideScalar(scale).applyQuaternion(rot.clone().invert());
+  const drum=add('town_belfry',pos.x,pos.y+.84,pos.z,[1.58,1.74,1.58],[anchor.id],'stone');
+  add('town_spire',pos.x,pos.y+3.12,pos.z,[2.14,2.88,2.14],[drum],'copper','plain',0,{shape:'cone'});
+ }else if(bay&&rows.length<BUDGET){
+  const {len,mid,yaw}=runFrame(front),axis=front.axis==='u';
+  const id='f0_w'+o.frontRun+'_lintel';
+  const [span,h,reach,pitch,shape,mat]={
+   house:[2.35,.53,.21,0,'taper','wood'],shop:[7,.13,1.06,.25,'box','copper'],
+   shed:[3.2,.11,.73,.18,'box','steel'],other:[4.7,.24,.48,0,'box','stone']
+  }[use];
+  const offset=front.at+front.out*reach/2;
+  add('town_'+use,axis?mid:offset,FOUND+(use==='house'?2.81:use==='other'?2.76:2.57),axis?offset:mid,[Math.min(len,span),h,reach],[id],
+   mat,'plain',yaw+(front.out===-1?Math.PI:0),{pitch,shape});
  }
  if(o.inner?.some(w=>w.leaf))checkArcs(rows,rot.clone().invert());
  if(form)dress(rows,o,form,s.material,rot,front);
@@ -466,6 +510,7 @@ export function outlinePlan(s,options={}){
  if(!OUTLINE_PORCHES.includes(o.porch))throw Error('Unknown porch');
  if(typeof o.widowsWalk!=='boolean'||typeof o.chimney!=='boolean'||!Number.isInteger(o.seed)||o.seed<0||o.seed>2**31)throw Error('Invalid outline building options');
  if(o.front!==null&&(!Number.isInteger(o.front)||o.front<0||o.front>=o.outline?.length))throw Error('Front must be an outline edge');
+ if(o.parcel){validateOutline(o.outline);return parcelPlan(s,o)}
  const {plan,runs,toLocal,frontRun}=squaredPlan(o);
  const form=o.details&&o.skin?regionalForm(o.skin):null,look=o.skin===undefined?LOOKS[s.style]??null:regionalLook(profile(o.skin),form),base={roof:o.roof,shutters:!o.details&&!!look&&look.shuttersEnabled!==false&&o.detail!=='low',extras:true,sideless:false,bay:look?.bay??3};
  // Fewer windows, then no shutters, then no extras, until the house fits.

@@ -281,16 +281,21 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  canvas.onpointermove=e=>{if(!drag)return;const [px,pz]=point(e);entries[drag.i].position[0]=px;entries[drag.i].position[2]=pz;x.value=px;z.value=pz;draw()};
  canvas.onpointercancel=()=>{anchor=null;if(drag){entries=drag.original;drag=null;refresh()}};
  canvas.onpointerup=e=>{if(anchor){const a=anchor;anchor=null;const b=point(e);try{const m=mat.value==='default'?'concrete':mat.value,at=Number(y.value);commit([...entries,...(tool.value==='wall'?[wallPlacement(a,b,at,style.value,m,opening.value,roomRise(entries))]:roomPlacements(a,b,at,style.value,m,roof.value!=='none',roomRise(entries)))])}catch(err){reportError(err)}return}if(!drag)return;const next=structuredClone(entries),i=drag.i;entries=drag.original;drag=null;try{commit(next)}catch(e){reportError(e)}refresh(i)};
+ const paintWorld=field('World surface finish',[['base','Original'],['district','Regional surface patterns']]);
  const build=async(composite,legacy)=>{
   if(composite&&!entries.length)throw Error('Draw a plan or add a placement first');
   const s=current();
   const result=await buildRegionalKit({...s,building:s.options},{legacy,composition:composite?entries:null});
+  if(paintWorld.value==='district'){
+   const {coatDistrict}=await import('./skin/finish/district.js');
+   coatDistrict(result);
+  }
   const links=result.regionIndex?.regions.reduce((n,r)=>n+r.links.length,0)??0;
   report((result.sections?.length??1)+' regions · '+(result.allRows??result.rows).length+' modules · '+links+' cross-region support links');
   return result;
  };
  button('Preview architecture destruction',async()=>preview(await build(false,false)));
- button('Export architecture GLB',async()=>{const k=await build(false,false);downloadKit(k,'glb')});
+ button('Export architecture GLB',async()=>{const k=await build(false,false);await downloadKit(k,'glb')});
  button('Export architecture kit',async()=>downloadKit(await build(false,true),'zip'));
  button('Preview assembled architecture',async()=>preview(await build(true,false)));
  button('Export assembled GLB',async()=>downloadKit(await build(true,false),'glb'));

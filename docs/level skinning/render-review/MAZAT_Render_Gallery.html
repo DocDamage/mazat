@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAZAT 2.2 · Architecture review</title>
+<style>
+*{box-sizing:border-box}html{font:16px/1.5 system-ui,"Segoe UI",sans-serif;color:#142e37;background:#f9f9f5}body,h1,h2,h3,p{margin:0}
+body{--teal:#066659;--ink:#142e37;--orange:#a8441c;--line:#c8d4d1;--muted:#455e68}
+main,footer{max-width:1592px;margin:auto;padding:0 clamp(14px,3.2vw,60px)}
+header{display:flex;align-items:center;gap:26px;padding:32px 0 24px}
+.brand,.tag,.count,.engine,.meta,small{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.04em}
+.brand{font-size:14px;color:var(--teal);font-weight:bold;border-right:2px solid var(--teal);padding-right:24px;white-space:nowrap}
+h1{font-size:clamp(26px,3.2vw,52px);line-height:1.06;letter-spacing:-.048em}
+header small{font-size:13px;margin-left:auto;color:var(--muted)}
+button{background:none;border:none;font:inherit;font-size:15px;font-weight:600;color:inherit;cursor:pointer;padding:10px 13px;border-radius:6px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #cb6930;outline-offset:3px}button:hover{background:#e6efec}
+nav{display:flex;align-items:stretch;flex-wrap:wrap;gap:3px;border-block:1px solid var(--line);padding:9px 0}
+nav button{white-space:nowrap;font-size:15px;letter-spacing:-.02em}nav button[aria-pressed=true]{background:var(--ink);color:white}
+.count{opacity:.8;font-size:12px;font-weight:400;margin-left:8px}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:26px 0 22px}
+h2{font-size:clamp(22px,2.3vw,34px);line-height:1.16;letter-spacing:-.035em;margin-bottom:7px}
+p{max-width:76ch;color:var(--muted)}.options{display:flex;flex-wrap:wrap;gap:4px;flex-shrink:0}
+.options button{font-size:14px;border:1px solid var(--line);padding:7px 12px;white-space:nowrap}
+.options button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:white}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 20px}
+#grid.g0{grid-template-columns:1fr;gap:26px}
+#grid.g2,#grid.g5{grid-template-columns:repeat(4,minmax(0,1fr))}
+#grid.g3,#grid.entries{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid.g0 article{display:grid;grid-template-columns:1fr 1fr minmax(240px,.7fr);align-items:center;gap:18px;border-top:1px solid var(--line);padding-top:20px}
+#grid.g0 article:first-child{border:0;padding-top:0}
+article{min-width:0}.frame{display:block;position:relative;border-radius:6px;overflow:hidden;width:100%;padding:0;cursor:zoom-in;background:#e9eeeb}
+.frame:hover{outline:3px solid var(--teal);outline-offset:2px}
+.frame img{width:100%;display:block;aspect-ratio:1;object-fit:contain}
+.g3 img{aspect-ratio:16/9}.g2.scale img{aspect-ratio:690/1800}.g2.entries img{aspect-ratio:3/2}
+.tag{position:absolute;top:10px;left:10px;font-weight:500;font-size:11px;color:white;background:#124c48;padding:5px 9px;text-transform:uppercase;border-radius:3px}
+.tag.reference{background:#8e391a}
+h3{font-size:20px;line-height:1.24;letter-spacing:-.025em;margin:13px 0 4px}
+.meta{color:var(--teal);font-size:13px;letter-spacing:.005em}
+article p{font-size:15px;margin-top:10px}
+#gref strong{color:var(--orange)}
+.g0 h3{font-size:clamp(22px,2.3vw,34px);margin-top:0}.g0 p{font-size:16px;margin-top:14px}
+#grid.g3 #gref{border-bottom:2px solid #aa4a2b;padding-bottom:14px}
+#grid .issue h3{color:var(--orange)}
+footer{margin-top:42px;padding-bottom:42px}details{padding-top:18px;border-top:1px solid var(--line);font-size:14px}summary{cursor:pointer;font-size:16px;font-weight:650}a{color:var(--teal)}
+details p{max-width:100ch;margin-top:12px}footer>p{font-size:13px;max-width:none;margin-top:15px}
+dialog{padding:0;width:100vw;height:100dvh;border:0;max-height:none;max-width:none;background:#101f28;color:white}
+dialog[open]{display:flex;flex-direction:column}body:has(dialog[open]){overflow:hidden}
+.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:13px 18px}
+.bar strong{font-size:18px;margin-right:auto}.bar button{border:1px solid #536873;padding:6px 14px;font-size:14px}.bar button:hover{background:#304953}
+.bar button[aria-pressed=true]{background:#d6ede9;color:#114b47}
+#large{flex:1;min-height:0;display:grid;overflow:auto;place-items:center;background:#09161b}
+#large img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;cursor:zoom-in}
+#large.zoom{display:block}#large.zoom img{cursor:zoom-out;width:var(--w);height:auto;max-width:none;max-height:none}
+#caption{padding:12px 20px;color:#d4e4e6;font-size:15px;max-width:none}
+#variants{display:flex;gap:5px;flex-wrap:wrap}#source{font-size:13px;color:#99dbcb}
+@media(max-width:1100px){.intro{flex-direction:column;align-items:flex-start;gap:13px}#grid,#grid.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g0 h3{font-size:22px}header small{display:none}.g0 p{font-size:15px}.bar{padding:9px}.bar strong{font-size:16px}}
+@media(max-width:850px){#grid,#grid.g2,#grid.g5{grid-template-columns:repeat(2,minmax(0,1fr))}#grid.g0 article{grid-template-columns:1fr 1fr;gap:13px}#grid.g0 .text{grid-column:1/-1}.g0 p{margin-top:6px}nav button{padding:7px 9px;font-size:14px}.brand{padding-right:13px}header{gap:13px;padding:19px 0}.count{margin-left:5px}#grid.g3,#grid.entries{grid-template-columns:1fr}article p{font-size:14px}}
+@media(max-width:540px){#grid,#grid.g2,#grid.g5{gap:22px 12px}.options button{font-size:13px;padding:7px 8px}.intro{padding:17px 0}h1{font-size:24px}.meta{font-size:11px}h3{font-size:17px}.tag{font-size:10px;top:4px;left:4px;padding:3px 5px}header{align-items:baseline;flex-wrap:wrap;gap:6px}.brand{border:0;width:100%;font-size:12px}#grid.g0 article{gap:9px}article p{font-size:13px}.g0 h3{font-size:20px}.bar strong{width:100%}.bar button{font-size:13px;padding:6px 10px}.bar{gap:6px}#caption{font-size:13px;padding:10px}.g0 .meta{font-size:13px}#grid.g2.entries{grid-template-columns:1fr}.g0 p{font-size:14px}}
+</style></head>
+<body><main>
+<header><div class="brand">MAZAT &nbsp; 2.2</div><h1>Architecture review</h1><small>117 renders &nbsp; / &nbsp; 4 references</small></header>
+<nav aria-label="Browse the collection"></nav>
+<div class="intro"><div><h2 id="heading"></h2><p id="intro"></p></div><div class="options" id="mode" role="group" aria-label="Camera or renderer"></div></div>
+<section id="grid" aria-labelledby="heading"></section></main>
+<footer><details><summary>How to read these renders</summary>
+<p>Select an image to inspect it. Use the arrow keys to move through the section, click the image to magnify and press Escape to close. The magnified view scrolls. This repository copy reads WebP images from the adjacent images folder. Open the HTML from a local checkout.</p>
+<p>The local MAZAT 2.2 implementation kit was applied to DocDamage/mazat at commit <code>9cf2166</code> on <code>feature/lighting-vfx-motion</code>. The complete catalog and four tall presets use the project’s regional loader and district materials in Three.js. Chromium rendered the models under a fixed hemisphere light and sun. Loaded region counts and geometry triangle counts matched the 22 export records. These are controlled views, so the editor’s camera and lighting can look different.</p>
+<p>The three painted house previews are separate from the stock house and the mapped buildings. Only those three house styles and the lakeside street have matching exterior concept art. The other images show the current asset designs. Objects are framed individually except in the shared-scale high-rise view.</p>
+<p>The Blender views show exported models with independent lighting and shading. The eight Niagara-on-the-Lake cameras use 51 lakeside tiles and 20 Queen Street tiles from the summer export at seed 1. Boundaries can be visible at the outer edges of those samples. The road intersections in the town reveal surface problems that isolated parts cannot show. No extra planting, staging or retouching was added to the scene.</p>
+</details>
+<p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Elevation from Mapzen Terrain Tiles (AWS Open Data).</p>
+</footer>
+<dialog aria-labelledby="subject">
+<div class="bar"><strong id="subject"></strong><div id="variants"></div><button id="close" autofocus>Close</button></div>
+<div id="large"><img alt="" id="photo"></div><p id="caption"></p>
+<div class="bar"><button id="prev" aria-label="Previous subject">← Prev</button><button id="next" aria-label="Next subject">Next →</button><span id="source"></span><button id="zoom" style="margin-left:auto">Zoom in</button></div>
+</dialog>
+<script>const db={
+  "cards": [
+    {
+      "id": "colonial",
+      "name": "New England Colonial",
+      "g": 0,
+      "note": "The blue roof, red entry and shutters read clearly. Missing depth is most visible in the clapboards, divided windows, foundation and cottage garden.",
+      "ref": "ref0",
+      "a": "w_colonial",
+      "b": "b_colonial",
+      "meta": "Painted profile · 14,192 triangles"
+    },
+    {
+      "id": "craftsman",
+      "name": "Pacific Northwest Craftsman",
+      "g": 0,
+      "note": "The green roof and sheltered porch are recognizable. The heavier timber joinery, masonry piers, railings, flowers and warm light are still missing.",
+      "ref": "ref1",
+      "a": "w_craftsman",
+      "b": "b_craftsman",
+      "meta": "Painted profile · 13,304 triangles"
+    },
+    {
+      "id": "medieval_european",
+      "name": "Medieval European",
+      "g": 0,
+      "note": "The half-timber pattern and red roof are close in silhouette. The target has irregular plaster, individual stones, a curved timber door and a planted base.",
+      "ref": "ref2",
+      "a": "w_medieval_european",
+      "b": "b_medieval_european",
+      "meta": "Painted profile · 11,054 triangles"
+    },
+    {
+      "id": "house",
+      "name": "House",
+      "g": 1,
+      "note": "A gabled porch and chimney distinguish this stock house. Compare its single large upper opening with the separate Colonial profile.",
+      "a": "w_house",
+      "b": "b_house",
+      "meta": "192 pieces · 8,076 triangles"
+    },
+    {
+      "id": "mansion",
+      "name": "Mansion",
+      "g": 1,
+      "note": "Paired projecting bays and a columned entry frame the front elevation.",
+      "a": "w_mansion",
+      "b": "b_mansion",
+      "meta": "242 pieces · 10,656 triangles"
+    },
+    {
+      "id": "apartment",
+      "name": "Apartment",
+      "g": 1,
+      "note": "Alternating balcony decks and end guards give the upper floors depth.",
+      "a": "w_apartment",
+      "b": "b_apartment",
+      "meta": "293 pieces · 12,376 triangles"
+    },
+    {
+      "id": "tower",
+      "name": "Tower",
+      "g": 1,
+      "note": "Stepped setbacks and a slender antenna change the roofline.",
+      "a": "w_tower",
+      "b": "b_tower",
+      "meta": "279 pieces · 12,312 triangles"
+    },
+    {
+      "id": "castle",
+      "name": "Castle",
+      "g": 1,
+      "note": "Round turrets and a crenellated gate are clear. The central block still carries a modern window grid.",
+      "a": "w_castle",
+      "b": "b_castle",
+      "meta": "223 pieces · 10,656 triangles"
+    },
+    {
+      "id": "shop",
+      "name": "Shop",
+      "g": 1,
+      "note": "The striped awning and display windows are modeled. Signs, stock and interior depth are still sparse.",
+      "a": "w_shop",
+      "b": "b_shop",
+      "meta": "112 pieces · 4,752 triangles"
+    },
+    {
+      "id": "mall",
+      "name": "Mall",
+      "g": 1,
+      "note": "The entrance arcade and skylight are present. Long sections of wall remain blank.",
+      "a": "w_mall",
+      "b": "b_mall",
+      "meta": "216 pieces · 9,944 triangles"
+    },
+    {
+      "id": "hospital",
+      "name": "Hospital",
+      "g": 1,
+      "note": "An extended entry canopy, pulse emblem and rooftop equipment identify the building.",
+      "a": "w_hospital",
+      "b": "b_hospital",
+      "meta": "222 pieces · 10,220 triangles"
+    },
+    {
+      "id": "school",
+      "name": "School",
+      "g": 1,
+      "note": "The clock and grouped windows help at close range. The massing still resembles the other two-storey buildings.",
+      "a": "w_school",
+      "b": "b_school",
+      "meta": "221 pieces · 9,608 triangles"
+    },
+    {
+      "id": "factory",
+      "name": "Factory",
+      "g": 1,
+      "note": "Paired banded stacks and sawtooth monitors distinguish the roof.",
+      "a": "w_factory",
+      "b": "b_factory",
+      "meta": "115 pieces · 6,076 triangles"
+    },
+    {
+      "id": "warehouse",
+      "name": "Warehouse",
+      "g": 1,
+      "note": "Raised loading pads, shutters and bollards frame the central door. The shutters are fixed.",
+      "a": "w_warehouse",
+      "b": "b_warehouse",
+      "meta": "111 pieces · 5,428 triangles"
+    },
+    {
+      "id": "hotel",
+      "name": "Hotel",
+      "g": 1,
+      "note": "A bulb-lined marquee and tall vertical blades distinguish the entry.",
+      "a": "w_hotel",
+      "b": "b_hotel",
+      "meta": "317 pieces · 13,676 triangles"
+    },
+    {
+      "id": "temple",
+      "name": "Temple",
+      "g": 1,
+      "note": "Upturned eaves, layered roof tiers and a peak finial provide a distinct profile.",
+      "a": "w_temple",
+      "b": "b_temple",
+      "meta": "100 pieces · 5,220 triangles"
+    },
+    {
+      "id": "outpost",
+      "name": "Outpost",
+      "g": 1,
+      "note": "A projecting observation box and antenna are visible on the front.",
+      "a": "w_outpost",
+      "b": "b_outpost",
+      "meta": "187 pieces · 8,268 triangles"
+    },
+    {
+      "id": "bunker",
+      "name": "Bunker",
+      "g": 1,
+      "note": "An oversized hood, inclined supports and narrow vents produce a low silhouette.",
+      "a": "w_bunker",
+      "b": "b_bunker",
+      "meta": "98 pieces · 4,792 triangles"
+    },
+    {
+      "id": "station",
+      "name": "Station",
+      "g": 1,
+      "note": "The structure includes an exposed truss canopy and clock. The render shows the building in isolation.",
+      "a": "w_station",
+      "b": "b_station",
+      "meta": "228 pieces · 9,844 triangles"
+    },
+    {
+      "id": "village_hall",
+      "name": "Village hall",
+      "g": 1,
+      "note": "A clock belfry and cupola rise above the civic porch.",
+      "a": "w_village_hall",
+      "b": "b_village_hall",
+      "meta": "211 pieces · 9,600 triangles"
+    },
+    {
+      "id": "city_block",
+      "name": "City block",
+      "g": 1,
+      "note": "Four separate lots surround two intersecting streets. The doors face inward.",
+      "a": "w_city_block",
+      "b": "b_city_block",
+      "meta": "274 pieces · 13,692 triangles"
+    },
+    {
+      "id": "apartment-10",
+      "name": "Apartment · 10 floors",
+      "g": 2,
+      "note": "Stacked balconies make the apartment the easiest tall building to recognize from afar.",
+      "a": "w_apartment-10",
+      "b": "b_apartment-10",
+      "meta": "930 pieces · 36,156 triangles",
+      "scale": "hi_apartment-10-scale",
+      "entry": "hi_apartment-10-entry"
+    },
+    {
+      "id": "hotel-12",
+      "name": "Hotel · 12 floors",
+      "g": 2,
+      "note": "The marquee and vertical strips are clearest near the base.",
+      "a": "w_hotel-12",
+      "b": "b_hotel-12",
+      "meta": "1,261 pieces · 50,584 triangles",
+      "scale": "hi_hotel-12-scale",
+      "entry": "hi_hotel-12-entry"
+    },
+    {
+      "id": "hospital-15",
+      "name": "Hospital · 15 floors",
+      "g": 2,
+      "note": "The arrival canopy and roof plant are distinct. Most of the façade is still a repeated window bay.",
+      "a": "w_hospital-15",
+      "b": "b_hospital-15",
+      "meta": "1,488 pieces · 62,672 triangles",
+      "scale": "hi_hospital-15-scale",
+      "entry": "hi_hospital-15-entry"
+    },
+    {
+      "id": "tower-20",
+      "name": "Tower · 20 floors",
+      "g": 2,
+      "note": "The upper setbacks and antenna distinguish the tower. Compare the floor rhythm with the hotel.",
+      "a": "w_tower-20",
+      "b": "b_tower-20",
+      "meta": "1,735 pieces · 68,324 triangles",
+      "scale": "hi_tower-20-scale",
+      "entry": "hi_tower-20-entry"
+    },
+    {
+      "id": "gate_up",
+      "name": "Gate Street toward the lake",
+      "note": "A higher look down Gate Street. The shore and crossing are visible, while the house fronts sit far back behind broad strips of grass.",
+      "g": 3,
+      "a": "town_gate_up",
+      "ref": "ref3",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "gate_low",
+      "name": "Gate Street at walking height",
+      "note": "The view toward the water is open. The grass, façades and trees are much simpler than the reference.",
+      "g": 3,
+      "a": "town_gate_low",
+      "ref": "ref3",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "front_right",
+      "name": "Front Street North",
+      "note": "A view along the shoreline. The current street has curbs and sidewalks but little variety in the planting or lot boundaries.",
+      "g": 3,
+      "a": "town_front_right",
+      "ref": "ref3",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "victoria_high",
+      "name": "Victoria Street",
+      "note": "The road drops toward the waterfront crossing. The hard edges of the lake in the distance mark the extent of this extracted tile group.",
+      "g": 3,
+      "a": "town_victoria_high",
+      "ref": "ref3",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "queen",
+      "name": "Queen Street at walking height",
+      "note": "Red sidewalks, curbs, lamps, lane markings and street trees are present. The adjoining buildings have little storefront detail.",
+      "g": 3,
+      "a": "town_queen",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "queen_aerial",
+      "name": "Queen Street from above",
+      "note": "Compare roof materials, repeated openings and the spacing between the buildings and the sidewalk.",
+      "g": 3,
+      "a": "town_queen_aerial",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "junction",
+      "name": "Queen Street junction",
+      "note": "The repaired approach is present. The neighboring roads overlap around the tee, with broken marking lines and dark patches beside the paving.",
+      "g": 3,
+      "a": "town_junction",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "crossing",
+      "name": "Queen Street crossing",
+      "note": "The dark area on the left and the misaligned paving and markings are visible in the assembled export. A single road part does not show this junction problem.",
+      "g": 3,
+      "a": "town_crossing",
+      "wide": true,
+      "meta": "Niagara-on-the-Lake · Summer · Seed 1"
+    },
+    {
+      "id": "street",
+      "name": "Street",
+      "g": 4,
+      "a": "road_street",
+      "meta": "Two sidewalks",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "street-left",
+      "name": "Street",
+      "g": 4,
+      "a": "road_street-left",
+      "meta": "Left sidewalk",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "street-right",
+      "name": "Street",
+      "g": 4,
+      "a": "road_street-right",
+      "meta": "Right sidewalk",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "street-none",
+      "name": "Street",
+      "g": 4,
+      "a": "road_street-none",
+      "meta": "No sidewalks",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "main_street",
+      "name": "Main street",
+      "g": 4,
+      "a": "road_main_street",
+      "meta": "Two sidewalks",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "main_street-left",
+      "name": "Main street",
+      "g": 4,
+      "a": "road_main_street-left",
+      "meta": "Left sidewalk",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "main_street-right",
+      "name": "Main street",
+      "g": 4,
+      "a": "road_main_street-right",
+      "meta": "Right sidewalk",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "main_street-none",
+      "name": "Main street",
+      "g": 4,
+      "a": "road_main_street-none",
+      "meta": "No sidewalks",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "country_road",
+      "name": "Country road",
+      "g": 4,
+      "a": "road_country_road",
+      "meta": "Standard path",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "gravel_lane",
+      "name": "Gravel lane",
+      "g": 4,
+      "a": "road_gravel_lane",
+      "meta": "Standard path",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "footpath",
+      "name": "Footpath",
+      "g": 4,
+      "a": "road_footpath",
+      "meta": "Standard path",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "boardwalk",
+      "name": "Boardwalk",
+      "g": 4,
+      "a": "road_boardwalk",
+      "meta": "Standard path",
+      "note": "All path variants use the same four survey points for an equal comparison of width, bends and materials."
+    },
+    {
+      "id": "street-cross",
+      "name": "Street · Four-way",
+      "g": 4,
+      "a": "road_street-cross",
+      "meta": "Marked crossings",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "street-cross-plain",
+      "name": "Street · Four-way",
+      "g": 4,
+      "a": "road_street-cross-plain",
+      "meta": "Without crossing marks",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "street-tee",
+      "name": "Street · T-junction",
+      "g": 4,
+      "a": "road_street-tee",
+      "meta": "Marked crossings",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "street-tee-plain",
+      "name": "Street · T-junction",
+      "g": 4,
+      "a": "road_street-tee-plain",
+      "meta": "Without crossing marks",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "main_street-cross",
+      "name": "Main street · Four-way",
+      "g": 4,
+      "a": "road_main_street-cross",
+      "meta": "Marked crossings",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "main_street-cross-plain",
+      "name": "Main street · Four-way",
+      "g": 4,
+      "a": "road_main_street-cross-plain",
+      "meta": "Without crossing marks",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "main_street-tee",
+      "name": "Main street · T-junction",
+      "g": 4,
+      "a": "road_main_street-tee",
+      "meta": "Marked crossings",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "main_street-tee-plain",
+      "name": "Main street · T-junction",
+      "g": 4,
+      "a": "road_main_street-tee-plain",
+      "meta": "Without crossing marks",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "country_road-cross",
+      "name": "Country road · Four-way",
+      "g": 4,
+      "a": "road_country_road-cross",
+      "meta": "Marked crossings",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "country_road-cross-plain",
+      "name": "Country road · Four-way",
+      "g": 4,
+      "a": "road_country_road-cross-plain",
+      "meta": "Without crossing marks",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "country_road-tee",
+      "name": "Country road · T-junction",
+      "g": 4,
+      "a": "road_country_road-tee",
+      "meta": "Marked crossings",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "country_road-tee-plain",
+      "name": "Country road · T-junction",
+      "g": 4,
+      "a": "road_country_road-tee-plain",
+      "meta": "Without crossing marks",
+      "note": "An isolated junction from the road generator. Compare it with the assembled Queen Street views."
+    },
+    {
+      "id": "sidewalk",
+      "name": "Sidewalk",
+      "g": 5,
+      "a": "prop_sidewalk",
+      "meta": "276 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "sidewalk_corner",
+      "name": "Sidewalk corner",
+      "g": 5,
+      "a": "prop_sidewalk_corner",
+      "meta": "372 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "curb",
+      "name": "Curb",
+      "g": 5,
+      "a": "prop_curb",
+      "meta": "72 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "curb_cut",
+      "name": "Curb cut",
+      "g": 5,
+      "a": "prop_curb_cut",
+      "meta": "216 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "crosswalk",
+      "name": "Crosswalk",
+      "g": 5,
+      "a": "prop_crosswalk",
+      "meta": "120 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "streetlight",
+      "name": "Streetlight",
+      "g": 5,
+      "a": "prop_streetlight",
+      "meta": "168 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "streetlight_double",
+      "name": "Streetlight double",
+      "g": 5,
+      "a": "prop_streetlight_double",
+      "meta": "240 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "fire_hydrant",
+      "name": "Fire hydrant",
+      "g": 5,
+      "a": "prop_fire_hydrant",
+      "meta": "432 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "traffic_signal",
+      "name": "Traffic signal",
+      "g": 5,
+      "a": "prop_traffic_signal",
+      "meta": "384 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "pedestrian_signal",
+      "name": "Pedestrian signal",
+      "g": 5,
+      "a": "prop_pedestrian_signal",
+      "meta": "240 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "jersey_barrier",
+      "name": "Jersey barrier",
+      "g": 5,
+      "a": "prop_jersey_barrier",
+      "meta": "140 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "road_barricade",
+      "name": "Road barricade",
+      "g": 5,
+      "a": "prop_road_barricade",
+      "meta": "228 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "retractable_bollard",
+      "name": "Retractable bollard",
+      "g": 5,
+      "a": "prop_retractable_bollard",
+      "meta": "240 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "park_bench",
+      "name": "Park bench",
+      "g": 5,
+      "a": "prop_park_bench",
+      "meta": "132 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "bus_shelter",
+      "name": "Bus shelter",
+      "g": 5,
+      "a": "prop_bus_shelter",
+      "meta": "560 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "waste_bin",
+      "name": "Waste bin",
+      "g": 5,
+      "a": "prop_waste_bin",
+      "meta": "176 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "mailbox",
+      "name": "Mailbox",
+      "g": 5,
+      "a": "prop_mailbox",
+      "meta": "60 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "bicycle_rack",
+      "name": "Bicycle rack",
+      "g": 5,
+      "a": "prop_bicycle_rack",
+      "meta": "576 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "parking_meter",
+      "name": "Parking meter",
+      "g": 5,
+      "a": "prop_parking_meter",
+      "meta": "84 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "newsstand",
+      "name": "Newsstand",
+      "g": 5,
+      "a": "prop_newsstand",
+      "meta": "512 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "tree_guard",
+      "name": "Tree guard",
+      "g": 5,
+      "a": "prop_tree_guard",
+      "meta": "384 triangles",
+      "note": "A separate street asset from the current catalog. Availability in the library does not mean it has been placed on every street."
+    },
+    {
+      "id": "fix_queen",
+      "name": "Queen Street transition",
+      "g": 6,
+      "a": "fix_queen",
+      "meta": "Tile 16, 12 · 36 pieces",
+      "note": "This individual repair is shown at its local origin. The street images show the surrounding town geometry."
+    },
+    {
+      "id": "fix_court",
+      "name": "Gravel turning court",
+      "g": 6,
+      "a": "fix_court",
+      "meta": "Tile 24, 15 · 18 pieces",
+      "note": "This individual repair is shown at its local origin. The street images show the surrounding town geometry."
+    },
+    {
+      "id": "fix_landing",
+      "name": "Sloped footpath landing",
+      "g": 6,
+      "a": "fix_landing",
+      "meta": "Tile 29, 18 · 5 pieces",
+      "note": "This individual repair is shown at its local origin. The street images show the surrounding town geometry."
+    },
+    {
+      "id": "fix_retail_strip",
+      "name": "Narrow retail strip",
+      "g": 6,
+      "a": "fix_retail_strip",
+      "meta": "Tile 16, 12 · 43 pieces",
+      "note": "This individual repair is shown at its local origin. The street images show the surrounding town geometry."
+    },
+    {
+      "id": "fix_retail_wing",
+      "name": "Offset retail wing",
+      "g": 6,
+      "a": "fix_retail_wing",
+      "meta": "Tile 14, 10 · 61 pieces",
+      "note": "This individual repair is shown at its local origin. The street images show the surrounding town geometry."
+    },
+    {
+      "id": "fix_courtyard_house",
+      "name": "Bent house footprint",
+      "g": 6,
+      "a": "fix_courtyard_house",
+      "meta": "Tile 3, 11 · 51 pieces",
+      "note": "This individual repair is shown at its local origin. The street images show the surrounding town geometry."
+    }
+  ],
+  "files": {
+    "ref0": "images/References/01_New_England_Colonial.webp",
+    "w_colonial": "images/WebGL/colonial.webp",
+    "b_colonial": "images/Blender/Profiles/colonial.webp",
+    "ref1": "images/References/02_Pacific_Northwest_Craftsman.webp",
+    "w_craftsman": "images/WebGL/craftsman.webp",
+    "b_craftsman": "images/Blender/Profiles/craftsman.webp",
+    "ref2": "images/References/03_Medieval_European.webp",
+    "w_medieval_european": "images/WebGL/medieval_european.webp",
+    "b_medieval_european": "images/Blender/Profiles/medieval_european.webp",
+    "w_house": "images/WebGL/house.webp",
+    "b_house": "images/Blender/Catalog/house.webp",
+    "w_mansion": "images/WebGL/mansion.webp",
+    "b_mansion": "images/Blender/Catalog/mansion.webp",
+    "w_apartment": "images/WebGL/apartment.webp",
+    "b_apartment": "images/Blender/Catalog/apartment.webp",
+    "w_tower": "images/WebGL/tower.webp",
+    "b_tower": "images/Blender/Catalog/tower.webp",
+    "w_castle": "images/WebGL/castle.webp",
+    "b_castle": "images/Blender/Catalog/castle.webp",
+    "w_shop": "images/WebGL/shop.webp",
+    "b_shop": "images/Blender/Catalog/shop.webp",
+    "w_mall": "images/WebGL/mall.webp",
+    "b_mall": "images/Blender/Catalog/mall.webp",
+    "w_hospital": "images/WebGL/hospital.webp",
+    "b_hospital": "images/Blender/Catalog/hospital.webp",
+    "w_school": "images/WebGL/school.webp",
+    "b_school": "images/Blender/Catalog/school.webp",
+    "w_factory": "images/WebGL/factory.webp",
+    "b_factory": "images/Blender/Catalog/factory.webp",
+    "w_warehouse": "images/WebGL/warehouse.webp",
+    "b_warehouse": "images/Blender/Catalog/warehouse.webp",
+    "w_hotel": "images/WebGL/hotel.webp",
+    "b_hotel": "images/Blender/Catalog/hotel.webp",
+    "w_temple": "images/WebGL/temple.webp",
+    "b_temple": "images/Blender/Catalog/temple.webp",
+    "w_outpost": "images/WebGL/outpost.webp",
+    "b_outpost": "images/Blender/Catalog/outpost.webp",
+    "w_bunker": "images/WebGL/bunker.webp",
+    "b_bunker": "images/Blender/Catalog/bunker.webp",
+    "w_station": "images/WebGL/station.webp",
+    "b_station": "images/Blender/Catalog/station.webp",
+    "w_village_hall": "images/WebGL/village_hall.webp",
+    "b_village_hall": "images/Blender/Catalog/village_hall.webp",
+    "w_city_block": "images/WebGL/city_block.webp",
+    "b_city_block": "images/Blender/Catalog/city_block.webp",
+    "w_apartment-10": "images/WebGL/apartment-10.webp",
+    "b_apartment-10": "images/Blender/Catalog/apartment-10.webp",
+    "w_hotel-12": "images/WebGL/hotel-12.webp",
+    "b_hotel-12": "images/Blender/Catalog/hotel-12.webp",
+    "w_hospital-15": "images/WebGL/hospital-15.webp",
+    "b_hospital-15": "images/Blender/Catalog/hospital-15.webp",
+    "w_tower-20": "images/WebGL/tower-20.webp",
+    "b_tower-20": "images/Blender/Catalog/tower-20.webp",
+    "hi_apartment-10-scale": "images/WebGL/High_rises/apartment-10-scale.webp",
+    "hi_apartment-10-entry": "images/WebGL/High_rises/apartment-10-entry.webp",
+    "hi_hotel-12-scale": "images/WebGL/High_rises/hotel-12-scale.webp",
+    "hi_hotel-12-entry": "images/WebGL/High_rises/hotel-12-entry.webp",
+    "hi_hospital-15-scale": "images/WebGL/High_rises/hospital-15-scale.webp",
+    "hi_hospital-15-entry": "images/WebGL/High_rises/hospital-15-entry.webp",
+    "hi_tower-20-scale": "images/WebGL/High_rises/tower-20-scale.webp",
+    "hi_tower-20-entry": "images/WebGL/High_rises/tower-20-entry.webp",
+    "town_gate_up": "images/Blender/Town/gate_up.webp",
+    "ref3": "images/References/04_Lakeside_Street.webp",
+    "town_gate_low": "images/Blender/Town/gate_low.webp",
+    "town_front_right": "images/Blender/Town/front_right.webp",
+    "town_victoria_high": "images/Blender/Town/victoria_high.webp",
+    "town_queen": "images/Blender/Town/queen.webp",
+    "town_queen_aerial": "images/Blender/Town/queen_aerial.webp",
+    "town_junction": "images/Blender/Town/junction.webp",
+    "town_crossing": "images/Blender/Town/crossing.webp",
+    "road_street": "images/Blender/Roads/street.webp",
+    "road_street-left": "images/Blender/Roads/street-left.webp",
+    "road_street-right": "images/Blender/Roads/street-right.webp",
+    "road_street-none": "images/Blender/Roads/street-none.webp",
+    "road_main_street": "images/Blender/Roads/main_street.webp",
+    "road_main_street-left": "images/Blender/Roads/main_street-left.webp",
+    "road_main_street-right": "images/Blender/Roads/main_street-right.webp",
+    "road_main_street-none": "images/Blender/Roads/main_street-none.webp",
+    "road_country_road": "images/Blender/Roads/country_road.webp",
+    "road_gravel_lane": "images/Blender/Roads/gravel_lane.webp",
+    "road_footpath": "images/Blender/Roads/footpath.webp",
+    "road_boardwalk": "images/Blender/Roads/boardwalk.webp",
+    "road_street-cross": "images/Blender/Roads/street-cross.webp",
+    "road_street-cross-plain": "images/Blender/Roads/street-cross-plain.webp",
+    "road_street-tee": "images/Blender/Roads/street-tee.webp",
+    "road_street-tee-plain": "images/Blender/Roads/street-tee-plain.webp",
+    "road_main_street-cross": "images/Blender/Roads/main_street-cross.webp",
+    "road_main_street-cross-plain": "images/Blender/Roads/main_street-cross-plain.webp",
+    "road_main_street-tee": "images/Blender/Roads/main_street-tee.webp",
+    "road_main_street-tee-plain": "images/Blender/Roads/main_street-tee-plain.webp",
+    "road_country_road-cross": "images/Blender/Roads/country_road-cross.webp",
+    "road_country_road-cross-plain": "images/Blender/Roads/country_road-cross-plain.webp",
+    "road_country_road-tee": "images/Blender/Roads/country_road-tee.webp",
+    "road_country_road-tee-plain": "images/Blender/Roads/country_road-tee-plain.webp",
+    "prop_sidewalk": "images/Blender/Street_fixtures/sidewalk.webp",
+    "prop_sidewalk_corner": "images/Blender/Street_fixtures/sidewalk_corner.webp",
+    "prop_curb": "images/Blender/Street_fixtures/curb.webp",
+    "prop_curb_cut": "images/Blender/Street_fixtures/curb_cut.webp",
+    "prop_crosswalk": "images/Blender/Street_fixtures/crosswalk.webp",
+    "prop_streetlight": "images/Blender/Street_fixtures/streetlight.webp",
+    "prop_streetlight_double": "images/Blender/Street_fixtures/streetlight_double.webp",
+    "prop_fire_hydrant": "images/Blender/Street_fixtures/fire_hydrant.webp",
+    "prop_traffic_signal": "images/Blender/Street_fixtures/traffic_signal.webp",
+    "prop_pedestrian_signal": "images/Blender/Street_fixtures/pedestrian_signal.webp",
+    "prop_jersey_barrier": "images/Blender/Street_fixtures/jersey_barrier.webp",
+    "prop_road_barricade": "images/Blender/Street_fixtures/road_barricade.webp",
+    "prop_retractable_bollard": "images/Blender/Street_fixtures/retractable_bollard.webp",
+    "prop_park_bench": "images/Blender/Street_fixtures/park_bench.webp",
+    "prop_bus_shelter": "images/Blender/Street_fixtures/bus_shelter.webp",
+    "prop_waste_bin": "images/Blender/Street_fixtures/waste_bin.webp",
+    "prop_mailbox": "images/Blender/Street_fixtures/mailbox.webp",
+    "prop_bicycle_rack": "images/Blender/Street_fixtures/bicycle_rack.webp",
+    "prop_parking_meter": "images/Blender/Street_fixtures/parking_meter.webp",
+    "prop_newsstand": "images/Blender/Street_fixtures/newsstand.webp",
+    "prop_tree_guard": "images/Blender/Street_fixtures/tree_guard.webp",
+    "fix_queen": "images/Blender/Repairs/queen.webp",
+    "fix_court": "images/Blender/Repairs/court.webp",
+    "fix_landing": "images/Blender/Repairs/landing.webp",
+    "fix_retail_strip": "images/Blender/Repairs/retail_strip.webp",
+    "fix_retail_wing": "images/Blender/Repairs/retail_wing.webp",
+    "fix_courtyard_house": "images/Blender/Repairs/courtyard_house.webp"
+  },
+  "groupNames": [
+    "Houses",
+    "Buildings",
+    "High-rises",
+    "Town streets",
+    "Roads",
+    "Street fixtures",
+    "Repairs"
+  ]
+};</script>
+<script>
+const $=s=>document.querySelector(s),cards=db.cards,files=db.files;
+const labels=[
+ ['Painted houses','Compare the same three house styles with their concept art. Roof color and timber patterns are close. Windows, foundations and planting show the biggest gaps.'],
+ ['The 18 building types','These are the standard catalog models. Roofs and entrances vary, while the repeated window bays and gray walls still give several types the same basic appearance.'],
+ ['High-rises','Shared scale uses one orthographic camera scale and aligned bases. Select Entrances to compare what a pedestrian sees. The other two views fit each building to its own frame.'],
+ ['Streets in the town','The lakeside concept comes first, followed by eight Blender views of actual map placements. Check the final two Queen Street views for gaps and overlapping pavement.'],
+ ['Roads and junctions','Compare six types of path, variations in sidewalks, and marked and unmarked intersections. The parts are isolated here. Town streets shows how the surfaces meet on the map.'],
+ ['Street fixtures','These are the individual models available for streets. The town views show which ones are actually present on the selected blocks.'],
+ ['Six previously omitted map features','These pieces now appear in the export. Inspect the Queen Street junction in Town streets to see the remaining problems where several pieces meet.']
+];
+const buttons=[['a','WebGL'],['b','Blender']],tall=[['scale','Shared scale'],['entry','Entrances'],...buttons];
+const modes=[buttons,buttons,tall,[],[],[],[]];
+let g=0,mode='a',pos=0,key='a',rows=[],dlg=$('dialog');
+function button(t,fn,pressed){
+ const b=document.createElement('button');b.innerHTML=t;b.onclick=fn;
+ if(pressed!==undefined)b.setAttribute('aria-pressed',String(pressed));return b;
+}
+function image(c,k,tag){
+ const b=button('',()=>openCard(c,k));b.className='frame';
+ const img=new Image();img.alt=(k==='ref'?'Concept art · ':k==='b'||c.g>=3?'Blender · ':'WebGL · ')+c.name;
+ if(k==='ref'&&c.g===3)img.alt='Concept art · Lakeside street';
+ img.src=files[c[k]];b.append(img);
+ if(tag){let el=document.createElement('span');el.className='tag'+(k==='ref'?' reference':'');el.textContent=tag;b.append(el)}
+ return b;
+}
+function select(i){
+ g=i;rows=cards.filter(c=>c.g===i);mode=i===2?'scale':'a';
+ $('nav').replaceChildren(...db.groupNames.map((t,j)=>button(t+'<span class="count">'+cards.filter(c=>c.g===j).length+'</span>',()=>select(j),g===j)));
+ $('#heading').textContent=labels[g][0];$('#intro').textContent=labels[g][1];render();
+}
+function render(){
+ $('#mode').replaceChildren(...modes[g].map(([k,t])=>button(t,()=>{mode=k;render()},mode===k)));
+ const grid=$('#grid');grid.className='g'+g+' '+(mode==='scale'?'scale':mode==='entry'?'entries':'');grid.replaceChildren();
+ if(g===3){
+  const ref=document.createElement('article');ref.id='gref';ref.append(image(rows[0],'ref','Concept'));
+  ref.insertAdjacentHTML('beforeend','<h3>Lakeside street</h3><div class="meta">Exterior concept art</div><p>The target has a continuous line of detailed house fronts, paths, fences and gardens shaded by a broad tree canopy.</p>');grid.append(ref)
+ }
+ for(const c of rows){
+  const a=document.createElement('article');
+  if(['junction','crossing'].includes(c.id))a.className='issue';
+  if(g===0)a.append(image(c,'ref','Concept'));
+  a.append(image(c,mode,g===0?(mode==='a'?'WebGL':'Blender'):g===3?'Blender':''));
+  a.insertAdjacentHTML('beforeend','<div class="text"><h3>'+c.name+'</h3><div class="meta">'+c.meta+'</div>'+(g===4||g===5||g===6?'':'<p>'+c.note+'</p>')+'</div>');
+  grid.append(a);
+ }
+}
+function options(c){return [...(c.ref?[['ref','Concept']]:[]),...(modes[g].length?modes[g]:[['a','Blender']])]}
+function openCard(c,k){
+ pos=rows.indexOf(c);key=k;const opts=options(c);
+ if(!c[key])key=mode;
+ const label=opts.find(x=>x[0]===key)[1],isLake=key==='ref'&&g===3;
+ $('#variants').replaceChildren(...(opts.length===1?[]:opts.map(([m,t])=>button(t,()=>openCard(c,m),key===m))));
+ $('#subject').textContent=isLake?'Lakeside street · Concept art':c.name;
+ const photo=$('#photo');photo.alt=$('#subject').textContent+' · '+label;photo.src=files[c[key]];
+ $('#source').textContent=(pos+1)+' / '+rows.length+' · '+label;
+ $('#caption').textContent=isLake?'Original exterior concept for the street. Select Blender to return to the current map view.':c.note;
+ if(!dlg.open)dlg.showModal();if(!dlg.contains(document.activeElement))$('#close').focus();setZoom(false);
+}
+function setZoom(on){
+ const box=$('#large'),photo=$('#photo');
+ box.classList.toggle('zoom',on);$('#zoom').textContent=on?'Fit':'Zoom in';
+ if(!on){box.scrollTo(0,0);return}
+ const width=Math.min(box.clientWidth,box.clientHeight*photo.naturalWidth/photo.naturalHeight);
+ box.style.setProperty('--w',Math.max(width*2,box.clientWidth,photo.naturalWidth)+'px');
+ box.scrollLeft=(box.scrollWidth-box.clientWidth)/2;box.scrollTop=(box.scrollHeight-box.clientHeight)/2;
+}
+function step(n){openCard(rows[(pos+n+rows.length)%rows.length],key)}
+$('#close').onclick=()=>dlg.close();$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+$('#photo').onclick=$('#zoom').onclick=()=>setZoom(!$('#large').classList.contains('zoom'));
+document.addEventListener('keydown',e=>{if(!dlg.open)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}});
+select(0);
+</script>
+</body></html>

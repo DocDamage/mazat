@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three';
-import {BUILDINGS,SIZES,selection} from './catalog.js';
+import {BUILDINGS,SIZES,selection,WINDOW_SPAN} from './catalog.js';
 import {furnish} from './furnishings.js';
 import {planner} from './plan.js';
 import {transformMotion} from './mechanisms.js';
@@ -45,6 +45,7 @@ function shell(s,w,d,n,roof,lot){
   const opening=level===0?Math.min(2,w*.24):Math.min(3,w*.4),top=level===0?2.18:2.15;
   // Frame the front opening and glazed bays with discrete jambs and lintels.
   function bay(id,cx,cz,len,aperture,sill,rotated=false){
+   if(sill>0)aperture=Math.min(len-.58,aperture*WINDOW_SPAN[s.type]);
    const add=(name,offset,low,width,height,depth,parents,m=mat,pattern='panel')=>
     B(tag+id+name,[cx+(rotated?0:offset),y+low+height/2,cz-(rotated?offset:0)],[width,height,depth],parents,m,pattern,yaw(rotated?Math.PI/2:0));
    const jambs=[-1,1].map(k=>add('jamb'+(k+1),k*(len+aperture)/4,0,(len-aperture)/2,top,wall,base));

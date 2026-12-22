@@ -120,7 +120,17 @@ export function mountStructureStudio(anchor,{preview=null}={}){
   const {regionalLoader}=await import('./production/architecture/region-runtime.js');
   await openLab(false,regionalLoader(kit));
   if(lab){const bounds=new T.Box3();for(const row of kit.allRows??kit.rows){const c=new T.Vector3(...row.center),r=new T.Vector3(...row.size).length()*.5;bounds.expandByPoint(c.clone().addScalar(r));bounds.expandByPoint(c.clone().addScalar(-r))}const center=bounds.getCenter(new T.Vector3()),distance=Math.max(3,bounds.getSize(new T.Vector3()).length());controls.target.copy(center);camera.position.copy(center).add(new T.Vector3(distance*.65,distance*.55,distance*.75));controls.update()}
- },downloadKit:(kit,format)=>{const slug=kit.asset.id+(kit.manifest.architecture.composition?'-assembly':'');download(format==='glb'?mergedGLB(kit):zipSync(Object.fromEntries(kit.files)),slug+'.'+format);status.textContent='Architecture exported · '+kit.triangles.join('/')+' LOD triangles'},saveProject:p=>download(JSON.stringify(p,null,2),'architecture-prefab.json')});
+ },downloadKit:async(kit,format)=>{
+  if(format==='glb'&&(kit.sections??[{kit}]).some(({kit:k})=>k.finish)){
+   throw Error('Use the architecture ZIP so the finish and owner bindings travel together');
+  }
+  if(format==='glb'&&(kit.district||kit.sections?.[0]?.kit.district)){
+   const {reviewGLB}=await import('./production/architecture/skin/finish/review.js');
+   download(await reviewGLB(kit),kit.asset.id+'-review.glb');
+   status.textContent='Visual review GLB exported. Use the ZIP for gameplay.';
+   return;
+  }
+  const slug=kit.asset.id+(kit.manifest.architecture.composition?'-assembly':'');download(format==='glb'?mergedGLB(kit):zipSync(Object.fromEntries(kit.files)),slug+'.'+format);status.textContent='Architecture exported · '+kit.triangles.join('/')+' LOD triangles'},saveProject:p=>download(JSON.stringify(p,null,2),'architecture-prefab.json')});
  const rawInput=make("input",side);rawInput.type="file";rawInput.accept=".glb,model/gltf-binary";rawInput.hidden=true;
  btn("Import closed GLB",()=>rawInput.click());
  rawInput.onchange=async()=>{try{const f=rawInput.files?.[0];if(!f||busy||lab)return;if(f.size>8e6)throw Error("Standalone GLB exceeds 8 MB");const data=new Uint8Array(await f.arrayBuffer()),{loadStandaloneMesh}=await import('./production/authored-room.js');await openLab(false,()=>loadStandaloneMesh(data))}catch(e){status.textContent=e.message}finally{rawInput.value=""}};

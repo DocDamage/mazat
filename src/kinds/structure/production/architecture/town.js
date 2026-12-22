@@ -1,6 +1,7 @@
+import {parcelFor,specialRoute} from './town-repairs.js';
 import {TOWN_PLACES,TOWN_TILE} from './town-places.js';
 import {selection,palette} from './catalog.js';
-import {crossingReach,roadReach,validatePath} from './roads.js';
+import {crossingReach,roadReach,validatePath,roadPlan} from './roads.js';
 import {validateOutline} from './outline-building.js';
 import {carveTerrain,landscapePlan,terrainBasins} from './landscape.js';
 import {compositionRows} from './kit.js';
@@ -228,8 +229,44 @@ function waterOutlines(m,x0,z0){
  return loops.filter(l=>area(l)<0);
 }
 const pick=(type,style='modern',material=null)=>selection(type,style,'standard',material);
+// Repair only generated roads whose centre line or full strip fails at a bend.
+// Keep both endpoints and every grade. Use the same path for neighbouring basins.
+export function recoverStreet(type,path,sides){
+ if(path.length<3)return path;
+ // Keep any route that already passes the standard simplification sequence.
+ const s=pick(type);
+ try{roadPlan(s,{path,sides});return path}catch(e){
+  if(!e.message.includes('A bend is too tight')&&!e.message.includes('Road bends are limited'))return path;
+  if(e.message.includes('A bend is too tight'))for(const tol of [1,2.5,5]){
+   const reduced=simplify(path,tol);
+   if(reduced.length>=path.length)continue;
+   try{roadPlan(s,{path:reduced,sides});return path}catch{continue}
+  }
+ }
+ // Ease sharp interior vertices along the local angle bisector. Preserve
+ // anchors, cap planar displacement and let the existing slab tests decide.
+ const unit=(a,b)=>[(a[0]-b[0])/dist(a,b),(a[1]-b[1])/dist(a,b)];
+ for(const delta of [.125,.25,.5,.75,1,1.25]){
+  const next=path.map((q,k)=>{
+   if(k===0||k===path.length-1)return q;
+   const a=unit(path[k-1],q),b=unit(path[k+1],q);
+   if(a[0]*b[0]+a[1]*b[1]<-.55)return q;
+   const vector=unit([a[0]+b[0],a[1]+b[1]],[0,0]);
+   return q.map((v,j)=>j===2?v:+(v+vector[j]*delta).toFixed(3));
+  });
+  if(next.some((p,k)=>dist(p,path[k])>1.25))continue;
+  try{roadPlan(s,{path:next,sides});return next}catch{continue}
+ }
+ for(const weight of [.1,.16,.2]){
+  const next=path.map((q,k)=>k===0||k===path.length-1?q:q.map((v,j)=>j>1?v:
+   +(v+weight*((path[k-1][j]+path[k+1][j])*.5-v)).toFixed(3)));
+  if(next.some((p,k)=>dist(p,path[k])>1.25))break;
+  try{roadPlan(s,{path:next,sides});return next}catch{continue}
+ }
+ return path;
+}
 // Placements for one tile, positions relative to the tile centre. Not packed.
-function tileEntries(m,i,j,{trees=true}={}){
+function tileEntries(m,i,j,{trees=true,diagnostics=null,repairBends=true}={}){
  const x0=i*T,z0=j*T,cx=x0+T/2,cz=z0+T/2,place=m.place,out=[];
  const local=(x,z,y=0)=>[+(x-cx).toFixed(3),+y.toFixed(3),+(z-cz).toFixed(3)];
  const own=(x,z)=>x>=x0&&x<x0+T&&z>=z0&&z<z0+T;
@@ -241,17 +278,28 @@ function tileEntries(m,i,j,{trees=true}={}){
   if(Math.abs(area(ring))<8)continue;
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),px=(Math.min(...xs)+Math.max(...xs))/2,pz=(Math.min(...zs)+Math.max(...zs))/2;
   const entry={...pick('lake','modern','plastic'),position:local(px,pz,m.datum),rotation:0,options:{outline:ring.map(([x,z])=>[+(x-px).toFixed(2),+(z-pz).toFixed(2)]),shore:'none'},layer:'water'};
-  try{landscapePlan(pick('lake'),entry.options);out.push(entry)}catch{}
+  try{landscapePlan(pick('lake'),entry.options);out.push(entry)}catch(e){diagnostics?.push({type:'lake',action:'invalid-shoreline',reason:e.message,position:entry.position})}
  }
  for(const c of m.crossings)if(own(...c.at))out.push({...pick('intersection','modern','asphalt'),position:local(c.at[0],c.at[1],c.y),rotation:c.rotation,options:{road:c.road,kind:c.kind,crosswalks:true},layer:'road'});
  for(const r of m.roads)for(const piece of clip(r.path,x0,z0,x0+T,z0+T)){
   const p=cleanPath(piece);if(p.length<2||lengthOf(p)<1)continue;
   const xs=p.map(q=>q[0]),zs=p.map(q=>q[1]),px=(Math.min(...xs)+Math.max(...xs))/2,pz=(Math.min(...zs)+Math.max(...zs))/2,py=Math.min(...p.map(q=>q[2]));
   const path=p.map(q=>[+(q[0]-px).toFixed(3),+(q[1]-pz).toFixed(3),+(q[2]-py).toFixed(3)]);
-  try{validatePath(path)}catch{continue}
-  out.push({...pick(r.type,'modern'),position:local(px,pz,py),rotation:0,options:{path,sides:r.sides},layer:CAR.includes(r.type)?'road':'path'});
+  const position=local(px,pz,py);
+  const treatment=repairBends&&m.id==='niagara_on_the_lake'?specialRoute(r.type,path,position,i,j):null;
+  const fitted=treatment?.path??(repairBends?recoverStreet(r.type,path,r.sides):path);
+  try{validatePath(fitted)}catch(e){
+   diagnostics?.push({type:r.type,position:local(px,pz,py),path,reason:e.message,action:'invalid-path'});continue
+  }
+  if(treatment)diagnostics?.push({type:r.type,action:'route',repair:treatment.repair,position,path,fitted});
+  else if(fitted!==path)diagnostics?.push({type:r.type,action:'bend',position:local(px,pz,py),path,fitted});
+  out.push({...pick(r.type,'modern'),position:local(px,pz,py),rotation:0,options:{path:fitted,sides:r.sides,...treatment},layer:CAR.includes(r.type)?'road':'path'});
  }
- for(const h of m.houses)if(own(...h.c))out.push({...pick('outline_building',h.skinEntry?.style??place.style,h.material),...h.skinEntry,position:local(h.c[0],h.c[1],h.y),rotation:0,options:h.options,layer:h.kind==='shed'?'shed':'building',...(h.name?{label:h.name}:{})});
+ for(const h of m.houses)if(own(...h.c)){
+  const parcel=repairBends&&m.id==='niagara_on_the_lake'?parcelFor(h):null;
+  if(parcel)diagnostics?.push({type:'outline_building',action:'parcel',repair:parcel,position:local(h.c[0],h.c[1],h.y),options:h.options});
+  out.push({...pick('outline_building',h.skinEntry?.style??place.style,h.material),...h.skinEntry,position:local(h.c[0],h.c[1],h.y),rotation:0,options:parcel?{...h.options,parcel}:h.skinEntry?h.options:{...h.options,mappedUse:h.kind},layer:h.kind==='shed'?'shed':'building',...(h.name?{label:h.name}:{})});
+ }
  for(const l of m.lights)if(own(l.x,l.z))out.push({...pick('streetlight'),position:local(l.x,l.z,l.y),rotation:l.rotation,layer:'light'});
  if(trees){
   // Groves of one species within 24 m blocks, up to the plant cap.
@@ -267,27 +315,32 @@ function tileEntries(m,i,j,{trees=true}={}){
 const PRIORITY=['terrain','water','road','building','path','shed','light','trees'];
 // Everything a tile needs: placements packed into live sections, the ground
 // levelled under them and under neighbouring tiles' features near the edge.
-export function townTile(m,i,j,{season='summer'}={}){
+export function townTile(m,i,j,{season='summer',diagnostics=null,repairBends=true}={}){
  if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||i>=m.cols||j>=m.rows)throw Error('No such town tile');
- const all=tileEntries(m,i,j).map(e=>e.layer==='trees'?{...e,options:{...e.options,season}}:e);
+ const all=tileEntries(m,i,j,{diagnostics,repairBends}).map(e=>e.layer==='trees'?{...e,options:{...e.options,season}}:e);
  // Pack by priority, largest first within each layer, into 96-row sections.
  // A piece that will not build gets a simpler variant (a straighter road, a
  // lower or flat-roofed building) before it is left out.
  const dropped={},sized=[];
  for(const e of all){
   const {layer,label,...entry}=e,tries=[entry];
-  if(entry.options?.path)for(const tol of [1,2.5,5]){const p=simplify(entry.options.path,tol);if(p.length<entry.options.path.length)tries.push({...entry,options:{...entry.options,path:p}})}
-  if(entry.type==='outline_building'&&!entry.uid){const o=entry.options;tries.push({...entry,options:{...o,detail:'low'}},{...entry,options:{...o,floors:1,detail:'low'}},{...entry,options:{...o,floors:1,roof:'flat',porch:'none',chimney:false,widowsWalk:false,detail:'low'}})}
-  let done=false;
-  for(const t of tries){try{const rows=compositionRows([t]),tris=trianglesOf(rows);if(tris>SECTION_TRIANGLES)continue;sized.push({entry:t,layer,label,rows:rows.length,tris});done=true;break}catch{}}
+  if(entry.options?.path&&!entry.options.repair)for(const tol of [1,2.5,5]){const p=simplify(entry.options.path,tol);if(p.length<entry.options.path.length)tries.push({...entry,options:{...entry.options,path:p}})}
+  if(entry.type==='outline_building'&&!entry.uid&&!entry.options.parcel){const o=entry.options;tries.push({...entry,options:{...o,detail:'low'}},{...entry,options:{...o,floors:1,detail:'low'}},{...entry,options:{...o,floors:1,roof:'flat',porch:'none',chimney:false,widowsWalk:false,detail:'low'}})}
+  let done=false,reason='Section triangle limit';
+  for(const t of tries){try{const rows=compositionRows([t]),tris=trianglesOf(rows);if(tris>SECTION_TRIANGLES)continue;sized.push({entry:t,layer,label,rows:rows.length,tris});done=true;break}catch(error){reason=error.message}}
+  if(!done&&(entry.options?.repair||entry.options?.parcel))throw Error('Mapped feature failed: '+reason);
   if(!done&&entry.uid)throw Error('Reviewed lot failed geometry or budget: '+entry.uid);
-  if(!done)dropped.invalid=(dropped.invalid??0)+1;
+  if(!done){
+   dropped.invalid=(dropped.invalid??0)+1;
+   diagnostics?.push({type:entry.type,layer,action:'rejected',reason,position:entry.position,options:entry.options});
+  }
  }
  const bins=[];
  for(const layer of PRIORITY)for(const s of sized.filter(s=>s.layer===layer).sort((a,b)=>b.rows-a.rows)){
   const count=bins.reduce((a,b)=>a+b.items.length,0);
   let bin=count<PLACEMENTS?bins.find(b=>b.rows+s.rows<=SECTION_ROWS&&b.tris+s.tris<=SECTION_TRIANGLES):null;
   if(!bin&&count<PLACEMENTS&&bins.length<SECTIONS){bin={rows:0,tris:0,items:[]};bins.push(bin)}
+  if(!bin&&(s.entry.options?.repair||s.entry.options?.parcel))throw Error('No capacity for a repaired map feature');
   if(!bin&&s.entry.uid)throw Error('No capacity for reviewed lot '+s.entry.uid);
   if(!bin){dropped[layer]=(dropped[layer]??0)+1;continue}
   bin.rows+=s.rows;bin.tris+=s.tris;bin.items.push(s);
@@ -298,7 +351,7 @@ export function townTile(m,i,j,{season='summer'}={}){
  const near=[];
  for(let b=j-1;b<=j+1;b++)for(let a=i-1;a<=i+1;a++){
   if((a===i&&b===j)||a<0||b<0||a>=m.cols||b>=m.rows)continue;
-  for(const e of tileEntries(m,a,b,{trees:false}))if(e.layer!=='terrain'&&e.layer!=='light'){const {layer,label,...entry}=e;near.push({...entry,position:[entry.position[0]+(a-i)*T,entry.position[1],entry.position[2]+(b-j)*T]})}
+  for(const e of tileEntries(m,a,b,{trees:false,repairBends}))if(e.layer!=='terrain'&&e.layer!=='light'){const {layer,label,...entry}=e;near.push({...entry,position:[entry.position[0]+(a-i)*T,entry.position[1],entry.position[2]+(b-j)*T]})}
  }
  const reach=T/Math.SQRT2+8,edge=terrainBasins(near,entries[0]).filter(bs=>bs.points.some((p,k)=>Math.hypot(...p)<reach||k&&segDist([0,0],bs.points[k-1],p)<reach));
  entries[0]={...entries[0],options:{...entries[0].options,edge:edge.slice(0,128)}};

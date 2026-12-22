@@ -21,7 +21,7 @@ function run(bin,args,env={},needle=null){
 }
 if(existsSync(out))throw Error('Use a fresh town output directory');
 await run(process.execPath,[fileURLToPath(new URL('export-town.mjs',import.meta.url)),
- 'niagara_on_the_lake',out,...(full?[]:['--area','16,1,16,25'])]);
+ 'niagara_on_the_lake',out,...(process.argv.includes('--district')?['--district']:[]),...(full?[]:['--area','16,1,16,25'])]);
 await run(process.execPath,[fileURLToPath(new URL('check-town-assets.mjs',import.meta.url)),out],{},'MAZAT TOWN ASSETS VERIFIED');
 const flags=['--headless','--path',out];
 await run(exe,[...flags,'--import']);

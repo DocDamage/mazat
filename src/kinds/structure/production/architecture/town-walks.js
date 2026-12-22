@@ -9,9 +9,9 @@ export function offsetLine(p,d){
  });
 }
 // Walk lines of the whole town, world coordinates with heights.
-export function walkLines(m){
+export function walkLines(m,roads=m.roads){
  const lines=[];
- for(const r of m.roads){
+ for(const r of roads){
   const sides=r.type==='street'||r.type==='main_street'?{both:[1,-1],left:[1],right:[-1],none:[]}[r.sides]:[1];
   for(const [d,lift] of WALKS[r.type]??[])for(const s of d?sides:[0])lines.push(offsetLine(r.path,d*s).map(q=>[q[0],q[1],q[2]+lift]));
  }

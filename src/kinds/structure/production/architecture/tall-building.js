@@ -1,7 +1,7 @@
 // One independently transacted floor per region. All transforms are authored
 // in a single building coordinate frame so room admission never moves a mesh.
 import {Quaternion,Vector3} from 'three';
-import {BUILDINGS,SIZES,selection} from './catalog.js';
+import {BUILDINGS,SIZES,selection,WINDOW_SPAN} from './catalog.js';
 import {furnish} from './furnishings.js';
 import {planner} from './plan.js';
 
@@ -43,7 +43,7 @@ function storey(s,w,d,n,roof,i){
  const bearings=[];
  for(const side of sides){
   const front=side>0,name=front?'front':'rear';
-  const center=side*(d/2-.1),aperture=front?(i?Math.min(3,w*.39):1.64):1.4;
+  const center=side*(d/2-.1),aperture=front?(i?Math.min(3,w*.39)*WINDOW_SPAN[s.type]:1.64):1.4;
   const lintelBase=front?2.18:2.22,span=w-.64;
   const jambs=[];
   for(const k of sides){
@@ -82,7 +82,7 @@ function storey(s,w,d,n,roof,i){
    }
   }
  }
- const sideLen=d-.64,glassWidth=sideLen*.49,eastX=w/2-.1;
+ const sideLen=d-.64,glassWidth=sideLen*.49*WINDOW_SPAN[s.type],eastX=w/2-.1;
  const west=B('west_wall',[-eastX,y+h/2,0],[.2,h,sideLen],[pad(-1),pad(1)].filter((e,j,a)=>a.indexOf(e)===j),mat,'vertical');
  const east=sides.map(k=>B('east_jamb'+(k+1),[eastX,y+1.08,k*(sideLen+glassWidth)/4],[.2,2.16,(sideLen-glassWidth)/2],[deck],mat,'panel'));
  const head=B('east_header',[eastX,y+(h+2.16)/2,0],[.2,h-2.16,sideLen],east,mat);

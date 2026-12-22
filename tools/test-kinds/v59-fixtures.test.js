@@ -67,7 +67,14 @@ test('V59 service wiring and hydraulics in every stock building keep local IDs a
   const sections=splitPlacements([place(s.type,[1,2,3],s.building,'modern','standard',90)]);
   const zones=verify(sections,true);count++;
   assert.equal(zones.size,s.storeys);
-  assert.equal(sections.length,s.storeys+1);
+  const outer=sections.filter(section=>section.id.startsWith('p0_identity_'));
+  assert.equal(outer.length,['hospital','hotel'].includes(s.type)?1:0);
+  assert.equal(sections.length,s.storeys+1+outer.length);
+  for(const group of outer){
+   assert.ok(group.links.length>0);
+   assert.equal(group.utilityZones.length,0);
+   assert.ok(group.rows.every(row=>row.id.startsWith('arch_')));
+  }
   for(const {data:z} of zones.values()){
    const [w,d]=BUILDINGS[s.type];assert.deepEqual(z.size,[d-.4,w-.4]);
    assert.equal(z.center[0],1);assert.equal(z.center[2],3);

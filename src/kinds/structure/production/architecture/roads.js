@@ -1,3 +1,4 @@
+import {routeRows} from './town-repairs.js';
 import {planner} from './plan.js';
 import {ROADS,ROAD_SIDES,CROSSING_KINDS,CROSSING_ROADS} from './road-catalog.js';
 // Roads, lanes, footpaths and boardwalks that follow a drawn centre line, and
@@ -166,6 +167,7 @@ export function roadPlan(s,options={}){
  validatePath(o.path);
  const sp=spec(s.type,o.sides),boardwalk=!!sp.boardwalk;
  if(boardwalk&&o.path.some(p=>p[2]))throw Error('Boardwalks stay level: give their points no height');
+ if(o.sections!==undefined)return routeRows(builder(s),s,o,sp);
  // Shorter pieces break up nicely; lengthen them until the road fits a section.
  for(const max of boardwalk?[3,4,5,6]:[12,16,24,36,60]){
   const b=builder(s);

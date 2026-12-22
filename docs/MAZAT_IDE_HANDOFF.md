@@ -12,16 +12,15 @@ You are continuing an existing development effort for MAZAT that has already und
 | Recommended location for this handoff | `docs/MAZAT_IDE_HANDOFF.md` |
 | Persistent progress tracker | `docs/level skinning/MAZAT_IMPLEMENTATION_PROGRESS.md` |
 
-## Primary implementation document
+## Current implementation
 
-[MAZAT_Level_Skinning_v2.md](MAZAT_Level_Skinning_v2.md)
+Use the [integrated 2.2 implementation plan](level%20skinning/MAZAT_Level_Skinning_v2.md), [progress log](level%20skinning/MAZAT_IMPLEMENTATION_PROGRESS.md) and [render review](level%20skinning/render-review/README.md). The code is already in this branch. Skip the historical patch and standalone installer.
 
-## Supporting files
-
-- [MAZAT_Level_Skinning_v2.patch](MAZAT_Level_Skinning_v2.patch)
-- [MAZAT_Three_Profiles.blend](MAZAT_Three_Profiles.blend)
-
-The relative links above assume the supplied files are beside this handoff. The Markdown contains the complete patch in Appendix A. Apply it only once.
+1. Inspect the assembled Queen Street junction on tile `16,12`. The approach exists and passes its walking tests, but the adjoining pavement overlaps and the painted lines break. Inspect `src/kinds/structure/production/architecture/town-repairs.js`, `src/kinds/structure/production/architecture/roads.js` and `src/kinds/structure/production/architecture/town.js` together.
+2. Keep all six repaired features and the four earlier bends. Run `node --test tools/test-kinds/building-identity.test.js tools/test-kinds/district.test.js tools/test-kinds/finish.test.js`. Section 1 of the plan includes the export, Godot, walking and Blender checks.
+3. Compare all 18 catalog types and the four high-rises at normal playing distance. The three painted houses are separate controls. Preserve reviewed openings, block approval, terrain, interiors, services, structural loads and fracture behavior.
+4. Start with a fresh save. There are no existing player saves requiring conversion. Exercise a door, damage and service state across an unload and reload.
+5. Capture the same views after changing geometry, surfaces, lighting or planting. Update the progress log with observations and test evidence.
 
 ## Original reference documents
 
@@ -40,13 +39,13 @@ The ultimate goal is a professional-quality, production-ready architectural tran
 2. Read the complete revised implementation document, original audit and original level skinning plan.
 3. Inspect the actual repository and current branch before making changes. Identify everything already implemented, partially implemented, missing, duplicated or incompatible.
 4. Compare the current repository against the audited commit. Preserve all subsequent development and existing user changes.
-5. Determine whether the supplied patch has already been applied. If it has not, verify compatibility and apply it safely. Reconcile any conflicting changes manually. The Markdown contains the same patch, so do not apply it twice.
-6. Establish a fresh test baseline before continuing development. Record the state before applying any changes and compare it with the patched results.
+5. Review the integrated code against the current source and regression tests. Keep unrelated work intact.
+6. Establish a fresh test baseline and compare the results after editing.
 7. Create and maintain a persistent implementation progress document at `docs/level skinning/MAZAT_IMPLEMENTATION_PROGRESS.md`. If it already exists, read it and continue from the last verified state.
 
 Record completed work, remaining requirements, modified files, architectural decisions, test results, discovered problems and the next implementation step.
 
-## Previously verified results
+## Historical prototype results
 
 ChatGPT tested the revised prototype in an isolated working copy and reported the following results.
 
@@ -62,7 +61,7 @@ ChatGPT tested the revised prototype in an isolated working copy and reported th
 - Successful interrupted batch recovery.
 - Working Blender collection export and interaction authoring.
 
-**Independently reproduce these results against the current repository.** The prototype had not been pushed to GitHub at the time of this handoff.
+Use the progress log for the integrated branch results. Repeat affected checks on the current checkout.
 
 The batch tests used translated copies of one procedural house. The full-town Godot scenario sampled loaded locations. Test representative artist-made buildings and additional routes before approving bulk conversion or release.
 
@@ -158,7 +157,7 @@ Treat every discovered regression as an issue requiring investigation and correc
 Continue working through the implementation roadmap systematically and autonomously.
 
 - Do not stop after producing another plan.
-- Do not stop after applying the supplied patch.
+- Continue from the integrated implementation and keep the tests passing.
 - Do not stop after completing the prototype.
 - Do not repeatedly ask for permission to proceed with ordinary implementation decisions.
 

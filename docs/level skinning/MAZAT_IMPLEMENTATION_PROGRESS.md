@@ -2,9 +2,37 @@
 
 Read this first when continuing. The plan is `MAZAT_Level_Skinning_v2.md`, the original scope is `level skinning plan.txt` and the working rules are in `docs/MAZAT_IDE_HANDOFF.md`.
 
-## State on 21 December 2026
+## Architecture 2.2 integration · 21 December 2026
 
-- Worktree `C:/dev/mazat-level-skinning`, local branch `feature/level-skinning`, based on `9cf2166`. Nothing is committed or pushed.
+Continue on `feature/lighting-vfx-motion`. The regional implementation in `a0971a2` already included the baseline conversion work. This integration carries forward reviewed openings, room layouts, detail profiles, terrain, services, lot checks, resting loads and deformation fixes. It combines them with the painted studies, district shaders, unique building geometry and repaired Niagara placements. Skip the historical installer.
+
+[Render comparisons and offline gallery](render-review/README.md) · [Implementation and commands](MAZAT_Level_Skinning_v2.md) · [IDE handoff](../MAZAT_IDE_HANDOFF.md)
+
+### Results on the merged source
+
+Linux, Node 24.24.0 and Godot 4.8 stable. The project pins Node 24.11.1. The following results refer to the integrated implementation, with build and test outputs kept outside version control.
+
+| Check | Result |
+|---|---|
+| `npm ci --offline --no-audit --no-fund`, `npm test` | 648 passed across four groups (136, 123, 379, 10), zero failed, skipped or cancelled |
+| `npm run build` | 12,895 library files verified, 13,062 site files checked, 103 Godot scripts and 174 dependencies. Vite warned about chunks larger than 500 kB. |
+| `tools/kinds/audit-visuals.mjs` | 3,936 configurations without errors. All 858 tile plans retained 1,066 mapped buildings at seed 1. Four earlier bends and six additional features were present with zero drops or unresolved diagnostics. |
+| `tools/kinds/verify-identity.mjs` | 22 distinct normalized catalog silhouettes. All 33 individual records matched the 2.2 kit for geometry counts and silhouette digests. |
+| Native assembly and movement | Exported the five affected tiles individually with `--district`. Verified their assets, staged them beside 33 individual models, mounted 38 kits and completed 10 walker checks in Godot. |
+| `tools/kinds/skin-fixture.mjs` with `--paint` | Three houses built with zero validator warnings. Godot passed `verify-skin.gd` and `verify-finish.gd` for each. |
+| `tools/kinds/check-town.mjs` with `--district` | 25 tiles, 88 regions, 6,562 modules, 19,686 states. All five seeds passed 31 checks each. |
+| Offline gallery | 117 renders and four concepts loaded locally at desktop and phone widths. Image switching, zoom and keyboard navigation passed. |
+
+### Remaining work
+
+- Inspect the [Queen Street junction](render-review/images/Blender/Town/junction.webp) at tile `16,12` and the [crossing](render-review/images/Blender/Town/crossing.webp). The added road is traversable. Surface overlaps, dark patches and broken markings remain visible in the assembled view.
+- Improve the repeated upper façades, storefronts, window depth, foundations, planting and lighting. Render comparable views after each pass. Only three exterior house concepts and one lakefront concept have direct comparisons.
+- The integrated checks covered every tile plan and selected live exports. The earlier 858-tile disk export and Blender images were produced with the separate 2.2 kit. Repeat the complete district export and review on the target hardware before release.
+- No existing player saves require conversion. Keep fresh save, damage persistence and unload/reload coverage.
+
+## Earlier development record · 21 December 2026
+
+- Worktree `C:/dev/mazat-level-skinning`, local branch `feature/level-skinning`, based on `9cf2166`. This was the local state before `a0971a2`.
 - The v2 patch is applied once (SHA-256 `27515059…c6fb` checked). Do not apply it again.
 - Batch 3 (reviewed openings), the 12-source corpus gate from section 4, batch 6 (rooms), batch 7 (terrain), most of batch 8 (architectural detail), batch 9 (interiors and services) and batch 10 (town assembly) are implemented on top of the patch.
 - Generated evidence is outside Git in `C:/dev/mazat-skin-lab`.

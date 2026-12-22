@@ -38,6 +38,17 @@ export function mountSkinPanel(root,{button,field,report,preview,downloadKit,add
    editor.value=JSON.stringify({...draft,region:region.value,approved:false},null,2);
   }catch(e){report(e.message)}
  };
+ button('Toggle painted finish and reset approval',()=>{
+  try{
+   if(!scan)throw Error('Select a building GLB first');
+   const draft=JSON.parse(editor.value);
+   if(draft.artPass)delete draft.artPass;
+   else draft.artPass='painted-v1';
+   draft.approved=false;
+   editor.value=JSON.stringify(draft,null,2);
+   report(draft.artPass?'Review the revised openings and porch before approval. Painted kits require ZIP export.':'Standard finish selected. Review before approval.');
+  }catch(e){report(e.message)}
+ });
  const read=async()=>{
   if(!scan)throw Error('Select a building GLB first');
   const n=serial,text=editor.value,draft=JSON.parse(text);

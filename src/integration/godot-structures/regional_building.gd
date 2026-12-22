@@ -2,6 +2,9 @@ extends Node3D
 ## V58 regional assembly. Regions share a director, stay in the same coordinate
 ## system, and keep independent fracture workers and bounded support graphs.
 ## Configure and restore on a fresh instance during a host's loading screen.
+const District=preload("res://addons/mazat_structures/district.gd")
+var pigments:Dictionary={}
+const Paint=preload("res://addons/mazat_structures/painted_finish.gd")
 const World=preload("res://addons/mazat_structures/production_world.gd")
 const Director=preload("res://addons/mazat_structures/secondary_director.gd")
 const LOD=preload("res://addons/mazat_structures/wall_lod_controller.gd")
@@ -46,6 +49,7 @@ func clear()->void:
  for w in worlds.values():
   if is_instance_valid(w):w.free()
  if owns_director and is_instance_valid(director):director.free()
+ pigments.clear()
  worlds.clear();controllers.clear();links.clear();heat_edges.clear()
  descriptors.clear();order.clear();load_cursor=0;step_cursor=0;lod_cursor=0;lod_budget=0;camera=null
  director=null;owns_director=false;reconcile=false;heat_cursor=0;fire_clock=0;broken_supports=0
@@ -128,6 +132,15 @@ func load_next()->Error:
   if sliced:
    controller.set_process(false)
    controller.update_lod(2)
+ if FileAccess.file_exists(base.path_join("district.json")):
+  err=District.apply(w,base,load_root,pigments)
+  if err!=OK:return abort(err)
+ if FileAccess.file_exists(base.path_join("finish.json")) or FileAccess.file_exists(base.path_join("finish.glb")):
+  var paint:=Paint.new()
+  paint.name="PaintedFinish"
+  w.add_child(paint)
+  err=paint.mount(w,base,camera,controllers.get(rid))
+  if err!=OK:return abort(err)
  links[rid]={}
  for edge in row.get("links",[]):
   if not edge is Dictionary or not w.pieces.has(edge.get("id")):return abort(ERR_INVALID_DATA)

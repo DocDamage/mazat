@@ -1,77 +1,256 @@
-# MAZAT • Level skinning and regional architecture
+# MAZAT • Regional architecture and world art
 
-**Implementation plan v2 | 21 December 2026 | DocDamage/mazat**
+**Implementation plan 2.2 · 21 December 2026 · DocDamage/mazat · `feature/lighting-vfx-motion`**
 
-**Start with the reviewed building conversion path. Test representative source buildings before converting the full library.** The attached implementation reconstructs approved building footprints as destructible MAZAT kits. The included code takes a static building GLB through review, regional reconstruction, validation and export to a live Godot assembly. The code deliberately asks for approval before replacing openings. It does not preserve arbitrary sculpted geometry, room layouts, window locations, UVs or texture art in the reconstructed model.
+The implementation is in this branch. Start with the [progress log](MAZAT_IMPLEMENTATION_PROGRESS.md), [IDE handoff](../MAZAT_IDE_HANDOFF.md) and [render review](render-review/README.md). The appendix records the original prototype. Skip its installer and any separate patches when working here.
 
-This replaces the implementation sequence in [the original 25 batches](https://github.com/DocDamage/mazat/blob/9cf2166fbfb29f48afa7d03d2e35453977d9cdb1/docs/level%20skinning/level%20skinning%20plan.txt) and corrects [the repository audit](https://github.com/DocDamage/mazat/blob/9cf2166fbfb29f48afa7d03d2e35453977d9cdb1/docs/MAZAT_Full_Repository_Audit.md). Keep the original for art references and historical requirements. Use this document to decide ownership, APIs, implementation order and acceptance. The original standalone Python layout conflicts with the current repository structure. Here the browser and Node share the existing structure compiler. Blender handles collection export, comparison and hinge editing. The [one commit after the audit baseline](https://github.com/DocDamage/mazat/compare/175c4fe02226248207bbaad341291f25fca8a7d0...9cf2166fbfb29f48afa7d03d2e35453977d9cdb1) added only the audit document.
+The reviewed conversion path builds a destructible kit from a footprint, profile and approved layout. Keep the original asset. Preserve traced openings by signing their overlay, or approve a new arrangement explicitly. Test artist meshes individually before a batch. The standard catalog, the painted house studies and the houses on the town map use different inputs.
 
-| Reference | Exact value |
-|---|---|
-| Branch | `feature/lighting-vfx-motion` |
-| Tested base | `9cf2166fbfb29f48afa7d03d2e35453977d9cdb1` |
-| Intended documentation destination | `docs/level skinning/MAZAT_Level_Skinning_v2.md` |
-| Replaced plan | `docs/level skinning/level skinning plan.txt` |
-| Machine-readable implementation | Appendix A contains a complete unified diff of 39 files. The separate `MAZAT_Level_Skinning_v2.patch` has identical bytes. Use it once. |
-| SHA-256 of the LF patch | `27515059162f9af396940f6c78db1361a7a1f83875fdb8ac19baff43aba0c6fb` |
-| Scope | 36 original profiles plus one Medieval European prototype. 25 original batches mapped below. The patch implements the corrections and a runnable prototype. The production work in each batch remains subject to its acceptance checks. |
+## 1. Working from the integrated branch
 
-## 1. IDE handoff
+The [repository audit](../MAZAT_Full_Repository_Audit.md) and [original 25 batches](level%20skinning%20plan.txt) establish scope. The review images came from the standalone kit based on `9cf2166`. This branch integrates it with the opening, room, services, regional detail, terrain, street fitting and stability work in [a0971a2](https://github.com/DocDamage/mazat/commit/a0971a282e70c8470d30e6567870ffc694b225d9). Treat the source and regression tests here as the current implementation.
 
-Give this entire document to the IDE. It can apply Appendix A directly. All paths start at the repository root. Generated source files and hunks are included in the patch. Section 6 lists the production requirements that remain after applying this patch.
+| Work area | Entry points | What to preserve |
+|---|---|---|
+| Existing regional reconstruction | `src/kinds/structure/production/architecture/skin/generator.js`, `src/kinds/structure/production/architecture/skin/openings.js` | Source hash, rights, overlay acceptance, rooms, fixtures, services and terrain review |
+| Painted house studies | `src/kinds/structure/production/architecture/skin/finish/build.js`, `src/integration/godot-structures/painted_finish.gd` | `painted-v1` is opt-in for the three eligible house plans. The separate regional detail system supports 37 profiles. |
+| Catalog and towers | `src/kinds/structure/production/architecture/regions.js`, `src/kinds/structure/production/architecture/building-identity.js` | Utility clearance, damage ownership, supports and region budgets |
+| Mapped geometry | `src/kinds/structure/production/architecture/town-repairs.js`, `src/kinds/structure/production/architecture/parcel-shell.js`, `src/kinds/structure/production/architecture/town-export.js` | Preserve survey anchors, reviewed lots and the full town export. Keep the block approval step before writing files. |
+| Surface review | `src/kinds/structure/production/architecture/skin/finish/district.js`, `src/integration/godot-structures/district.gd` | Texture changes must leave collision and gameplay state intact. |
 
-> Read AGENTS.md. Verify the target branch and base, inspect existing changes, then apply Appendix A once in an isolated worktree. Preserve the original plan and audit as historical inputs. Do not mix the previous experimental town patch into this one. Run the regression sequence in section 3, then the recovery test in section 4. Keep all generated kits and private assets outside Git. Report the first failure with the exact command, source location, seed and retained evidence. Do not weaken validation, approve user assets automatically, skip engine tests, overwrite saves or publish changes. After the prototype passes, implement the remaining work in section 6 in dependency order. Keep the public library lock, original avatar and creature paths, previous structure projects, offline exports and gameplay damage contracts intact. A passing test for a generated example is insufficient evidence for an arbitrary source library. Record unsupported cases honestly.
+**Next visual check.** Inspect the [assembled Queen Street junction](render-review/images/Blender/Town/junction.webp) and [second crossing](render-review/images/Blender/Town/crossing.webp). Tile `16,12` contains the restored transition and a retail strip. The approach still overlaps adjacent paving and paint. Check edge alignment, height, markings and sidewalk continuity in context. Re-run the ten movement checks and inspect the assembled scene from above and at walking height before signing off.
 
-### Safe application on Windows 11
+There are no existing player saves to migrate. Start in a clean test world and follow the fresh-save checks in section 5. Preserve the current runtime save and restore behavior.
 
-The working assumption is a clone with the tested commit available. Commands use PowerShell and `npm.cmd`. Save the Markdown in Downloads under its exact filename or adjust the first path. Run from the repository root. The worktree is detached so it cannot move the feature branch. Use a new location on later runs. A changed base calls for a fresh comparison before porting the hunks.
+### Reproduce the visual checks
+
+Use PowerShell from the repository root with Node from `.node-version`, Godot 4, and Blender on the command path. These commands create a separate run directory. The complete district stage generates several gigabytes. The identity check also works on its own for 33 cases. The five staged tiles raise the total to 38.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$Plan = Join-Path $HOME 'Downloads\MAZAT_Level_Skinning_v2.md'
-$Base = '9cf2166fbfb29f48afa7d03d2e35453977d9cdb1'
 $Repo = (git rev-parse --show-toplevel).Trim()
-if ($LASTEXITCODE -ne 0) { throw 'Open the MAZAT checkout' }
-if ((git rev-parse HEAD).Trim() -ne $Base) { throw 'Compare the current checkout with the tested base before porting' }
-$Run = Join-Path (Split-Path $Repo -Parent) ('mazat-v2-' + [guid]::NewGuid().ToString('N'))
+if ($LASTEXITCODE -ne 0) { throw 'Open the MAZAT checkout first' }
+Set-Location -LiteralPath $Repo
+$Run = Join-Path (Split-Path $Repo -Parent) ('mazat-review-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $Run | Out-Null
-$Tree = Join-Path $Run 'source'
-$Patch = Join-Path $Run 'MAZAT_Level_Skinning_v2.patch'
-$Doc = [IO.File]::ReadAllText($Plan).Replace("`r","")
-$Match = [regex]::Match($Doc,'(?ms)^```diff\n(diff --git .*?^)(?=```$)')
-if (!$Match.Success) { throw 'Cannot find the complete diff in Appendix A' }
-[IO.File]::WriteAllText($Patch,$Match.Groups[1].Value,[Text.UTF8Encoding]::new($false))
-if ((Get-FileHash $Patch -Algorithm SHA256).Hash.ToLowerInvariant() -ne '27515059162f9af396940f6c78db1361a7a1f83875fdb8ac19baff43aba0c6fb') { throw 'Patch checksum mismatch' }
-git worktree add --detach $Tree $Base
-if ($LASTEXITCODE) { throw 'Worktree creation failed' }
-Set-Location -LiteralPath $Tree
-git apply --stat $Patch
-git apply --check $Patch
-if ($LASTEXITCODE) { throw 'Patch does not match this source' }
-git apply $Patch
-if ($LASTEXITCODE) { throw 'Apply failed' }
-git status --short
+function Invoke-MazatCheck {
+    param([string]$Program, [string[]]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Failed $Program $Arguments" }
+}
+Invoke-MazatCheck 'npm.cmd' @('ci')
+Invoke-MazatCheck 'node' @('--test','tools/test-kinds/finish.test.js','tools/test-kinds/district.test.js','tools/test-kinds/building-identity.test.js','tools/test-kinds/v58-tall.test.js','tools/test-kinds/v59-fixtures.test.js')
+Invoke-MazatCheck 'npm.cmd' @('test')
+Invoke-MazatCheck 'npm.cmd' @('run','build')
+$Paint = Join-Path $Run 'paint'
+$Gallery = Join-Path $Run 'gallery'
+Invoke-MazatCheck 'node' @('tools/kinds/skin-fixture.mjs',$Paint,'--paint')
+Invoke-MazatCheck 'godot' @('--headless','--path',$Paint,'--import')
+Invoke-MazatCheck 'godot' @('--headless','--path',$Paint,'--script','verify-skin.gd')
+Invoke-MazatCheck 'godot' @('--headless','--path',$Paint,'--script','verify-finish.gd')
+Invoke-MazatCheck 'node' @('tools/kinds/district-gallery.mjs',$Gallery)
+Invoke-MazatCheck 'godot' @('--headless','--path',$Gallery,'--import')
+Invoke-MazatCheck 'godot' @('--headless','--path',$Gallery,'--script','verify-district.gd')
+Invoke-MazatCheck 'blender' @('--background','--factory-startup','--python-exit-code','1','--python','tools/kinds/blender/render_finish.py','--',$Paint,"$Run/house-renders")
+Invoke-MazatCheck 'blender' @('--background','--factory-startup','--python-exit-code','1','--python','tools/kinds/blender/render_finish.py','--',"$Gallery/models","$Run/world-renders",'main_street.glb','intersection.glb','shop.glb','living_suite.glb','maple.glb','lake.glb')
+Invoke-MazatCheck 'node' @('tools/kinds/audit-visuals.mjs',"$Run/audit.json")
+Invoke-MazatCheck 'node' @('tools/kinds/audit-visuals.mjs',"$Run/original-bends.json",'--original-bends')
+Invoke-MazatCheck 'node' @('tools/kinds/check-town.mjs',"$Run/district-25",'--district')
+Invoke-MazatCheck 'node' @('tools/kinds/check-district.mjs',"$Run/all-strips")
+$Identity = Join-Path $Run 'identity'
+Invoke-MazatCheck 'node' @('tools/kinds/verify-identity.mjs',$Identity)
+Invoke-MazatCheck 'node' @('tools/kinds/stage-repaired-tiles.mjs',$Identity,"$Run/all-strips")
+Invoke-MazatCheck 'godot' @('--headless','--path',$Identity,'--import')
+Invoke-MazatCheck 'godot' @('--headless','--path',$Identity,'--script','verify-identity.gd')
+Copy-Item -LiteralPath 'tools/kinds/verify-walks.gd' -Destination $Identity
+Invoke-MazatCheck 'godot' @('--headless','--fixed-fps','60','--path',$Identity,'--script','verify-walks.gd')
+$Names = @(Get-Content -Raw "$Identity/identity.json" | ConvertFrom-Json)
+$BuildingFiles = @($Names | Where-Object { $_.exterior -gt 0 } | ForEach-Object { $_.id + '.glb' })
+$MapFiles = @($Names | Where-Object { $_.exterior -eq 0 } | ForEach-Object { $_.id + '.glb' })
+Invoke-MazatCheck 'blender' (@('--background','--factory-startup','--python-exit-code','1','--python','tools/kinds/blender/render_finish.py','--',"$Gallery/models","$Run/stock") + $BuildingFiles)
+Invoke-MazatCheck 'blender' (@('--background','--factory-startup','--python-exit-code','1','--python','tools/kinds/blender/render_finish.py','--',"$Identity/visual","$Run/map") + $MapFiles)
 ```
 
-When the standalone patch is already available, run `git apply --check` followed by `git apply` against it in a clean copy instead. The Python equivalent below extracts the same bytes if the Markdown is the only file provided. Save the following executable block as `extract_mazat_patch.py` beside the document. Run `python extract_mazat_patch.py`. It refuses to replace an existing patch.
+Require `MAZAT WALKS VERIFIED 10`, `MAZAT SKINS VERIFIED`, `MAZAT FINISH VERIFIED`, `MAZAT DISTRICT VERIFIED`, `MAZAT DISTRICT ALL TILES VERIFIED` and `MAZAT IDENTITY VERIFIED 38 kits`. Reject any script error. The standalone geometry run emits 33 cases. Staging the five tiles brings that to 38. `--original-bends` is a diagnostic control that disables all ten fixes. Its expected failures are historical. Use the ordinary audit for the current result.
 
-```python
-from pathlib import Path
-from hashlib import sha256
-import re
-here = Path(__file__).resolve().parent
-text = (here / "MAZAT_Level_Skinning_v2.md").read_text(encoding="utf-8-sig")
-block = re.search(r"^```diff\n(diff --git .*?^)(?=```$)", text, re.M | re.S)
-if not block:
-    raise ValueError("Incomplete appendix")
-payload = block.group(1).encode()
-if sha256(payload).hexdigest() != "27515059162f9af396940f6c78db1361a7a1f83875fdb8ac19baff43aba0c6fb":
-    raise ValueError("Checksum mismatch")
-with (here / "MAZAT_Level_Skinning_v2.patch").open("xb") as output:
-    output.write(payload)
-```
+The 25-tile test checks five seeded routes. To exercise the full index with the default spawn, run `node tools/kinds/check-town.mjs "$Run/district-full" --full --district`. This still samples routes. Review individual intersections in the assembled map.
 
-The patch uses conventional Git context and LF endings. If a patch already applied, `git apply --reverse --check` can identify that state. Preserve unrelated work. Keep the review worktree intact until evidence is captured. The earlier town compatibility patch is superseded. Regenerate towns after applying the complete patch. Version-control the implementation on a local branch only when you intend to keep it. Include new files in the review since a plain `git diff` omits untracked files.
+### Revision 2.2 • Six repairs and building geometry
+
+The integrated implementation adds real structural meshes to the regional generator and resolves the remaining six omissions in the Niagara-on-the-Lake map. It does not write to the source bake, change the main branch or reset any player data. The earlier four bend corrections remain enabled. The live catalog, the mapped town and the 37 art profiles serve different purposes.
+
+| Feature and tile X,Z | World anchor X,Y,Z in metres | Geometry installed | Regression check |
+|---|---|---|---|
+| `courtyard_house` · 3,11 | 218.15, 10.7, 736.1 | Eight-vertex bent house. Triangulated foundation, inset wall pairs, framed windows, hinged entry and split saltbox plates. | 51 parts. Match **92.47 m²** and all eight source vertices. |
+| `retail_wing` · 14,10 | 930.4, 9.85, 676.3 | Two-storey shop. Preserve the six-point offset wing, glazed bays, a longitudinal ramp and a clipped loft opening. | 61 parts. Match **25.67 m²**. Keep the second floor. |
+| `retail_strip` · 16,12 | 1084.05, 10.7, 784 | Four-point retail parcel. A 1.03 m entrance, hinged leaf, narrow upper floor and side aisle follow the surveyed direction. | 43 parts. Match **16.97 m²**. The stock capsule ascended to 2.92 m. |
+| `queen` · 16,12 | 1076.979, 10.7, 795.89 | Rebuild Queen Street between the tee and tile edge with five paired cross sections. Each interval carries pavement, curbs, sidewalks and lane markings. | 36 parts. Preserve both ends in reversed traversal order. Both ends span 18.30 m including the sidewalks. The middle contracts to about 9 m. |
+| `court` · 24,15 | 1541.8, 9.7, 969.05 | Fit a gravel turning court with a beveled outer loop and an inset island. Repeat the first station at closure. | 18 convex slabs. Verify a closed walk route and no folded inner corner. |
+| `landing` · 29,18 | 1897.447, 10.651, 1210.05 | Cut back each leg by 1.65 m at the hairpin and interpolate the new landing heights along the source grades. | Five slabs after subdivision. Both endpoints and elevations match the source. |
+
+Areas are rounded to two decimals. The test compares unrounded polygon areas within `1e-6` m². The four prior route repairs cover one footpath at 10,1, the other Main Street segment at 16,12 and two streets at 18,12. The 1.25 m movement limit applies to those four edits. It does not describe the new junction, loop or landing.
+
+**Where to inspect.** See [Town streets and repairs](render-review/README.md). In the generated project inspect `models/t_16_12/tile.json` and `models/t_16_12/regions.json`. The isolated details use local origins. Do not add them again to a tile that already contains them.
+
+**Direct movement verification.** After mounting each isolated repair in Godot, the original town walker with a 0.30 m radius and 1.70 m height exited the three hinged entrances, climbed each of the two shop ramps to a measured 2.92 m, traversed both sidewalks and the carriageway on Queen Street, followed the closed gravel circuit and crossed the graded landing. All ten routes passed. Each test starts the walker at its own first waypoint. This proves the sampled routes in isolation. It does not test every approach, a vehicle turn, an NPC route chosen at random or a seamless walk across all tiles.
+
+**Shape ownership.** Use `buildRegionalKit` or `splitPlacements` in `src/kinds/structure/production/architecture/regions.js` for complete buildings. `buildingPlan` and `buildArchitectureKit` remain the limited shell and individual-section APIs. The regional path invokes `addBuildingIdentity` after utilities are placed. Short buildings add a linked `identity` region. Tall buildings keep exterior groups with their host floor when possible. Full floors spill whole groups into `identity_0` or `identity_1` before the lift. The stock hotel and hospital each need one overflow region. Never assume the number of regions is always storeys plus one. The original constraints remain 96 modules per section, 20,000 near triangles per region and 24 live regions per assembly. The town packer also keeps its own stricter 19,000-triangle target.
+
+| Catalog type | Permanent structural geometry on the regional path | What to check in play |
+|---|---|---|
+| `house` | Deep veranda, framed gable, two chimney pots | Stoop and door swing |
+| `mansion` | Rounded projecting glazed bays, cornices, urns, double-column entrance and pediment | Bay supports and post spacing |
+| `apartment` | Staggered projecting decks with end guards, rails and glass, paired mail banks | Guard collision and slab support. Existing glazing remains closed. |
+| `tower` | Paired shafts with inset strips, raked lobby supports, three stepped setbacks and antenna | Upper silhouette and lift landings |
+| `castle` | Two cylindrical turrets, projecting belts, drum roofs, spires and crenellated gate | Entry span and turret damage |
+| `shop` | Nine sloped awning strips with separate valances, two projecting display cases and frames | Canopy height, door and glass |
+| `mall` | Branching arcade supports, clerestory, roof lightwell and sloped skylight | Column clearance and atrium roof |
+| `hospital` | Deep arrival shelter with pulse emblem, roof plant and twin fans | Approach width and service access |
+| `school` | Clock pediment over a brick portico and grouped study bays | Sight lines and clock mount |
+| `factory` | Ribbed risers, supply feeds, sawtooth monitors and paired banded stacks | Stack supports and overhead clearance |
+| `warehouse` | Two raised loading pads, segmented shutter fronts and dock bollards | Main entrance and loading edge. Shutters are fixed. |
+| `hotel` | Projecting drop-off canopy, marquee lamps, fluted vertical blades and pinnacles | Arrival clearance and high-rise spill links |
+| `temple` | Upturned portal, nested overhanging tiers, lantern and finial | Eave connections and doorway |
+| `outpost` | Asymmetric braced watchbox with glazing, overhang and radio mast | Brace clearance. The lookout is exterior geometry. |
+| `bunker` | Concrete blast hood, inclined buttresses and recessed vent bands | Approach between the outer supports |
+| `station` | Seven pairs of steel canopy ribs, platform beam and suspended clock | Platform headroom and arm contacts |
+| `village_hall` | Framed civic portico, clock belfry, suspended bell and conical cupola | Bell supports and roof access |
+| `city_block` | Four purpose-specific lots with individually capped corner structures and closed gable ends | Four entrances, clear generator bays and both internal streets |
+
+**High-rise variants.** `apartment-10`, `hotel-12`, `hospital-15` and `tower-20` use 11, 14, 17 and 21 regions respectively. The catalog has 18 building types plus these four height presets. Styles and sizes are variants of those types. The same 12 × 10 m, two-floor, flat-roof test must yield 17 different exterior plans for the single-lot types with all identifiers and colors removed. The block has four lots and a 14 m minimum dimension. A second test rasterizes the actual near-LOD triangles of all 22 exports at 192 × 192 in one common oblique view, normalizes each axis independently, and requires 22 different binary masks. The masks test differences, not visual quality, camera readability or architectural approval.
+
+**Mapped buildings.** `town.js` passes the baked use to `outline-building.js` on unreviewed lots. The five uses differ on a common ring. Seed 1 contains 948 houses, 100 shops, four churches, eight sheds and six buildings tagged `other`. Houses get gabled heads, shops get broad projecting brows, churches carry a ridge-supported belfry and steeple, sheds have short sloped hoods, and other buildings have a stepped stone head. Window widths, sill heights and outward lintel projections distinguish the uses even when a shell is full. 33 of the 1,066 mapped buildings use the integrated lintel without a separate extra component at the section limit. The three narrow lots use the parcel planner. Approved lot bindings and the painted controls retain their existing route. Repeated buildings of a given type can share a design.
+
+### Building geometry and map files
+
+All paths below are rooted at `DocDamage/mazat`. The branch contains the complete implementation.
+
+| Exact path | Responsibility |
+|---|---|
+| `src/kinds/structure/production/architecture/building-identity.js` | Build the 18 structural designs, gable closures, roof details, material continuity and support links. |
+| `src/kinds/structure/production/architecture/catalog.js` | Select clear-window spans without moving door and lift portals. |
+| `src/kinds/structure/production/architecture/building.js` | Apply type-specific openings to the short shell. |
+| `src/kinds/structure/production/architecture/tall-building.js` | Size upper and east glazing by type. |
+| `src/kinds/structure/production/architecture/regions.js` | Integrate stock and composed buildings after utility placement. |
+| `src/kinds/structure/production/architecture/outline-building.js` | Dispatch the three parcels and generate use-specific mapped forms. |
+| `src/kinds/structure/production/architecture/parcel-shell.js` | Clip the exact polygon into load-bearing prisms, hinge, loft, ramp and roof. |
+| `src/kinds/structure/production/architecture/town-repairs.js` | Identify the six cases and generate the new cross sections and graded path. |
+| `src/kinds/structure/production/architecture/roads.js` | Reuse existing road layers and slab validation for the junction and loop. |
+| `src/kinds/structure/production/architecture/town.js` | Classify lots, record diagnostics and reject loss of a repaired feature in packing. |
+| `src/kinds/structure/production/architecture/town-export.js` | Trace walk lines on fitted surfaces while retaining intersection crosswalks. |
+| `src/kinds/structure/production/architecture/skin/finish/district.js` | Keep structural entrance canopies out of the foliage material rule. |
+| `tools/kinds/audit-visuals.mjs` | Count uses, repairs, remaining failures and capacity exclusions. Fail an incomplete normal run. |
+| `tools/kinds/verify-identity.mjs` | Export real kits, validate eleven map GLBs and rasterize silhouettes. |
+| `tools/kinds/stage-repaired-tiles.mjs` | Bring the five full map tiles from the checked strips into the native test project. |
+| `tools/kinds/verify-identity.gd` | Mount each regional assembly and compare every region and piece count in Godot. |
+| `tools/kinds/verify-walks.gd` | Drive the shipped town walker through ten physical checks in the six isolated repair kits. |
+| `tools/test-kinds/building-identity.test.js` | Test comparable shells, the five mapped uses, roofless buildings and all 17 single-lot 20-storey plans. |
+| `tools/test-kinds/district.test.js` | Reproduce the ten original exclusions. Assert four bend changes, three route changes and three parcels, with original endpoints, areas and doors. |
+| `tools/test-kinds/v58-tall.test.js` | Check explicit overflow counts, support references, rotation and lift alignment. |
+| `tools/test-kinds/v59-fixtures.test.js` | Keep utility collision checks active and require service-free exterior spill regions. |
+
+**Limits and next review.** These are structural assemblies. The building-specific features do not add an accessible room behind every bay, movable clocks, drivable vehicle logic or automated loading doors. Before signing off the block, repeat the isolated movement checks with full avatars among neighbouring lots, inspect the narrowed road for vehicle clearance, and break representative supports in both runtimes. Check for overlap, floating detail, stuck characters, profile-specific gaps and seams at distance. The 37 style profiles still require visual review. No new commercial library, asset download or existing-save migration is required.
+
+### Use the right export
+
+1. **Playable house details**. In Structures, load the reviewed GLB, select the profile, then choose **Toggle painted finish and reset approval**. Inspect the revised openings, set the rights fields and enable both `approved` and `replaceOpenings`. The direct JSON setting is `"artPass": "painted-v1"` inside the review. Remove the property to return to the baseline. Preview, then export the reviewed building ZIP. Open both `preview.glb` and `finish.glb` at the same origin for an art review.
+2. **Regional surface patterns**. In Architectural construction library, choose **World surface finish → Regional surface patterns**. This option is independent of the reviewed house control. The regular architecture and assembled previews use it. GLB export bakes a static world-space material review. ZIP export retains the simulator, `district.json` and PNGs. Select **Original** to compare. For one object that needs the native regional loader, add the object as a placement and export the assembled kit with `regions.json`. The separate town export opts in with `--district`.
+
+### Production work for the six references
+
+The four exterior concepts appear in [the review](render-review/README.md). The last two targets describe the interior and damage studies from the separate visual kit. Keep source art out of runtime textures. Check materials and detail while moving the camera.
+
+| Reference | Implemented starting point | Remaining work and acceptance |
+|---|---|---|
+| `01_New_England_Colonial.png` | Ivory courses, individual blue roof faces, chimney pots, red door, pale casings, shutters, divided windows and lantern. 79 structural pieces, 68 detail meshes. 7,388 + 6,804 = **14,192** near triangles. | Use fine shadow seams along actual board edges. Finish the paneled right-hand door with a moulded entablature and paired pilasters, recessed 6-over-6 glass, shutter hinges, louver depth, corner boards, a continuous stone plinth and a properly seated granite stoop. Add white fencing, maple and hydrangeas. Inspect from the street and inside the open door. |
+| `02_Pacific_Northwest_Craftsman.png` | Cedar tint, green roof, deeper wood trim, enlarged openings, grouped lights, paired porch posts, braces, exposed rafter rhythm and a teal door. 96 pieces, 59 details. 6,760 + 6,544 = **13,304**. | Build the projecting cross gable, thick tapered posts on uneven river-stone bases, layered verge boards, exposed beam ends, stained upper lights and porch furniture. Keep the central walk clear. The fixture already consumes the complete 96-piece section. Move structural additions into a supported second section before adding a single extra structural piece. |
+| `03_Medieval_European.png` | Orange courses, cream plaster, dark timber braces, leaded panes, oak boards, studs and ring. 85 pieces, 50 details. 1,964 + 9,090 = **11,054**. | Give the upper floor its own projecting sill and visible joist ends. Rebuild the actual opening and the leaf together for the arched stone surround. Vary the rolled tile edge and plaster relief. Add iron scrollwork, planters, climbing flowers, barrels and a cobbled approach. Keep the doorway navigable. |
+| `04_Lakeside_Street.png` | `main_street` supplies the red walk, raised curb, edge paint and yellow centerlines. The kit supplies a lamp, tree and walkable road fixture. | Compose an ivory Colonial at left followed by individually spaced blue, yellow and red buildings. Build curb returns, ramps and drains. Add white pickets, hanging baskets, bicycle, benches and NPC paths. Frame the water between the houses and canopy. Build a pier, boats, treed hills and layered clouds. Match the vanishing point and dappled shade. Inspect from an eye-level walking camera. |
+| `05_Craftsman_Interior.png` | Traversable stairs and visual treads, floor strips, working door, existing furnished-room modules. | Compose the camera facing the entry. Put a newel, handrail and balusters on the left, a stone fireplace and glazed built-ins on the right. Build hearth, flue, amber glass, sofa, rug, table, pottery, books, lamps and painted textile patterns. Window light must correspond to exterior glazing. Walk around furniture and inspect the ceiling from both floors. |
+| `06_Medieval_Damage.png` | Owner-linked details hide when the piece changes state, deforms, dies or goes out of range. The town regression exercises real structural damage. | Reuse the exact building, lens and lighting from 03. Hit a lower-right exterior bay, keep the entry intact, expose timber fracture, laths and the furnished room. Propagate support loss to a bounded roof patch. Generate matching tile rubble, wall cores, dust and ember-free debris. Save after settlement, unload, restore and compare the silhouette. A disappearing detail alone does not recreate this image. |
+
+Use a fixed artist camera for every before-and-after, plus opposite three-quarter, side, rear, top, night and eye-height shots. The supplied neutral studio renders are diagnostic. For a proposed initial art capture use a 36 mm sensor, 42 mm exterior lens at 1.65 m eye height, 30 mm for the street and 25 mm for the room. Move the camera to register the roof corners, horizon and threshold before tuning the lens. Save the resulting transform. Render 01–03 and 06 at 1254 × 1254, 04–05 at 1672 × 941. These starting lenses are estimates. The concepts contain no camera calibration.
+
+### Visual development after the structural pass
+
+Compare the [catalog and entrances](render-review/README.md) with the three separate painted studies. Several structures still have similar windows, proportions and materials even when their silhouette tests pass.
+
+A detailed next pass should cut real openings before introducing operable loading doors, balconies, occupied turrets and watch rooms. Check clearance for a moving capsule and utility fixtures in both intact and damaged states. Verify every new attachment releases with its support. Keep the 18 designs recognizable in silhouette with pigments turned off. Reject a change that replaces a permanent shape with a color, a decal or a detached Blender prop.
+
+### Streets and environmental production
+
+| Layer | Existing code under `src/kinds/structure/production/architecture/` | Implementation and test |
+|---|---|---|
+| Drawn street and Main Street | `road-catalog.js`, `roads.js`, `studio.js` | Keep mitred, graded slabs, explicit curbs, walk sides and paint. A standard street has 3.2 m half-width. Main Street has 5.8 m half-width, 0.15 m curbs and 3.2 m walks where present. At the repaired Queen Street tee the transition narrows between two full-width ends. Use granite seams and herringbone at consistent metre scale. Add drain grates, gutter shadow, patched aggregate, joints and restrained edge wear. Walk the transition between road and sidewalk and compare adjacent tiles. |
+| Country road, gravel, footpath and boardwalk | `roads.js`, `landscape.js` | Distinguish gravel shoulders, stone scatter, grass encroachment and wood plank ends with wet pilings. Keep boardwalks level. Verify slopes, friction, rail collision and placement over water. |
+| Crossroads and T junctions | `roads.js`, `town.js` | Test three approach classes, both junction types and marked/unmarked variants. Narrow roads use zebra bars. Main Street currently uses a pair of transverse stripes. Keep the closed arm clear on T junctions. Cut ramps into corner curbs before adding tactile paving and drainage. Match actual walk planes and signal paths. |
+| All 21 street components | `extra-infra-streets.js`, `extra-infra.js`, `mechanisms.js` | Sidewalks, corners, curbs, cuts and crossings need matching seams. Single and double lamps, hydrant, traffic and pedestrian signals need shaped shades, collars, caps, lenses and service logic. Give barriers, barricades and bollards distinct reflective paint and valid moving bounds. Complete bench, shelter, bin, mailbox, rack, meter, newsstand and tree guard at human scale. Keep trees and signs outside the clear path. |
+| Planting and terrain | `plant-catalog.js`, `plants.js`, `landscape-catalog.js`, `landscape.js` | All 13 plant types were exercised in spring, summer and autumn. Build branch tiers, species-specific leaf clusters, trunk flare, flower groupings and seasonal masks. Ground the roots on the carved surface. Use low-frequency soil variation, path-edge blending and contact shadows. Preserve the heightfield. Check all seven terrain types at 16, 32, 48 and 64 m and all seven surface choices. |
+| Shoreline and water | `landscape.js`, `town-export.js` | Lake has four shore options. River, canal and beach have separate edge rules. Add a depth ramp, moving normal layers, a grazing reflection, wet edge and sparse foam. Keep swimming height, carved banks, boat clearance and tile borders stable. The delivered ripples are a static texture. |
+| Interiors, services and motion | `extra-living.js`, `extra-living-furniture.js`, `extra-living-appliances.js`, `extra-living-services.js`, `extra-motion.js`, `utility-layout.js`, `passenger-transport.js` | Finish upholstery seams, glass reflections, ceramics, cabinet recesses, warm emissive shades, switches, pipe collars, working service indicators and unbroken hinge clearance. Keep physical service connectivity separate from emissive colors. Test electricity loss, leaks, fire, moving doors, shutters, elevators and return after unload. |
+| Shell, industrial, infrastructure and underground | `extra-shell.js`, `extra-infra-industrial.js`, `extra-infra-underground.js`, `plan.js`, `mesh.js` | Match sill and trim dimensions at corners. Build concrete seams, oxidized fasteners, exposed aggregate, conduit hangers, truss members, tunnel drainage, emergency lighting and directional signage. Give wreckage the correct exposed interior material. Validate roof, junction, reinforcement, bridge, tunnel and service collision before adding clutter. |
+| Dedicated wall catalog | `src/kinds/structure/production/wall-catalog.js` and `src/kinds/structure/production/wall-kit.js` | 216 variants were built and assigned recipes in the audit using `wallPlan`. The separate wall editor still needs its own opt-in control and export hook. Its door and window holes must stay open. Preserve material identity across fracture surfaces. |
+
+### Art and engine implementation rules
+
+**Owner mapping.** The reviewed compiler takes a static GLB through footprint and rights review, then constructs new structural geometry. Imported UVs, internal walls, precise openings and arbitrary sculpted shapes do not transfer automatically. Keep original artist meshes separately. The detailed pass currently accepts two-floor rectangular gables for `colonial`, `craftsman` and `medieval_european` only. The allowed front faces positive local V, width is 7–9 m and depth is 6.5 m through the width. Place each detailed house in a region that keeps the hinge and the whole approved structure together. Invalid shapes and oversize sections fail explicitly. All 37 baseline profiles remain available.
+
+**Construction order.** Wire the playable shell first. Put structural forms in `building.js`, `tall-building.js` or `outline-building.js`. Map leaf trim to the leaf, fixed pediment to the lintel, glass to its own frame, tiles to each roof plane and wall art to one wall segment. Each render-only detail is stored in the owner's rest space. Preserve `current.glb`, the support profile and all state files. Never parent a structural replacement to scene root merely to make a silhouette match. Predetermine how the surface looks on both sides before fracture.
+
+**Materials.** The included 512² neutral brush atlas has four padded regions for wood, roofing, masonry and plaster. The district uses thirteen deterministic 256² patterns with a 2 m world-space repeat. Both are inexpensive base color passes. For hero production, unwrap UV0 along grain and courses. Use a separate non-overlapping UV1 where light baking requires it. Target 512 px/m at entry surfaces, 256 px/m on near buildings and 128 px/m on background forms. Keep at least 16 px dilation at 2048 and check two lower mips. Build continuous corners and avoid mirrored signs. Store base color and emissive in sRGB, tangent-space normals and ORM in linear data with occlusion R, roughness G and metalness B. Author edge wear from exposure, waterline, contact and construction joints. Do not bake sunlight or cast shadows into the albedo. Check normal handedness per engine.
+
+**Proposed production files.** Use `art/architecture/colonial/entry.blend`, `art/architecture/craftsman/porch.blend`, `art/architecture/medieval_european/entry.blend` and `art/architecture/district/lakeside.blend` for authored scenes. Assign material exports to `art/architecture/materials/cedar/basecolor.png`, `art/architecture/materials/cedar/normal.png` and `art/architecture/materials/cedar/orm.png` first. Add reviewed sets in sibling directories named `clapboard`, `slate`, `terracotta`, `lime_plaster`, `river_stone`, `oak`, `iron`, `pavers` and `granite`. Use identical filenames. These are future production destinations. Keep source art outside the public build until reviewed. Preserve creator, source URL or internal provenance, license, allowed use, modifications, scale, units and file digest with each set. No external texture pack is assumed.
+
+**Lighting.** Start with a warm oblique sun, a broad cool sky fill and one stable shadow direction. The supplied Blender review uses a sun energy of 3.7, angular size 0.065 radians and sky color (0.55, 0.68, 0.95). Match exposure on a neutral gray and an ivory wall before grading. Use contact shading under sills, capstones and planters. Keep glass readable from inside. Place practical lights at the actual lamps and hearth. Separate baked indirect lighting from moving doors and destructible walls. Recalculate affected probes or use dynamic local lighting when the wall opens. Limit foliage wind by vertex weights so roots and heavy branches stay attached.
+
+**Runtime and cost.** The browser hook keeps the canonical hit-test mesh. Godot reads the generated GLB and validates the revision, digest, owners and size. Decorative detail uses a distance switch with 1 m hysteresis around 18, 15, 12 and 9 m by quality tier. The current switch is discrete. Smooth it with a dithered transition only after measuring ghosting and fill cost. The combined near budget is 20,000 triangles per section. The finish file limit is 4 MiB per section. Structural modules retain their separate 1,200 triangle limit. The compiler does not count a decorative child as a new physical module. The original town planner estimates the structural load first. Recheck the final total with details before accepting a lot. The stock districts use per-mesh projection at near distance. Add matching baked proxies at the next two LODs to prevent changes in pattern scale. Use rest-space projection or explicit UVs on every moving part to avoid swimming wood grain. Test after fresh restore and material replacement.
+
+**Acceptance.** At 1920 × 1080 on the RTX 3060 measure 60 seconds each of a street walk, interior route, high-rise lobby, rapid crossing of tile boundaries and wall collapse. Record warmup, p50/p95/p99 frame time, draw calls, GPU time, worker queues, RAM, VRAM and stalls. Use 16.67 ms as the 60 fps target. Repeat on Iris Xe at 1920 × 1200 and 1280 × 800. Report actual quality settings and numbers. The initial Chromium near shots submitted 267, 257 and 160 draw calls for the house controls. Reduce submissions with compatible shared materials and culling. A single merged mesh must never survive removal of a structural owner. No hardware frame-rate claim follows from a headless test.
+
+**Visual release review.** Compare locked shots at fit width and 100%. Check black silhouette, opening layout, roof and trim depth, grounded contact, material scale, warm/cool balance, interior readability, character clearance, distant transition and the same camera after damage. Fail any floating surface, blocked entrance, missing texture, unsupported overhang, sealed window, orphaned rubble or unreviewed lot substitution. A person familiar with the six targets must sign off the images. Do not use a universal pixel-similarity threshold to approve a concept interpretation.
+
+### Surface, street and audit files
+
+All paths are relative to the repository root. The following operations describe the original visual upgrade. Retain the newer regional features in the current files.
+
+| Exact file path | Change |
+|---|---|
+| `site/prepare.mjs` | Include the new Godot runtime scripts and shaders in the packaged editor. |
+| `src/integration/godot-structures/district.gd` | Check known pattern names, owner IDs and kit revision. Load shared PNGs for this assembly. |
+| `src/integration/godot-structures/district.gdshader` | Project the 2 m surface patterns across the dominant plane. |
+| `src/integration/godot-structures/painted_finish.gd` | Read the detail layer, validate ownership and switch visibility on damage and LOD. |
+| `src/integration/godot-structures/painted_finish.gdshader` | Apply the padded texture and vertex color in three diffuse bands. |
+| `src/integration/godot-structures/regional_building.gd` | Mount optional layers at the correct regional folder. |
+| `src/kinds/structure/production/architecture/outline-building.js` | Enforce the detailed footprint and keep the Craftsman entrance clear between posts. |
+| `src/kinds/structure/production/architecture/region-runtime.js` | Bind optional Three.js layers during the regional preview. |
+| `src/kinds/structure/production/architecture/regions.js` | Generate house detail files before packaging each region. |
+| `src/kinds/structure/production/architecture/skin/finish/atlas.js` | Make the deterministic 512² brush atlas and padded UV rectangles. |
+| `src/kinds/structure/production/architecture/skin/finish/build.js` | Enforce owner, byte and combined triangle budgets and write the detail manifest. |
+| `src/kinds/structure/production/architecture/skin/finish/details.js` | Generate profile-specific roof courses, frames, doors, treads, porch and trim. |
+| `src/kinds/structure/production/architecture/skin/finish/district-preview.js` | Project tiled district pigments in Three.js without mutating the canonical mesh. |
+| `src/kinds/structure/production/architecture/skin/finish/district.js` | Classify rows, generate 13 pigments and package section maps and shared textures. |
+| `src/kinds/structure/production/architecture/skin/finish/preview.js` | Attach detail meshes, disable their hit tests, handle visibility and dispose resources. |
+| `src/kinds/structure/production/architecture/skin/finish/review.js` | Bake measured mesh positions, vertex colors and planar UVs into static reviews. |
+| `src/kinds/structure/production/architecture/skin/finish/surface.js` | Build indexed owner-local surfaces and textured glTF buffers. |
+| `src/kinds/structure/production/architecture/skin/generator.js` | Carry the selected art pass from review through compilation and report near cost. |
+| `src/kinds/structure/production/architecture/skin/lots.js` | Take an explicitly requested finish on an approved lot. |
+| `src/kinds/structure/production/architecture/skin/panel.js` | Toggle the detailed finish and clear stale approval. |
+| `src/kinds/structure/production/architecture/studio.js` | Offer the world material selector in the architecture editor. |
+| `src/kinds/structure/production/architecture/town-export.js` | Package optional per-tile district textures with live regions. |
+| `src/kinds/structure/production/architecture/town.js` | Record earlier path exclusions, recover qualifying bends and preserve parcel limits. |
+| `src/kinds/structure/studio.js` | Keep the playable ZIP intact and export district reviews through a separate GLB path. |
+| `tools/kinds/audit-visuals.mjs` | Build the catalog and town matrix, recording errors and per-piece maps. |
+| `tools/kinds/blender/build_facades.py` | Author the 22 separate, owner-tagged facade studies from gallery inputs. |
+| `tools/kinds/blender/render_finish.py` | Render neutral Blender comparisons from original meshes and detail layers. |
+| `tools/kinds/check-district.mjs` | Export four nonoverlapping town areas and verify every state and surface assignment. |
+| `tools/kinds/check-town.mjs` | Forward the district switch to the existing native town regression. |
+| `tools/kinds/district-gallery.mjs` | Build, validate and save 310 static review GLBs and an assembled live street fixture. |
+| `tools/kinds/export-town.mjs` | Add the opt-in district export flag. |
+| `tools/kinds/skin-fixture.mjs` | Generate the painted three-profile Godot test project on request. |
+| `tools/kinds/verify-district.gd` | Verify that named asphalt, paver, granite and leaf materials load in Godot. |
+| `tools/kinds/verify-finish.gd` | Test the real entrance path, door parenting, range and health visibility. |
+| `tools/test-kinds/district.test.js` | Check unchanged state bytes, material ownership and the four bounded route repairs. |
+| `tools/test-kinds/finish.test.js` | Check deterministic output, post clearance, unsupported reviews and appearance switching. |
 
 ## 2. Findings that change the original design
 
@@ -80,7 +259,7 @@ The patch uses conventional Git context and LF endings. If a patch already appli
 | The standalone loader treats a 279,352-byte, 4,916-triangle house as one `custom_solid` and rejects it at 1,200 triangles. The paired manifest path loads the original 93 pieces. | Use the new static scene reader first. Reconstruct a reviewed outline, then validate every live section with `loadAuthoredRoom`. Retain standalone import for simple closed solids. | Represent arbitrary retained artwork in a separate visual layer before supporting preservation mode. |
 | The house’s foundation and stoop both contact ground. A single-loop assumption failed on this sample. | Prefer a single base ring. A dominant primitive covering at least 90% of base triangle area can suggest a ring with a review warning. The excluded surface supplies a possible front edge. | Do not treat the inferred front, floors or gaps as authoritative. Trace ambiguous outlines. |
 | Reversing two placement rows moves `p0_slab` to the other physical slab. | Canonical traversal of explicit UIDs and parent UIDs before compilation. Each output includes logical to region and runtime mappings. Existing v1 index addressing remains valid inside the compiled revision. | Structural edits can change piece semantics and section boundaries. Require authored remapping for transfers. |
-| A Modern save restored to the same kit. Colonial rejected it despite all 93 direct-kit IDs matching. | Keep visual-only toon presentation outside structural hashes. Validate save topology before dropping loaded tiles. Retain rejected snapshots and refuse incompatible revisions. | There is no lossless general cross-topology damage migration. See section 5. |
+| A newly created Modern test save restored to the same kit. Colonial rejected it despite all 93 direct-kit IDs matching. | Keep visual-only toon presentation outside structural hashes. Validate save topology before dropping loaded tiles. Retain rejected snapshots and refuse incompatible revisions. | There is no lossless general cross-topology damage migration. See section 5. |
 | Merged GLB export ignored per-slot overrides. | Apply `row.colors` after tint in `regions.js`. Compare preview and direct-kit material factors. | Inspect the actual viewport, LOD transitions and shadows for final art signoff. |
 | A complete unmodified export wrote 858 tiles, 108,602 files and about 1,805 MB, then failed native startup. | Correct NPC type inference, export intact/damaged/fractured records, use nearest segment distance and test walk candidates against actual ground and collisions. | Measure the extra cost of full fallback states before shipping a whole city. |
 | On the previous patch, one of five runs failed NPC displacement. Two starting positions reproduced low movement under multiple seeds. | Place walkers farther inside suitable segments, raycast the floor, test the walker's body from ground height, retain a deterministic regression seed and print failure diagnostics. | Local placement is distinct from long-distance routing and crowd avoidance. |
@@ -88,7 +267,9 @@ The patch uses conventional Git context and LF endings. If a patch already appli
 | The revised audit omitted a dedicated recoverable batch stage. | Hash inputs, corrections, dependencies and compiler source. Build into unique staging folders, verify GLBs, publish by rename, check file hashes on replay, and log per-job outcomes. | Validate interrupted runs on a representative art library. Use one writer per output root. |
 | Checked-in catalog and package claims diverged. | The actual starter index lists `starter_kit`. README and advanced documentation now distinguish generated inventory. Desktop packaging includes the five town scripts and checks them. | The source CLI still requires a checkout with development dependencies. |
 
-### Tested scope
+### Historical baseline for Patch A only
+
+The following tests and triangle counts belong to the original unpainted controls. For the combined implementation use the new measurements in section 1. The painted Craftsman has a different structure.
 
 Measurements below come from a separate working copy of the pinned commit. No changes were published or pushed. The native tests used Linux, Node 24.24.0, Godot 4.8 stable and Blender 4.3.2. PowerShell instructions target Windows and were reviewed statically. Repeat release checks on the repository's pinned Node version and target Windows installation.
 
@@ -116,7 +297,9 @@ Measurements below come from a separate working copy of the pinned commit. No ch
 
 The strongest evidence is that a single 8 × 7 m footprint becomes three different live assemblies with working doors and access to the upper level. These are replacements on a reviewed footprint. A project requiring exact preservation of source windows, wall outlines, textures and every interior must keep those assets outside bulk reconstruction until the preservation checks below pass.
 
-## 3. Repeatable verification sequence
+## 3. Baseline and interaction verification
+
+If section 1 already installed dependencies and ran the full suite on the same checkout, resume the PowerShell block at `$Lab` with `Invoke-MazatCheck` still defined.
 
 Use the Node version pinned in `.node-version`, currently 24.11.1. The patch adds no npm dependency. Three.js and Zod are present in the lockfile. `gltf-validator` is a development dependency, so install with `npm ci`. Git, Git worktree support and a writable private output directory are required. Blender and Godot are optional for pure Node work and required for their respective native gates. The commands below assume `godot` and `blender` on PATH. Preserve the existing engine if its version differs and record the result before changing it. The automated tests here used Godot 4.8 stable and Blender 4.3.2.
 
@@ -288,13 +471,15 @@ A logical key such as `house_93/base/fnd0` is bound to `main`, `p0_fnd0` and `ma
 | Damage | Keep intact, damaged and fractured assets. Confirm every manifest record resolves. A coarse LOD remains a render proxy. Do not substitute it for authoritative collision, support, cut geometry or health. |
 | Optional retained art | Until a visual binding and its break behavior are implemented, keep the art in its original file. For later overlays store source node and face ranges, material and UV hashes, local transform, parent logical piece, LOD, plus a hide, swap or detach rule. Verify each rule against the parent’s health, support removal, unload and restore. |
 
-### Save and rollback policy
+### Fresh-save contract
 
-1. Save to a fresh location with the original kit, town, seed and revision still available. Do not discard a busy collapse or partly completed operation. Retry after the assembly settles.
-2. For changed presentation only, use `skin/toon.js` in the browser preview or `src/integration/godot-structures/apply_structure_toon.gd` on loaded compatible meshes. Leave structural data unchanged. Reapply presentation to new geometry as tiles and pieces are replaced. A color edit baked into an asset can still change its revision.
-3. For structural changes, compare the town, seed, tile list, assembly key and topology before unloading. The Godot runtime performs additional per-region validation during restore. It retains a rejected tile snapshot and marks a failed tile unavailable for walking. A deep rejection after initial validation is not a transaction across all tiles. Reopen the original package and restore its backup if this occurs.
-4. Persist door-only and service-only activity. Refresh an existing snapshot even after the last door returns to its initial pose. Test leaving and returning with a door open, closing it, then saving and loading once more. Test damaged walls separately. Keep the old file until the new one can reopen.
-5. For future migrations require an explicit bijection of old and new pieces with equivalent geometry, maximum health, material, support parents, pivot, travel, utility endpoints and collision semantics. Validate in a separate instance, compare post-load health, locks, doors, utilities and debris, then publish a new save. Reject ambiguous splits, merges and deleted active pieces. The included implementation refuses incompatible snapshots. It has no general damage translator.
+No existing user saves need conversion. Use an empty folder, a new world and the first supported schema. Preserve original source assets and reviewed state mappings.
+
+1. Generate the initial building, lot, revision and stable piece identities before saving. The current structural snapshot and its support references must agree.
+2. Exercise every state that must survive a fresh save. Open a door, change a service, hit a wall, let fragments settle and save. Keep busy assemblies alive until saving is safe.
+3. Unload the tile and restore into a new instance. Compare door angle, health, destroyed pieces and utility state. Close the door and repeat so a stale open state cannot return.
+4. Switching only the presentation must preserve the structural revision. A real topology change such as the Craftsman post layout creates a new baseline. Reject a deliberately mismatched test snapshot with no partial writes.
+5. On a failed build, retain the previous known-good kit and the diagnostics. Use a clean output folder for structural experiments. Never bulk-delete a user's working folder or remove save/load tests.
 
 ### Author a door in Blender
 
@@ -336,7 +521,7 @@ The version 2 schema uses `MANUAL`, `PROXIMITY`, `RAYCAST`, `BOX` and `ORIENTED_
 
 Use the leftmost number to find the corresponding batch in the original plan. Read the rows from top to bottom for dependencies. Each row distinguishes the running code from the work required to close the original scope. A compiled preset, a validator and a host integration are separate accomplishments. Keep one branch of work per independently testable change.
 
-The following path keys refer to real repository directories. Section 8 lists every file in the patch in full.
+The following path keys refer to real repository directories. Section 8 lists the original baseline. Section 1 covers the surface and geometry changes.
 
 | Key | Repository path |
 |---|---|
@@ -455,7 +640,7 @@ Start with `colonial`, `craftsman` and `medieval_european`. Compare them in the 
 
 The optional companion `MAZAT_Three_Profiles.blend` is the staged control scene. Select **MAZAT Review** and use camera view on frames 1, 2 and 3. To edit and publish bindings, regenerate the matching local fixture and save the review file next to its `prototype` directory. Keep the original source elsewhere.
 
-## 8. Exact patch inventory
+## 8. Patch A inventory
 
 The following paths are relative to the root of DocDamage/mazat. New files are fully present in Appendix A. Edited files use context from the pinned base. The patch changes no public library data, avatar export code, package manifest, lockfile, legacy input plan, remote repository or prior personal project.
 
@@ -501,9 +686,9 @@ The following paths are relative to the root of DocDamage/mazat. New files are f
 | `tools/test-kinds/skin-actions.test.js` | Add | Verify all five trigger forms, actions, references and invalid cases. |
 | `tools/test-kinds/skin.test.js` | Add | Exercise the loader boundary, reconstruction, regional presets, UIDs, dispatch, lots, cache and actual CLI. |
 
-## Appendix A. Complete implementation patch
+## Appendix A. Historical prototype on `9cf2166`
 
-Extract this one block using section 1. Preserve leading spaces, tabs and the last newline. The optional standalone patch has the same SHA-256. Applying both copies would duplicate the changes. All hunks are executable source or documentation against the pinned base.
+The original text below remains available for reproduction against the audited commit only. The current branch already includes and extends this code.
 
 ```diff
 diff --git a/README.md b/README.md

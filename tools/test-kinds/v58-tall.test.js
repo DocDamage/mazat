@@ -108,7 +108,15 @@ test('V58 rotated stock towers retain every landing and support edge after compo
  for(const s of tallSelections()){
   const n=s.storeys,depth=BUILDINGS[s.type][1];
   const sections=splitPlacements([{...s,options:s.building,position:[2,1,3],rotation:90}]);
-  assert.equal(sections.length,n+1);
+  // Tightly furnished floors put whole exterior groups in a linked region.
+  const spill=sections.filter(r=>r.id.startsWith('p0_identity_'));
+  assert.equal(spill.length,['hospital','hotel'].includes(s.type)?1:0);
+  assert.equal(sections.length,n+1+spill.length);
+  assert.equal(sections.at(-1).id,'p0_lift');
+  for(const part of spill){
+   assert.ok(part.links.length&&part.rows.every(r=>r.id.startsWith('arch_')));
+   for(const link of part.links)assert.ok(link.region==='main'||link.region.startsWith('p0_level_'));
+  }
   const seen=new Map();
   for(const {id,rows,links} of sections){
    assert.ok(rows.length<=96);

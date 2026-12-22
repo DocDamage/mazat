@@ -18,7 +18,7 @@ if(scan.triangles!==4916||scan.suggestion.front!==2||scan.suggestion.floors!==2|
  JSON.stringify(scan.suggestion.outline)!=='[[-4,-3.5],[4,-3.5],[4,3.5],[-4,3.5]]')throw Error('Review changed fixture');
 const jobs=['colonial','craftsman','medieval_european'].map(region=>({source,dependencies,
  review:{...proposal(scan,'house_93',region),owner:'Original MAZAT procedural architecture',license:'CC0-1.0',
-  approved:true,replaceOpenings:true}}));
+  ...(process.argv.includes('--paint')?{artPass:'painted-v1'}:{}),approved:true,replaceOpenings:true}}));
 const plan=join(models,'plan.json'),out=join(models,'result');
 await writeFile(plan,JSON.stringify({version:1,jobs},null,2));
 const rows=await batch(plan,out);
@@ -31,3 +31,4 @@ for(const [name,data] of runtime){
  const dest=join(path,name);await mkdir(dirname(dest),{recursive:true});await writeFile(dest,data);
 }
 await cp(fileURLToPath(new URL('verify-skin.gd',import.meta.url)),join(path,'verify-skin.gd'));
+if(process.argv.includes('--paint'))await cp(fileURLToPath(new URL('verify-finish.gd',import.meta.url)),join(path,'verify-finish.gd'));
