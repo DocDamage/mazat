@@ -18,14 +18,39 @@ func place_near(at:Vector3,reach:=60.0,keep_away:=0.0)->bool:
  var lines:Array=town.walk_lines(at,reach)
  lines.shuffle()
  var q:Vector3=town.to_local(at)
- for l in lines:
-  var k:=randi()%l.size()
-  if keep_away>0 and Vector2(l[k].x-q.x,l[k].z-q.z).length()<keep_away:continue
-  line=l;index=k;direction=1 if randf()<.5 else -1
-  global_position=town.global_transform*l[k]+Vector3.UP*.2
-  velocity=Vector3.ZERO
-  return true
- return false
+ # Prefer a clear first leg over spawning at the end of a clipped path.
+ var best:=0.0
+ var start:=Vector3.ZERO
+ for l:PackedVector3Array in lines:
+  var step:int=1 if randf()<.5 else -1
+  for d:int in [step,-step]:
+   for i in range(l.size()-1):
+    var k:int=i if d>0 else i+1
+    var target:=l[k+d]
+    var length:=l[k].distance_to(target)
+    if length<0.4:continue
+    var point:=l[k].move_toward(target,minf(3.5,length*0.28))
+    var distance:=Vector2(point.x-q.x,point.z-q.z).length()
+    if distance<keep_away or distance>reach:continue
+    var run:=point.distance_to(target)
+    if run<=best:continue
+    # Test the same body and collision mask used by the walker.
+    var pose:=global_transform
+    var world:Vector3=town.to_global(point)
+    var ray:=PhysicsRayQueryParameters3D.create(world+Vector3.UP,world-Vector3.UP*1.5,1)
+    var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
+    if hit.is_empty() or hit.normal.y<0.75 or absf(hit.position.y-world.y)>0.65:continue
+    pose.origin=hit.position+Vector3.UP*0.045
+    var travel:Vector3=town.to_global(point.move_toward(target,7.0))-town.to_global(point)
+    if test_move(pose,travel):continue
+    best=run;start=pose.origin;line=l;index=k+d;direction=d
+    if best>=7.0:break
+   if best>=7.0:break
+  if best>=7.0:break
+ if best<=0.0:return false
+ global_position=start
+ velocity=Vector3.ZERO
+ return true
 
 func _physics_process(dt:float)->void:
  wish=Vector3.ZERO;wants_jump=false

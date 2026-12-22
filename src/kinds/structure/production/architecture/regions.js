@@ -9,6 +9,7 @@ import {tallSections} from './tall-building.js';
 import {tallLift} from './extra-motion.js';
 import {planner} from './plan.js';
 import {prefabExtras} from './prefab-regions.js';
+import {outlineSections} from './interior-rooms.js';
 import {transformMotion} from './mechanisms.js';
 import {StaticBuilder} from '../../glb.js';
 import {architectureMesh} from './mesh.js';
@@ -42,7 +43,7 @@ const triCache=new Map();
 export function trianglesOf(rows){
  let t=0;
  for(const r of rows){
-  const key=JSON.stringify([r.size,r.material,r.pattern,r.shape,r.style,r.taper??null,r.apex??null,r.points??null,r.cells??null,r.heights??null,r.lift??null]);
+  const key=JSON.stringify([r.size,r.material,r.pattern,r.shape,r.style,r.taper??null,r.apex??null,r.points??null,r.cells??null,r.heights??null,r.lift??null,...(r.form||r.finish?[r.form??0,r.finish??0]:[])]);
   let n=triCache.get(key);
   if(n===undefined){n=architectureMesh(r,palette(r.style,r.material)).triangles;if(triCache.size>50000)triCache.clear();triCache.set(key,n)}
   t+=n;
@@ -54,7 +55,7 @@ export function splitPlacements(entries){
  for(const [i,entry] of entries.entries())if(Object.hasOwn(BUILDINGS,entry.type)){
   const s=selection(entry.type,entry.style,entry.size,entry.material);
   plans.set(i,fullPlan(s,entry.options??{}));
- }
+ }else if(entry.type==='outline_building'&&(entry.options?.rooms??entry.options?.details)!==undefined)plans.set(i,outlineSections(selection(entry.type,entry.style,entry.size,entry.material),entry.options).sections);
 
  const rows=compositionRows(entries,{regional:true,plans}),chunks=[],sources=new Map();
  for(const [i,entry] of entries.entries()){
@@ -78,8 +79,7 @@ export function splitPlacements(entries){
   }
  }
  for(const [i,entry] of entries.entries()){
-  const s=selection(entry.type,entry.style,entry.size,entry.material);
-  if(s.category!=='buildings')continue;
+  if(!plans.has(i))continue;
   const prefix='p'+i+'_',q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),(entry.rotation??0)*Math.PI/180);
   const delta=new Vector3(...entry.position);
   // Generate in local axes and transform once into the assembled plan.
@@ -87,7 +87,7 @@ export function splitPlacements(entries){
    const items=region.rows.map(r=>({...r,center:new Vector3(...r.center).applyQuaternion(q).add(delta).toArray(),
     rotation:q.clone().multiply(new Quaternion(...r.rotation)).toArray(),
     ...(r.motion?{motion:transformMotion(r.motion,q,entry.position,'')}: {})}));
-   chunks.push({id:prefix+region.id,rows:items,utilityZones:(region.utilityZones??[]).map(zone=>placeUtilityZone(zone,prefix,entry,false)),links:region.links.map(l=>l.region&&l.region!=='main'?{...l,region:prefix+l.region}:{...l,source:prefix+l.source,region:sources.get(prefix+l.source)})});
+   chunks.push({id:prefix+region.id,rows:items,...(region.reserve?{reserve:region.reserve}:{}),utilityZones:(region.utilityZones??[]).map(zone=>placeUtilityZone(zone,prefix,entry,false)),links:region.links.map(l=>l.region&&l.region!=='main'?{...l,region:prefix+l.region}:{...l,source:prefix+l.source,region:sources.get(prefix+l.source)})});
   }
  }
  if(chunks.length>MAX_REGIONS)throw Error('The live plan needs more than 24 sections. Save separate buildings as individual prefabs.');
@@ -117,8 +117,8 @@ export async function buildRegionalKit(options,{composition=null,legacy=true}={}
  else sections=fullPlan(s,options.building??{});
  verifySections(sections);
  const kits=[],files=new Map(),index={version:1,regions:[]},totals=[0,0,0];
- for(const {id,rows,links,utilityZones=[]} of sections){
-  const k=await buildArchitectureKit(options,{legacy,sectionRows:rows,composition,utilityZones});
+ for(const {id,rows,links,utilityZones=[],reserve} of sections){
+  const k=await buildArchitectureKit(options,{legacy,sectionRows:rows,composition,utilityZones,reserve});
   if(options.storeys){
    k.manifest.architecture.id=options.id;
    k.asset.id=options.id;
@@ -148,6 +148,7 @@ export function mergedGLB(kit){
   const item=k.manifest.assets[row.id].states.intact;
   builder.palette=palette(row.style,row.material);
   if(row.tint)for(const key in builder.palette)builder.palette[key]=row.tint;
+  if(row.colors)Object.assign(builder.palette,row.colors);
   builder.add(item.sha256,k.files.get(item.path),{translation:row.center,rotation:row.rotation},
    {kind:'structure',pieceId:id+'_'+row.id,piece:row.id,state:'intact',region:id});
  }

@@ -251,7 +251,7 @@ function tileEntries(m,i,j,{trees=true}={}){
   try{validatePath(path)}catch{continue}
   out.push({...pick(r.type,'modern'),position:local(px,pz,py),rotation:0,options:{path,sides:r.sides},layer:CAR.includes(r.type)?'road':'path'});
  }
- for(const h of m.houses)if(own(...h.c))out.push({...pick('outline_building',place.style,h.material),position:local(h.c[0],h.c[1],h.y),rotation:0,options:h.options,layer:h.kind==='shed'?'shed':'building',...(h.name?{label:h.name}:{})});
+ for(const h of m.houses)if(own(...h.c))out.push({...pick('outline_building',h.skinEntry?.style??place.style,h.material),...h.skinEntry,position:local(h.c[0],h.c[1],h.y),rotation:0,options:h.options,layer:h.kind==='shed'?'shed':'building',...(h.name?{label:h.name}:{})});
  for(const l of m.lights)if(own(l.x,l.z))out.push({...pick('streetlight'),position:local(l.x,l.z,l.y),rotation:l.rotation,layer:'light'});
  if(trees){
   // Groves of one species within 24 m blocks, up to the plant cap.
@@ -277,9 +277,10 @@ export function townTile(m,i,j,{season='summer'}={}){
  for(const e of all){
   const {layer,label,...entry}=e,tries=[entry];
   if(entry.options?.path)for(const tol of [1,2.5,5]){const p=simplify(entry.options.path,tol);if(p.length<entry.options.path.length)tries.push({...entry,options:{...entry.options,path:p}})}
-  if(entry.type==='outline_building'){const o=entry.options;tries.push({...entry,options:{...o,detail:'low'}},{...entry,options:{...o,floors:1,detail:'low'}},{...entry,options:{...o,floors:1,roof:'flat',porch:'none',chimney:false,widowsWalk:false,detail:'low'}})}
+  if(entry.type==='outline_building'&&!entry.uid){const o=entry.options;tries.push({...entry,options:{...o,detail:'low'}},{...entry,options:{...o,floors:1,detail:'low'}},{...entry,options:{...o,floors:1,roof:'flat',porch:'none',chimney:false,widowsWalk:false,detail:'low'}})}
   let done=false;
   for(const t of tries){try{const rows=compositionRows([t]),tris=trianglesOf(rows);if(tris>SECTION_TRIANGLES)continue;sized.push({entry:t,layer,label,rows:rows.length,tris});done=true;break}catch{}}
+  if(!done&&entry.uid)throw Error('Reviewed lot failed geometry or budget: '+entry.uid);
   if(!done)dropped.invalid=(dropped.invalid??0)+1;
  }
  const bins=[];
@@ -287,6 +288,7 @@ export function townTile(m,i,j,{season='summer'}={}){
   const count=bins.reduce((a,b)=>a+b.items.length,0);
   let bin=count<PLACEMENTS?bins.find(b=>b.rows+s.rows<=SECTION_ROWS&&b.tris+s.tris<=SECTION_TRIANGLES):null;
   if(!bin&&count<PLACEMENTS&&bins.length<SECTIONS){bin={rows:0,tris:0,items:[]};bins.push(bin)}
+  if(!bin&&s.entry.uid)throw Error('No capacity for reviewed lot '+s.entry.uid);
   if(!bin){dropped[layer]=(dropped[layer]??0)+1;continue}
   bin.rows+=s.rows;bin.tris+=s.tris;bin.items.push(s);
  }

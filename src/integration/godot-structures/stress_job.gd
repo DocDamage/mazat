@@ -5,6 +5,7 @@ const Thermal=preload("res://addons/mazat_structures/thermal_model.gd")
 var thermal_states:Dictionary={}
 var thermal_revision:=-1
 var deformation_states:Dictionary={}
+var resting:Dictionary={}
 var order:Array
 var nodes:Dictionary
 var maximum:Dictionary
@@ -32,7 +33,7 @@ func run()->void:
 			var row:Dictionary=result.rows[id]
 			var state:Dictionary=deformation_states[id]
 			if row.ratio<.15 and Deformation.magnitude(state)<.001 and not thermal_states.has(id):continue
-			next[id]=Deformation.advance(state,kinds[id],row,1.0-health[id]/maximum[id],dt)
+			next[id]=Deformation.advance(state,kinds[id],row,1.0-health[id]/maximum[id],dt,float(resting.get(id,0.0)))
 			if thermal_states.has(id):next[id]=Thermal.deform(next[id],thermal_states[id],kinds[id],dt)
 		result.deformations=next
 	elapsed_ms=(Time.get_ticks_usec()-start)/1000.0

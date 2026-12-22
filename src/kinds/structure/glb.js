@@ -2,6 +2,7 @@
 // Creature and avatar GLBs always bypass this module byte-for-byte.
 import {readGlb,packGlb} from "./static-container.js";
 import {SLOTS} from "./schema.js";
+import {factor,isSurface} from "./production/architecture/surfaces/library.js";
 const req=(ok,msg)=>{if(!ok)throw Error(msg)};
 const aligned=n=>Math.ceil(n/4)*4;
 const srgb=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
@@ -66,7 +67,8 @@ export class StaticBuilder {
     const mats=(d.materials??[]).map(m=>{
       const x=structuredClone(m),p=x.pbrMetallicRoughness??={};
       for(const b of [p.baseColorTexture,p.metallicRoughnessTexture,x.normalTexture,x.occlusionTexture,x.emissiveTexture])if(b){req(!b.extensions,"Unsupported texture binding");b.index=textures[ix(b.index,d.textures??[],"texture")]}
-      p.baseColorFactor=[...linearColor(this.palette[x.name]),p.baseColorFactor?.[3]??1];
+      const tint=linearColor(this.palette[x.name]),surface=x.extras?.surface;
+      p.baseColorFactor=[...(isSurface(surface)?factor(surface,tint):tint),p.baseColorFactor?.[3]??1];
       const k=JSON.stringify(x);if(!this.mats.has(k))this.mats.set(k,o.materials.push(x)-1);return this.mats.get(k);
     });
     const meshes=map("meshes",x=>({...x,primitives:x.primitives.map(p=>({...p,attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,i])=>[k,accessors[i]])),...(p.indices===undefined?{}:{indices:accessors[p.indices]}),material:mats[p.material]}))}));

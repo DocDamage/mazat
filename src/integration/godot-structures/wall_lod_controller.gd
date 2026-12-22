@@ -1,4 +1,5 @@
 extends Node
+const Surfaces:=preload("res://addons/mazat_structures/structure_surfaces.gd")
 # Render-only LOD: preserve actual collision, source snapshots and worker fracture.
 # Layer 20 is reserved for suppressed canonical visuals in the supplied camera.
 const HIDDEN_LAYER:int=1<<19
@@ -22,6 +23,7 @@ func setup(host:Node3D,camera:Camera3D,folder:String)->Error:
    var doc:=GLTFDocument.new();var state:=GLTFState.new()
    if doc.append_from_file(path,state)!=OK:clear();return ERR_CANT_OPEN
    model=doc.generate_scene(state) as Node3D
+   if model!=null:Surfaces.dress(model)
   if model==null:clear();return ERR_INVALID_DATA
   world.add_child(model);proxies.append(model)
   var map:Dictionary={}

@@ -8,7 +8,7 @@ export function runStressJob(data){
   const next=new Map(data.deformations);
   for(const [id,row] of result.rows){
    const state=next.get(id);if(row.ratio<.15&&magnitude(state)<.001&&!data.thermal?.has(id))continue;
-   let d=advanceDeformation(state,data.kinds.get(id),row,1-data.health.get(id)/data.maximum.get(id),data.dt);
+   let d=advanceDeformation(state,data.kinds.get(id),row,1-data.health.get(id)/data.maximum.get(id),data.dt,data.resting?.get(id));
    if(data.thermal?.has(id))d=thermalDeform(d,data.thermal.get(id),data.kinds.get(id),data.dt);next.set(id,d);
   }
   result.deformations=next;

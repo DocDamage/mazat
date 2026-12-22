@@ -13,6 +13,9 @@ const files = readdirSync(dir, { recursive: true })
 const pack = unzipSync(readFileSync("site/generated/studio-base.zip"));
 const { validateDesktopRuntime } = await import("../tools/kinds/production/desktop-runtime.mjs");
 console.log("Desktop Godot runtime verified", validateDesktopRuntime(pack));
+for(const name of ["town_demo","town_world","town_walker","town_folk","verify_town","verify_lots"]){
+  assert.ok(pack["src/integration/godot-structures/"+name+".gd"]?.length, "Missing town runtime "+name);
+}
 const library = "studio/library/";
 const stock = process.env.MAZAT_PAGES_SHA;
 const resources = files.filter(file => file.startsWith(library));

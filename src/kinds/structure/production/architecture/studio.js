@@ -1,3 +1,4 @@
+import {mountSkinPanel} from './skin/panel.js';
 import {duplicateFloor,removePlacement,roomRise,floorLevels,placementLimit,validatePlan,stackToStoreys,MAX_STOREYS} from './floor-editing.js';
 import {CUSTOM,wallPlacement,roomPlacements,STOREY} from './custom-plan.js';
 import {GROUPS,BUILDINGS,ALL_STYLES,SIZES,MATERIALS,selection} from './catalog.js';
@@ -152,6 +153,10 @@ export function mountArchitectureStudio(root,{preview,downloadKit,saveProject,re
  }
  function placement(){return {...current(),position:position(),rotation:Number(facing.value),...(Number(supportInput.value)>0?{supports:[Number(supportInput.value)-1]}:{})}}
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;root.append(b);b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){reportError(e)}finally{b.disabled=false}}}
+ mountSkinPanel(root,{button,field,report,preview,downloadKit,add:entry=>{
+  if(entries.some(e=>e.uid===entry.uid))throw Error('Building UID already in this plan');
+  commit([...entries,{...entry,position:position(),rotation:Number(facing.value)}]);
+ }});
  button('Add architecture placement',()=>commit([...entries,placement()]));
  button('Update architecture placement',()=>{const i=list.selectedIndex;if(i<0)throw Error('Select a placement');const next=structuredClone(entries);next[i]=placement();commit(next)});
  button('Remove architecture placement',()=>{

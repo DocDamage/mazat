@@ -10,6 +10,7 @@ signal piece_state_changed(id: String, state: String)
 @export_flags_3d_physics var solid_mask: int = 1
 @export_flags_3d_physics var debris_mask: int = 1
 const Piece = preload("res://addons/mazat_structures/destructible_piece.gd")
+const Surfaces = preload("res://addons/mazat_structures/structure_surfaces.gd")
 var live_chunks := 0
 var pieces: Dictionary = {}
 var hulls := {}
@@ -147,6 +148,7 @@ func load_model(spec: Dictionary) -> Node3D:
 				return null
 			# Cache an in-memory PackedScene; preserve generated ownership.
 			_set_owner(root, root)
+			Surfaces.dress(root)
 			var packed := PackedScene.new()
 			if packed.pack(root) != OK:
 				root.free()

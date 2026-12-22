@@ -48,7 +48,18 @@ func body_of(piece:Node3D)->StaticBody3D:
 func seconds(s:float)->void:
  for i in int(s*60):await physics_frame
 
+# Mechanisms advance on render ticks. Physics frames can outpace them under load.
+func hinge_at(group:Dictionary,expected:int)->bool:
+ for frame in 1200:
+  await process_frame
+  if group.target==expected and is_equal_approx(group.value,float(expected)):return true
+ print("Hinge timeout: target ",group.target," value ",group.value," blocked ",group.blocked," broken ",group.broken)
+ return false
+
 func run()->void:
+ var test_seed:=int(OS.get_environment("MAZAT_TEST_SEED")) if OS.has_environment("MAZAT_TEST_SEED") else 1
+ seed(test_seed)
+ print("MAZAT_TEST_SEED ",test_seed)
  root.add_child(camera);camera.make_current();root.add_child(focus)
  town=Town.new();root.add_child(town)
  if not check(town.open("res://town")==OK,"Open town.json"):return
@@ -79,26 +90,52 @@ func run()->void:
  var folk:=Folk.new();folk.town=town;root.add_child(folk)
  if not check(folk.place_near(spawn,60.0),"Place a townsperson"):return
  var from:=folk.global_position
+ var goal:Vector3=folk.line[folk.index]
  await seconds(4.0)
+ if folk.global_position.distance_to(from)<=2.0:
+  print("NPC seed ",test_seed," start ",from," target ",goal," end ",folk.global_position," pace ",folk.pace," contacts ",folk.get_slide_collision_count())
+  for j in folk.get_slide_collision_count():print(folk.get_slide_collision(j).get_normal())
  if not check(folk.global_position.distance_to(from)>2.0,"Townsperson walks"):return
  print("PASS townsperson walked %.1f m"%folk.global_position.distance_to(from))
 
  # Doors open through the same collider path the player uses.
  var door_ok:=false
+ var hinge:={}
  for t in town.loaded.values():
   for w in t.assembly.worlds.values():
    for id in w.mechanisms.by_piece:
+    if w.mechanisms.by_piece[id].kind!="hinge":continue
     var body:=body_of(w.pieces[id])
     if body==null:continue
     var before:Transform3D=w.pieces[id].transform
     if not town.toggle(body):continue
-    await seconds(2.0)
+    if not await hinge_at(w.mechanisms.by_piece[id],1):
+     check(false,"Door did not finish opening");return
     door_ok=not w.pieces[id].transform.is_equal_approx(before)
-    if door_ok:break
+    if door_ok:
+     hinge={"tile":town.grid[t.cell],"region":t.assembly.worlds.find_key(w),"piece":id,"rest":before}
+     break
    if door_ok:break
   if door_ok:break
  if not check(door_ok,"Open a door"):return
  print("PASS door opened")
+ var opened:Dictionary=town.save_town()
+ if not check(opened.ok and opened.tiles.has(hinge.tile),"Persist an open door without wall damage"):return
+ town.unload(hinge.tile)
+ if not check(not town.loaded.has(hinge.tile) and await settle(),"Stream the door back in"):return
+ var door_world:Node3D=town.loaded[hinge.tile].assembly.worlds[hinge.region]
+ var reopened:Node3D=door_world.pieces[hinge.piece]
+ if not check(not reopened.transform.is_equal_approx(hinge.rest) and town.toggle(body_of(reopened)),"Restored open door can close"):return
+ if not await hinge_at(door_world.mechanisms.by_piece[hinge.piece],0):
+  check(false,"Door did not finish closing");return
+ var closed:Dictionary=town.save_town()
+ if not closed.ok or not reopened.transform.is_equal_approx(hinge.rest):
+  print("Close result ",closed.get("reason","ok")," pose ",reopened.transform," initial ",hinge.rest)
+ if not check(closed.ok and reopened.transform.is_equal_approx(hinge.rest),"Save a door returned to rest"):return
+ if not check(town.restore_town(closed)==OK and await settle(),"Reopen a door-only save"):return
+ var door_after:Node3D=town.loaded[hinge.tile].assembly.worlds[hinge.region].pieces[hinge.piece]
+ if not check(door_after.transform.is_equal_approx(hinge.rest),"Do not replay the stale open pose"):return
+ print("PASS door-only save, return and close")
 
  # Destruction: hit a building wall, then leave and come back.
  var target:={}
@@ -157,6 +194,16 @@ func run()->void:
   if w.health_map.has(target.id):restored=w.health_map[target.id]
  if not check(is_equal_approx(restored,health),"Damage kept after reloading, %.1f vs %.1f"%[restored,health]):return
  print("PASS damage kept after the tile unloaded and loaded again")
+ var bad:=save.duplicate(true)
+ bad.tiles[spawn_tile].topology="wrong_revision"
+ if not check(town.restore_town(bad)==ERR_INVALID_DATA and town.loaded.has(spawn_tile),"Refuse incompatible save before unloading"):return
+ if not check(town.restore_town(save)==OK,"Reload a compatible town save"):return
+ if not check(await settle(),"Settle after explicit restore"):return
+ var loaded_wall:Node3D=town.loaded[spawn_tile].assembly
+ var after_load:=-1.0
+ for w in loaded_wall.worlds.values():
+  if w.health_map.has(target.id):after_load=w.health_map[target.id]
+ if not check(is_equal_approx(after_load,health),"Explicit restore preserved damage"):return
  print("MAZAT TOWN VERIFIED ",checks," checks")
  town.clear()
  quit(0)

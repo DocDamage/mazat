@@ -79,7 +79,25 @@ function zone(b,p){
  if(lat>=b0&&lat<=b1)return ['bank',level];
  return [lat<b0?b0-lat:lat-b1,level];
 }
+// Pads level the ground under a reviewed building's porch, ramp and foundation.
+// They fade out before every other basin, so a road, bed or neighbour keeps its
+// own ground, and with no pads the result is exactly the one below.
+const PAD=4;
 function carve(height,basins){
+ const pads=basins.filter(b=>b.pad),fixed=basins.filter(b=>!b.pad),ground=carveFixed(height,fixed);
+ if(!pads.length)return ground;
+ return (x,z)=>{
+  const h=ground(x,z),away=fixed.map(b=>{const w=zone(b,[x,z])[0];return typeof w==='number'?w:0});
+  let pull=0,sum=0;
+  for(const b of pads){
+   const w=zone(b,[x,z])[0],d=typeof w==='number'?w:0;if(d>=PAD)continue;
+   let free=1;fixed.forEach((f,i)=>{if(f.owner!==b.owner)free=Math.min(free,smoothstep(1.5,3,away[i]))});
+   const k=free*(1-smoothstep(0,PAD,d));pull+=k*(b.level+b.bank-h);sum+=k;
+  }
+  return h+pull/Math.max(1,sum);
+ };
+}
+function carveFixed(height,basins){
  return (x,z)=>{
   // Water wins over a neighbour's bank, and a bank over a blend, so a river
   // mouth never fills the lake it runs into.
@@ -96,6 +114,12 @@ function carve(height,basins){
 const BASIN={lake:{bank:.1,floor:-2.5},river:{bank:.2,floor:-2},canal:{bank:.45,floor:-.6},beach:{bank:.08,floor:-2}};
 // Ground sits just under roads, intersections and buildings so they rest on it.
 const SEAT=-.03,ROAD_TYPES=['street','main_street','country_road','gravel_lane','footpath'];
+// World-space pads of a reviewed building, from the plan of what stands on ground.
+function worldPads(e){
+ if(e.type!=='outline_building'||!e.pads)return [];
+ const a=(e.rotation??0)*Math.PI/180,[px,py,pz]=e.position,put=([x,z])=>[px+x*Math.cos(a)+z*Math.sin(a),pz-x*Math.sin(a)+z*Math.cos(a)];
+ return e.pads.map(p=>({kind:'area',points:p.map(put),width:1.2,level:py,bank:SEAT,floor:py+SEAT,pad:true,owner:e.uid}));
+}
 // World-space basin for a water body, road, intersection or outline building;
 // null for anything that leaves the ground alone.
 function worldBasin(e){
@@ -105,7 +129,7 @@ function worldBasin(e){
   return {kind:'line',points:path.map(put),levels:path.map(p=>py+(p[2]??0)),water:[0,0],banks:[-r,r],level:py,bank:SEAT,floor:py+SEAT};
  }
  if(e.type==='intersection'){const r=crossingReach(o.road??'street');return {kind:'area',points:[[-r,-r],[r,-r],[r,r],[-r,r]].map(put),width:0,level:py,bank:SEAT,floor:py+SEAT}}
- if(e.type==='outline_building'&&o.outline)return {kind:'area',points:o.outline.map(put),width:1.2,level:py,bank:SEAT,floor:py+SEAT};
+ if(e.type==='outline_building'&&o.outline)return {kind:'area',points:o.outline.map(put),width:1.2,level:py,bank:SEAT,floor:py+SEAT,...(e.pads?{owner:e.uid}:{})};
  if(!Object.hasOwn(WATER,e.type))return null;
  const {bank,floor}=BASIN[e.type];
  if(e.type==='lake'){const outline=o.outline??[[-6,-4],[6,-5],[8,3],[-5,5]];return {kind:'area',points:outline.map(put),width:(o.shore??'sand')==='none'?0:2.5,level:py,bank,floor:py+floor}}
@@ -118,12 +142,12 @@ function worldBasin(e){
 // options. Run before each commit so moved or removed water updates the ground.
 // Basins of the given placements, in the local frame of one terrain placement.
 export function terrainBasins(entries,e){
- const basins=entries.map(worldBasin).filter(Boolean);
+ const basins=[...entries.map(worldBasin).filter(Boolean),...entries.flatMap(worldPads)];
  const S=e.options?.size??32,a=(e.rotation??0)*Math.PI/180,[tx,ty,tz]=e.position,reach=S/Math.SQRT2+BLEND+12;
   // World to terrain-local: undo the placement's offset and turn.
   const local=([x,z])=>{const dx=x-tx,dz=z-tz;return [+(dx*Math.cos(a)-dz*Math.sin(a)).toFixed(3),+(dx*Math.sin(a)+dz*Math.cos(a)).toFixed(3)]};
   // Water first, so a full basin list still keeps every lake and river.
-  const near=basins.filter(b=>b.points.some(p=>Math.hypot(p[0]-tx,p[1]-tz)<reach)||b.points.some((p,i)=>i&&segDist([tx,tz],b.points[i-1],p).d<reach)).sort((p,q)=>(q.floor<q.level+SEAT)-(p.floor<p.level+SEAT)).slice(0,128);
+  const near=basins.filter(b=>b.points.some(p=>Math.hypot(p[0]-tx,p[1]-tz)<reach)||b.points.some((p,i)=>i&&segDist([tx,tz],b.points[i-1],p).d<reach)).sort((p,q)=>(q.floor<q.level+SEAT)-(p.floor<p.level+SEAT)||!!p.pad-!!q.pad).slice(0,128);
   return near.map(b=>({...b,points:b.points.map(local),level:+(b.level-ty).toFixed(3),floor:+(b.floor-ty).toFixed(3),...(b.levels?{levels:b.levels.map(v=>+(v-ty).toFixed(3))}:{})}));
 }
 // Write the basins of every water body, road, crossing and outline building

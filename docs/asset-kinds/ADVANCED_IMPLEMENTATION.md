@@ -159,7 +159,7 @@ A health-only change updates the ledger/state without unnecessary visual or BVH 
 
 ## 9. Phase 3 — catalog and Blender pipeline
 
-The new architectural kit contains these authored variants (each intact/damaged/fractured):
+The reviewed public/library/structures/index.json lists starter_kit only at the baseline. The generated architecture catalog below is produced on demand by tools/kinds/advanced/generate-architecture.mjs. Each variant has intact, damaged and fractured states. Keep generated catalogs separate from the locked library.
 
 | Piece | Typical use | Critical collision feature |
 | --- | --- | --- |

@@ -51,6 +51,7 @@ func open(path:="")->Error:
   next_rows[row.id]=row;next_grid[cell]=row.id
  if vec(data.get("spawn"))==Vector3.INF:return ERR_INVALID_DATA
  clear()
+ saved.clear()
  town=data;size=float(t);rows=next_rows;grid=next_grid
  return OK
 
@@ -67,7 +68,7 @@ func tile_at(p:Vector3)->String:
 # True once the ground under p exists (or p is outside the exported area).
 func ground_ready(p:Vector3)->bool:
  var id:=tile_at(p)
- return id=="" or (loaded.has(id) and (loaded[id].ready or loaded[id].failed))
+ return id=="" or (loaded.has(id) and loaded[id].ready and not loaded[id].failed)
 
 func clear()->void:
  for id in loaded.keys():drop(id)
@@ -128,9 +129,9 @@ func step()->void:
  if saved.has(loading):
   var r:Error=a.restore_supported(saved[loading])
   if r!=OK:
-   # A refused snapshot leaves the tile empty: rebuild it undamaged.
+   # Keep the rejected snapshot available for recovery. Never resave over it.
    push_warning("MAZAT town tile "+loading+" damage was not restored: "+error_string(r))
-   saved.erase(loading);drop(loading);return
+   t.failed=true;loading="";return
  t.ready=true
  var id:=loading
  loading=""
@@ -138,12 +139,16 @@ func step()->void:
 
 func damaged(a:Node3D)->bool:
  for w in a.worlds.values():
-  if w.sequence>0:return true
+  if w.sequence>0 or not w.services.save().is_empty():return true
+  for g in w.mechanisms.groups.values():
+   if g.value!=0 or g.target!=0 or g.locked or g.emergency or not g.queue.is_empty():return true
+ if a.network.serial>0:return true
  return false
 
 func unload(id:String)->void:
  var t:Dictionary=loaded[id]
- if t.ready and damaged(t.assembly):
+ # Refresh a previous snapshot even if a reloaded door returned to its initial pose.
+ if t.ready and (saved.has(id) or damaged(t.assembly)):
   var s:Dictionary=t.assembly.save_supported()
   # A tile in the middle of a collapse stays until its state can be kept.
   if not s.get("ok",false):return
@@ -198,7 +203,13 @@ func walk_lines(near:Vector3,reach:=INF)->Array:
  for t in loaded.values():
   if not t.ready:continue
   for line in t.walk:
-   if reach==INF or Vector2(line[0].x-q.x,line[0].z-q.z).length()<reach:out.append(line)
+   for i in range(1,line.size()):
+    var p:=Vector2(q.x,q.z)
+    var a:=Vector2(line[i-1].x,line[i-1].z)
+    var b:=Vector2(line[i].x,line[i].z)
+    if reach==INF or p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))<reach:
+     out.append(line)
+     break
  return out
 
 ## The walk line continuing from an end point, as [line, start index, step].
@@ -232,10 +243,10 @@ func toggle(collider:Node)->bool:
 
 ## Damage of every tile, loaded or not, for a save game.
 func save_town()->Dictionary:
- var tiles:=saved.duplicate()
+ var tiles:=saved.duplicate(true)
  for id in loaded:
   var t:Dictionary=loaded[id]
-  if not t.ready or not damaged(t.assembly):continue
+  if not t.ready or (not saved.has(id) and not damaged(t.assembly)):continue
   var s:Dictionary=t.assembly.save_supported()
   if not s.get("ok",false):return {"ok":false,"reason":"wait for "+id}
   tiles[id]=s
@@ -246,6 +257,12 @@ func restore_town(data:Dictionary)->Error:
  if data.get("kind")!="mazat-town-save" or data.get("version")!=1 or data.get("town")!=town.get("id") or data.get("seed")!=town.get("seed") or not data.get("tiles") is Dictionary:return ERR_INVALID_DATA
  for id in data.tiles:
   if not rows.has(id) or not data.tiles[id] is Dictionary:return ERR_INVALID_DATA
+  var snap:Dictionary=data.tiles[id]
+  var path:=folder.path_join(rows[id].path).path_join("regions.json")
+  if not FileAccess.file_exists(path):return ERR_FILE_NOT_FOUND
+  var spec:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
+  if not spec is Dictionary or snap.get("key")!="town_"+id:return ERR_INVALID_DATA
+  if snap.get("topology")!=JSON.stringify(spec).sha256_text():return ERR_INVALID_DATA
  clear()
- saved=data.tiles.duplicate()
+ saved=data.tiles.duplicate(true)
  return OK

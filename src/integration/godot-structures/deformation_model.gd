@@ -21,17 +21,24 @@ static func valid(s:Variant)->bool:
 	return absf(Vector3(d[0],d[1],d[2]).length()-1.0)<.01
 static func magnitude(s:Dictionary)->float:
 	return maxf(maxf(s.elastic+s.plastic,s.buckle),maxf(s.crush,s.tear))
-static func advance(old:Dictionary,kind:String,row:Dictionary,damage:float,dt:float)->Dictionary:
+# A sound member never bends under the load it was authored to carry at rest.
+# Its yield point keeps a quarter of the reserve above that load, so members
+# still bend after losing neighbours, health or capacity.
+static func yield_point(kind:String,resting:float)->float:
+	var rest:=clampf(resting,0,1)
+	return maxf(float(MATERIAL[kind].yield),rest+(1.0-rest)*.25)
+static func advance(old:Dictionary,kind:String,row:Dictionary,damage:float,dt:float,resting:=0.0)->Dictionary:
 	var m:Dictionary=MATERIAL[kind];var state:=old.duplicate(true)
+	var limit:=yield_point(kind,resting)
 	var axial:=clampf(float(row.get("axial_ratio",0.0)),0,4)
 	var bend:=clampf(float(row.get("bending_ratio",0.0))+float(row.get("shear_ratio",0.0))*.65,0,4)
 	var ratio:=clampf(float(row.get("ratio",0.0)),0,4)
-	var yield_load:=maxf(0,ratio-float(m.yield))
+	var yield_load:=maxf(0,ratio-limit)
 	var target:=clampf((bend*.60+axial*.08+damage*.20)*m.elastic,0,.45)
 	state.elastic=move_toward(state.elastic,target,dt*2.2)
 	state.plastic=clampf(state.plastic+dt*yield_load*m.plastic*(.25+bend*.55),0,.64)
-	state.buckle=clampf(state.buckle+dt*maxf(0,axial-float(m.yield))*m.buckle*.32,0,.60)
-	state.crush=clampf(state.crush+dt*maxf(0,axial-float(m.yield))*m.ductility*.13,0,.35)
+	state.buckle=clampf(state.buckle+dt*maxf(0,axial-limit)*m.buckle*.32,0,.60)
+	state.crush=clampf(state.crush+dt*maxf(0,axial-limit)*m.ductility*.13,0,.35)
 	# Ductile tear begins after accumulated strain; brittle materials crack
 	# late, immediately preceding their ordinary V13 break threshold.
 	var strain:=maxf(state.plastic+state.buckle*.65,damage*.80)

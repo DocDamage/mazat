@@ -7,6 +7,8 @@ import worldCode from "../../integration/godot-structures/structure_world.gd?raw
 import pieceCode from "../../integration/godot-structures/destructible_piece.gd?raw";
 import toonCode from "../../integration/godot-structures/mazat_toon.gdshader?raw";
 import verifyCode from "../../integration/godot-structures/verify_structures.gd?raw";
+import surfacesCode from '../../integration/godot-structures/structure_surfaces.gd?raw';
+import surfaceShaderCode from '../../integration/godot-structures/mazat_surface.gdshader?raw';
 import applyToonCode from '../../integration/godot-structures/apply_structure_toon.gd?raw';
 import supportCode from '../../integration/godot-structures/support_graph.gd?raw';
 import advancedCode from '../../integration/godot-structures/advanced_world.gd?raw';
@@ -129,7 +131,7 @@ export function mountStructureStudio(anchor,{preview=null}={}){
  btn("Export Godot kit",async()=>{
   const k=await buildStructureKit(project,index,bytes),files=Object.fromEntries(k.files);
   if(simulation&&simulation.manifest.current.sha256===k.manifest.current.sha256)files["support.json"]=strToU8(JSON.stringify(simulation.graph.profile,null,2));
-  Object.assign(files,{"addons/mazat_structures/structure_world.gd":strToU8(worldCode),"addons/mazat_structures/destructible_piece.gd":strToU8(pieceCode),"addons/mazat_structures/verify_structures.gd":strToU8(verifyCode),"addons/mazat_structures/mazat_toon.gdshader":strToU8(toonCode),"addons/mazat_structures/support_graph.gd":strToU8(supportCode),"addons/mazat_structures/advanced_world.gd":strToU8(advancedCode),"addons/mazat_structures/verify_advanced.gd":strToU8(verifyAdvancedCode),"addons/mazat_structures/apply_structure_toon.gd":strToU8(applyToonCode),"README.txt":strToU8("Extract into separate folder. Copy addons and kit under res://MazatStructures. Import GLBs. Add structure_world.gd to Node3D, then configure(manifest path). Keep JSON in export filter. The verify script expects the bundled 11-piece demo, not every custom building. Avatar VRM add-ons remain separate.")});
+  Object.assign(files,{"addons/mazat_structures/structure_world.gd":strToU8(worldCode),"addons/mazat_structures/structure_surfaces.gd":strToU8(surfacesCode),"addons/mazat_structures/mazat_surface.gdshader":strToU8(surfaceShaderCode),"addons/mazat_structures/destructible_piece.gd":strToU8(pieceCode),"addons/mazat_structures/verify_structures.gd":strToU8(verifyCode),"addons/mazat_structures/mazat_toon.gdshader":strToU8(toonCode),"addons/mazat_structures/support_graph.gd":strToU8(supportCode),"addons/mazat_structures/advanced_world.gd":strToU8(advancedCode),"addons/mazat_structures/verify_advanced.gd":strToU8(verifyAdvancedCode),"addons/mazat_structures/apply_structure_toon.gd":strToU8(applyToonCode),"README.txt":strToU8("Extract into separate folder. Copy addons and kit under res://MazatStructures. Import GLBs. Add structure_world.gd to Node3D, then configure(manifest path). Keep JSON in export filter. The verify script expects the bundled 11-piece demo, not every custom building. Avatar VRM add-ons remain separate.")});
   const runtimeSources=import.meta.glob('../../integration/godot-structures/*.{gd,gdshader}',{query:'?raw',import:'default',eager:true});
   for(const [path,source] of Object.entries(runtimeSources))files['addons/mazat_structures/'+path.split('/').at(-1)]=strToU8(source);
   const audioFiles=import.meta.glob('../../integration/godot-structures/fx_audio/*.wav',{query:'?url',import:'default',eager:true});

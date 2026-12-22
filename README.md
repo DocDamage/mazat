@@ -6,6 +6,17 @@ Create a rigged Chibi, Anime or PS2 character for a game or animation. Try a dif
 
 [![Lumi in the Mazat editor with hairstyle previews and hair color swatches](docs/media/editor.jpg)](https://mazat.maravilla.fun/studio/)
 
+## Buildings, creatures and towns
+
+Structures opens Structure Studio. Its architectural construction tools include a reviewed GLB reconstruction workflow. The generated outline changes openings. Retain source assets and review the shape, rights, floor plan and entrance before approving. Source-only tools require a complete checkout and npm ci.
+
+- Run `node tools/kinds/skin-fixture.mjs ../mazat-skin-demo` to make three regional kits and a Godot test project.
+- Run `node tools/kinds/check-town.mjs ../mazat-town-demo` for the 25-tile Godot test with a local Godot executable on PATH.
+- Run `node tools/kinds/check-block.mjs ../mazat-block-demo` to restyle three real blocks and walk them in Godot. `node tools/kinds/skin-lots.mjs check PLACE LOTS.json` reviews your own list against the street.
+- Run `npm run test:creatures` for the creature regression suite.
+
+The desktop package carries runtime scripts. The bulk conversion CLI stays in the source checkout. Use private output folders outside the repository. Keep avatars and creature rigs out of building conversion.
+
 ## Launch trailer
 
 https://github.com/user-attachments/assets/0e4baf39-dd09-4fde-a6f9-b5fcadf5feb3

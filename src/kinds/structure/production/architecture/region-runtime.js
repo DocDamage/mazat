@@ -1,3 +1,4 @@
+import {toon} from './skin/toon.js';
 // Ordered region graph. All coordinates are in the same world frame. A support
 // may have several alternative parents, which must all fail before it falls.
 import {loadWallPreview} from '../wall-preview.js';
@@ -9,7 +10,9 @@ export function regionalLoader(kit){
  const loader=async(key='room_a')=>{
   const row=rooms.find(x=>x.key===key);
   if(!row)throw Error('Unknown building region');
-  return loadWallPreview(row.kit);
+  const result=await loadWallPreview(row.kit);
+  if(kit.skinPreview)toon(result.room);
+  return result;
  };
  loader.regions=rooms;
  return loader;

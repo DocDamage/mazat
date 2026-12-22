@@ -15,8 +15,9 @@ import {landscapePlan} from './landscape.js';
 import {buildingPlan} from './building.js';
 import {mechanismRows,transformMotion} from './mechanisms.js';
 import {architectureMesh} from './mesh.js';
+import {checkFinish,origin} from './surfaces/finish.js';
 const encode=x=>new TextEncoder().encode(JSON.stringify(x));
-const license={author:'Original MAZAT procedural architecture',license:'CC0-1.0',source:'architecture plan + mesh'};
+const generatedLicense={author:'Original MAZAT procedural architecture',license:'CC0-1.0',source:'architecture plan + mesh'};
 const getRows=(s,options)=>s.category==='custom'?customPlan(s,options):s.category==='plants'?plantPlan(s,options):s.category==='roads'?roadPlan(s,options):s.category==='terrain'||s.category==='water'?landscapePlan(s,options):s.category==='buildings'?buildingPlan(s,options):Object.hasOwn(EXTENDED,s.category)?extensionParts(s,planner):mechanismRows(s,componentPlan(s));
 export function compositionRows(entries,{regional=false,plans=null}={}){
  if(!Array.isArray(entries)||!entries.length||entries.length>(regional?120:24))throw Error(regional?'Use 1–120 placements per regional kit':'Use 1–24 placements per live section');
@@ -52,13 +53,15 @@ export function applyFireLinks(rows,nodes){
  pairs.sort((a,b)=>a[2]-b[2]);for(const [a,b] of pairs)connect(a,b);
  for(const n of nodes)n.fireLinks=[...links.get(n.id)];
 }
-export async function buildArchitectureKit(options,{legacy=true,lods=true,composition=null,sectionRows=null,utilityZones=null}={}){
+export async function buildArchitectureKit(options,{legacy=true,lods=true,composition=null,sectionRows=null,utilityZones=null,reserve=1.65}={}){
  const s=selection(options.type,options.style,options.size,options.material),rows=sectionRows??(composition?compositionRows(composition):getRows(s,options.building??{}));
  if(!rows.length||rows.length>96)throw Error('Live kit limited to 96 modules');
+ const sources=composition?.filter(e=>e.provenance).map(e=>e.provenance)??[];
+ const license=sources.length?{author:'MAZAT + credited sources',source:'Reconstructed outline',license:'LicenseRef-ReviewInputs',sources}:generatedLicense;
  const files=new Map(),kitRevision=await sha256(encode({version:2,s,rows})),basePalette=palette(s.style,s.material),manifest={version:1,kind:'structure',name:composition?'Custom architecture':s.label,kit:'production_architecture',kitRevision,palette:basePalette,damagedAt:.5,pieces:[],assets:{},architecture:{...s,composition:!!composition}},builders=Array.from({length:lods?3:1},()=>new StaticBuilder(basePalette,{kind:'structure',schemaVersion:1,name:s.label})),nodes=[],moduleStats=[],triangles=[0,0,0],cache=new Map();
  async function store(bytes,colliders,chunks,solver,surfaceCollision=false){const digest=await sha256(bytes),path='states/'+digest+'.glb';files.set(path,bytes);return {path,sha256:digest,sourceSha256:digest,bytes:bytes.length,colliders,chunks,solverMaterial:solver,...(surfaceCollision?{surfaceCollision:true}:{})}}
  for(const row of rows){
-  const p=material(row.material),pal=palette(row.style,row.material),key=JSON.stringify([row.size,row.material,row.pattern,row.shape,row.style,row.tint??null,row.colors??null,row.taper??null,row.apex??null,row.points??null,row.cells??null,row.heights??null,row.lift??null]),volume=row.size.reduce((a,b)=>a*b,1),health=Math.round(Math.max(28,Math.min(220,({steel:180,concrete:140,stone:115,glass:44,wood:85}[p.solver])*Math.max(.45,Math.min(1.4,volume**(1/3))))));
+  const p=material(row.material),pal=palette(row.style,row.material),key=JSON.stringify([...(row.finish?[row.finish,origin(row)]:[]),row.size,row.material,row.pattern,row.shape,row.style,row.tint??null,row.colors??null,row.taper??null,row.apex??null,row.points??null,row.cells??null,row.heights??null,row.lift??null,...(row.form?[row.form]:[])]),volume=row.size.reduce((a,b)=>a*b,1),health=Math.round(Math.max(28,Math.min(220,({steel:180,concrete:140,stone:115,glass:44,wood:85}[p.solver])*Math.max(.45,Math.min(1.4,volume**(1/3))))));
   if(row.tint!==undefined){
    if(!/^#[0-9a-f]{6}$/i.test(row.tint))throw Error('Invalid module tint');
    for(const k of Object.keys(pal))pal[k]=row.tint;
@@ -68,6 +71,7 @@ export async function buildArchitectureKit(options,{legacy=true,lods=true,compos
    if(!row.colors||typeof row.colors!=='object'||Object.entries(row.colors).some(([k,v])=>!Object.hasOwn(pal,k)||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Invalid module colours');
    Object.assign(pal,row.colors);
   }
+  if(row.finish)checkFinish(row.finish);
   let cached=cache.get(key);
   if(!cached){
    const near=architectureMesh(row,pal),bounds=near.bounds,collider={id:'solid',center:[0,0,0],size:bounds,material:p.solver},states={intact:await store(near.bytes,[collider],[],p.solver,(row.shape??'box')!=='box')};
@@ -99,7 +103,7 @@ export async function buildArchitectureKit(options,{legacy=true,lods=true,compos
  if(loads.broken.length){for(const n of nodes)n.capacity=Math.max(n.capacity,nodes.reduce((a,b)=>a+b.weight,0)*2)}
  const finalGraph=validateSupport(manifest,profile),intact=collapse(finalGraph,initialHealth(finalGraph,.5),.5);
  if(intact.broken.length)throw Error('Unstable authored assembly');
- for(const n of nodes)n.capacity=Math.max(n.weight*2,(intact.loads[n.id]??n.weight)*1.65);
+ for(const n of nodes)n.capacity=Math.max(n.weight*2,(intact.loads[n.id]??n.weight)*reserve);
  const asset={id:s.id,license,category:s.category,modules:moduleStats,lods:lodRows,scope:'Live fracture source is current GLB; legacy fallback states are approximate, not the production fracture path. Round modules use surface collisions; all LODs are render only.'};
  if(triangles[0]>20000||lods&&!(triangles[0]>=triangles[1]&&triangles[1]>=triangles[2]))throw Error('Assembly triangle budget '+triangles.join('/'));
  for(const [name,obj] of [['manifest.json',manifest],['support.json',profile],['asset.json',asset]])files.set(name,encode(obj));

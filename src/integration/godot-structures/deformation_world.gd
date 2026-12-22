@@ -5,18 +5,23 @@ const DeformedJob=preload("res://addons/mazat_structures/deformed_fracture_job.g
 const DeformDisplay=preload("res://addons/mazat_structures/deformation_display.gd")
 @export var deform_enabled:=true
 var deformations:={}
+var resting:={}
 var deformation_display:=DeformDisplay.new()
 var deformation_metrics:={}
 func configure_supported(path:String,profile:String,allow_raw:=false)->Error:
 	var err:=super.configure_supported(path,profile,allow_raw)
 	if err!=OK:return err
 	for id in pieces:deformations[id]=Deform.blank()
+	# Load ratio of every member in the sound, unloaded structure.
+	var rows:Dictionary=Model.evaluate(graph.order,graph.nodes,maximum,kinds,maximum,{},0.0,0).rows
+	for id in rows:resting[id]=rows[id].ratio
 	stress_updated.connect(advance_deformation)
 	return OK
 func deform_bounds(p:Node3D)->AABB:
 	return snapshot_info.get(p.states.intact.sha256,{}).get("bounds",AABB(Vector3(-.5,-.5,-.5),Vector3.ONE))
 func prepare_stress_job(job:RefCounted)->void:
-	if deform_enabled:job.deformation_states=deformations.duplicate()
+	if deform_enabled:
+		job.deformation_states=deformations.duplicate();job.resting=resting
 func advance_deformation(_rows:Dictionary)->void:
 	if deform_enabled and stress_job!=null and stress_job.result.has("deformations"):
 		deformations=stress_job.result.deformations
@@ -65,6 +70,7 @@ func save_supported()->Dictionary:
 	var data:=super.save_supported()
 	if data.has("ok") and not data.ok:return data
 	data.kind="structure-runtime-deformation";data.deformations=deformations.duplicate(true)
+	data.restingYield=1
 	return data
 func restore_supported(data:Dictionary)->Error:
 	if data.get("kind")!="structure-runtime-deformation" or not data.get("deformations") is Dictionary or data.deformations.size()!=pieces.size():return ERR_INVALID_DATA
@@ -72,8 +78,16 @@ func restore_supported(data:Dictionary)->Error:
 		if not Deform.valid(data.deformations.get(id)):return ERR_INVALID_DATA
 	var base:=data.duplicate();base.kind="structure-runtime-stress"
 	var err:=super.restore_supported(base)
-	if err==OK:deformations=data.deformations.duplicate(true)
+	if err==OK:
+		deformations=data.deformations.duplicate(true)
+		if not data.has("restingYield"):clear_resting_bend(data.get("thermal",{}))
 	return err
+# Older saves hold bending that members took from their own resting load. Hits
+# always cost health and heat leaves a thermal state, so a member with neither
+# was only ever bent by load. A real overload bends it again.
+func clear_resting_bend(heated:Dictionary)->void:
+	for id in deformations:
+		if health_map[id]>=maximum[id] and not heated.has(id):deformations[id]=Deform.blank()
 func _exit_tree()->void:
 	deformation_display.close(self)
 	super._exit_tree()

@@ -12,14 +12,18 @@ export const magnitude=s=>Math.max(s.elastic+s.plastic,s.buckle,s.crush,s.tear);
 export function validDeformation(s){
  return s&&Object.keys(s).length===6&&['elastic','plastic','buckle','crush','tear'].every(k=>Number.isFinite(s[k])&&s[k]>=0&&s[k]<=1)&&Array.isArray(s.direction)&&s.direction.length===3&&s.direction.every(Number.isFinite)&&Math.abs(Math.hypot(...s.direction)-1)<.01;
 }
-export function advanceDeformation(old,kind,row,damage,dt){
- const m=DEFORMATION_MATERIALS[kind],s=structuredClone(old);
+// A sound member never bends under the load it was authored to carry at rest.
+// Its yield point keeps a quarter of the reserve above that load, so members
+// still bend after losing neighbours, health or capacity.
+export const yieldPoint=(kind,resting=0)=>{const rest=clamp(resting,0,1);return Math.max(DEFORMATION_MATERIALS[kind].yield,rest+(1-rest)*.25)};
+export function advanceDeformation(old,kind,row,damage,dt,resting=0){
+ const m=DEFORMATION_MATERIALS[kind],s=structuredClone(old),limit=yieldPoint(kind,resting);
  const axial=clamp(row.axial_ratio??0,0,4),bend=clamp((row.bending_ratio??0)+(row.shear_ratio??0)*.65,0,4),ratio=clamp(row.ratio??0,0,4);
- const y=Math.max(0,ratio-m.yield),target=clamp((bend*.60+axial*.08+damage*.20)*m.elastic,0,.45);
+ const y=Math.max(0,ratio-limit),target=clamp((bend*.60+axial*.08+damage*.20)*m.elastic,0,.45);
  s.elastic+=clamp(target-s.elastic,-dt*2.2,dt*2.2);
  s.plastic=clamp(s.plastic+dt*y*m.plastic*(.25+bend*.55),0,.64);
- s.buckle=clamp(s.buckle+dt*Math.max(0,axial-m.yield)*m.buckle*.32,0,.60);
- s.crush=clamp(s.crush+dt*Math.max(0,axial-m.yield)*m.ductility*.13,0,.35);
+ s.buckle=clamp(s.buckle+dt*Math.max(0,axial-limit)*m.buckle*.32,0,.60);
+ s.crush=clamp(s.crush+dt*Math.max(0,axial-limit)*m.ductility*.13,0,.35);
  const strain=Math.max(s.plastic+s.buckle*.65,damage*.80);
  s.tear=clamp(s.tear+dt*Math.max(0,strain-(kind==='steel'?.25:.44))*m.tear*2,0,1);
  return s;

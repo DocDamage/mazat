@@ -45,8 +45,24 @@ static func clip(poly:Array,axis:int,limit:float,above:bool)->Array:
 		if keep:out.append(a)
 		if keep!=next and absf(x-y)>0.000000001:out.append(Cut.mix(a,b,clampf(x/(x-y),0,1)))
 	return out
-static func bands(faces:Array,f:Dictionary,steps:int,budget:int,tear:bool)->Array:
-	var result:=[]
+# Neighbouring triangles find the points on a shared edge separately, and
+# rounding can part them. The first of two such points stands for both, so a
+# closed module stays closed when it bends.
+const NEAR:=0.25
+static func weld(p:Vector3,seen:Dictionary)->Vector3:
+	var k:=Cut.key(p);var off:=[0,0,0]
+	for i in 3:
+		var r:float=p[i]/Cut.EPS-k[i]
+		if absf(r)>.5-NEAR:off[i]=1 if r>0 else -1
+	for x in ([0,off[0]] if off[0] else [0]):
+		for y in ([0,off[1]] if off[1] else [0]):
+			for z in ([0,off[2]] if off[2] else [0]):
+				var q=seen.get(k+Vector3i(x,y,z))
+				if q!=null and (x|y|z==0 or q.distance_squared_to(p)<Cut.EPS*Cut.EPS*NEAR):return q
+	seen[k]=p
+	return p
+static func bands(faces:Array,f:Dictionary,steps:int,budget:int,tear:bool,join:=false)->Array:
+	var result:=[];var seen:={}
 	var axis:int=f.axis;var start:float=f.bounds.position[axis];var length:float=f.length
 	for face in faces:
 		var lo:=minf(face[0][0][axis],minf(face[1][0][axis],face[2][0][axis]))
@@ -62,16 +78,16 @@ static func bands(faces:Array,f:Dictionary,steps:int,budget:int,tear:bool)->Arra
 			var warped:=[]
 			for v in poly:
 				var w:=transform_vertex(v[0],v[1],f,(-1.0 if band<steps*.5 else 1.0) if tear else 0.0)
-				warped.append(Cut.vert(w[0],w[1],v[2]))
+				warped.append(Cut.vert(weld(w[0],seen) if join else w[0],w[1],v[2]))
 			Cut.emit(result,warped,face[3])
 			if result.size()>budget:return []
 	return result
-static func warp_faces(faces:Array,bounds:AABB,state:Dictionary,budget:int,tear:=false,preferred:=4)->Array:
+static func warp_faces(faces:Array,bounds:AABB,state:Dictionary,budget:int,tear:=false,preferred:=4,join:=false)->Array:
 	if faces.size()>budget:return []
 	var f:=frame(bounds,state)
 	var steps:=preferred
 	while steps>=2:
-		var output:=bands(faces,f,steps,budget,tear)
+		var output:=bands(faces,f,steps,budget,tear,join)
 		if not output.is_empty():return output
 		steps=int(steps/2)
 	# Preserve hard cap. Dense arbitrary meshes still deform their existing vertices.

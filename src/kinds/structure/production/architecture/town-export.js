@@ -1,41 +1,17 @@
+import {assignLots} from './skin/lots.js';
+import {approveBlock} from './skin/block.js';
 import {Quaternion,Vector3} from 'three';
 import {TOWN_PLACES,TOWN_TILE,TOWN_ATTRIBUTION} from './town-places.js';
 import {loadTown,townModel,townTile,clip} from './town.js';
 import {compositionRows} from './kit.js';
 import {buildRegionalKit} from './regions.js';
-import {roadReach} from './roads.js';
+import {walkLines} from './town-walks.js';
 // Exports a town as engine-ready tiles: each tile is a regional kit (the same
 // format as an assembled architecture export) plus tile.json with its water
 // volumes and the lines people walk along. town.json indexes the tiles.
 //   town/town.json
 //   town/tiles/t_<i>_<j>/regions.json, manifest.json, …, tile.json
 const T=TOWN_TILE,encode=x=>new TextEncoder().encode(JSON.stringify(x));
-const CAR=['street','main_street','country_road'];
-// Sidewalk centre lines, as [lateral offset, height] per road type.
-const WALKS={street:[[4.25,.24]],main_street:[[7.55,.24]],country_road:[[3.85,.08]],gravel_lane:[[0,.08]],footpath:[[0,.1]]};
-function offsetLine(p,d){
- return p.map((q,i)=>{
-  const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
-  return [q[0]-dz/l*d,q[1]+dx/l*d,q[2]];
- });
-}
-// Walk lines of the whole town, world coordinates with heights.
-function walkLines(m){
- const lines=[];
- for(const r of m.roads){
-  const sides=r.type==='street'||r.type==='main_street'?{both:[1,-1],left:[1],right:[-1],none:[]}[r.sides]:[1];
-  for(const [d,lift] of WALKS[r.type]??[])for(const s of d?sides:[0])lines.push(offsetLine(r.path,d*s).map(q=>[q[0],q[1],q[2]+lift]));
- }
- // Crosswalks: across each intersection arm, linking the sidewalks.
- for(const c of m.crossings){
-  const reach=c.road==='main_street'?7.55:4.25,mid=(roadReach(c.road)+reach+2.5)/2+.5,a=c.rotation*Math.PI/180;
-  for(const deg of c.kind==='cross'?[0,90,180,270]:[0,180,270]){
-   const t=deg*Math.PI/180-a,along=[Math.cos(t),Math.sin(t)],across=[-along[1],along[0]],o=[c.at[0]+along[0]*mid,c.at[1]+along[1]*mid];
-   lines.push([[o[0]-across[0]*reach,o[1]-across[1]*reach,c.y+.12],[o[0]+across[0]*reach,o[1]+across[1]*reach,c.y+.12]]);
-  }
- }
- return lines;
-}
 // Water volumes of a tile: each water slab's outline and surface, tile-local.
 function waterVolumes(entries){
  const out=[];
@@ -49,20 +25,34 @@ function waterVolumes(entries){
 }
 export const tileId=(i,j)=>'t_'+i+'_'+j;
 // write(path,bytes) is awaited for every file; progress(done,total) after each tile.
-export async function exportTown(id,{seed=1,season='summer',area=null,spawn=null,write,progress=()=>{}}){
+export async function exportTown(id,{seed=1,season='summer',area=null,spawn=null,lots=[],write,progress=()=>{}}){
  const place=TOWN_PLACES[id];if(!place)throw Error('Unknown town');
- const data=await loadTown(id),m=townModel(id,data,seed);
+ const data=await loadTown(id),plain=townModel(id,data,seed),m=assignLots(plain,lots);
  const [i0,j0,i1,j1]=area??[0,0,m.cols-1,m.rows-1];
  if(![i0,j0,i1,j1].every(Number.isInteger)||i0<0||j0<0||i1>=m.cols||j1>=m.rows||i0>i1||j0>j1)throw Error('Invalid town area');
+ for(const h of m.houses)if(h.skinEntry){
+  const [i,j]=h.c.map(n=>Math.floor(n/T));
+  if(i<i0||i>i1||j<j0||j>j1)throw Error('Reviewed lot outside selected area');
+ }
+ // Refuse a block that does not fit before the first file is written.
+ const block=approveBlock(plain,lots);
  const lines=walkLines(m),tiles=[],total=(i1-i0+1)*(j1-j0+1);let done=0;
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
   const t=townTile(m,i,j,{season}),e=t.entries,folder='town/tiles/'+tileId(i,j)+'/';
-  const kit=await buildRegionalKit({...e[0],building:e[0].options},{legacy:false,composition:e});
+  const kit=await buildRegionalKit({...e[0],building:e[0].options},{legacy:true,composition:e});
   // Godot reads the piece states and LOD proxies; current.glb is a preview only.
   for(const [p,b] of kit.files)if(!/(^|\/)current\.glb$/.test(p))await write(folder+p,b);
   const x0=i*T,z0=j*T,cx=x0+T/2,cz=z0+T/2,walk=[];
   for(const l of lines)for(const piece of clip(l,x0,z0,x0+T,z0+T))if(piece.length>1)walk.push(piece.map(q=>[+(q[0]-cx).toFixed(2),+q[2].toFixed(2),+(q[1]-cz).toFixed(2)]));
-  const info={version:1,kind:'mazat-town-tile',id:tileId(i,j),i,j,origin:[cx,0,cz],water:waterVolumes(e),walk,stats:t.stats};
+  const bindings=[];
+  for(const [slot,entry] of e.entries()){
+   if(!entry.uid)continue;
+   const prefix='p'+slot+'_';
+   for(const section of kit.sections)for(const row of section.kit.rows)if(row.id.startsWith(prefix)){
+    bindings.push({logical:entry.uid+'/base/'+row.id.slice(prefix.length),section:section.id,runtime:row.id});
+   }
+  }
+  const info={...(bindings.length?{bindings}:{}),version:1,kind:'mazat-town-tile',id:tileId(i,j),i,j,origin:[cx,0,cz],water:waterVolumes(e),walk,stats:t.stats};
   await write(folder+'tile.json',encode(info));
   tiles.push({id:tileId(i,j),i,j,path:'tiles/'+tileId(i,j),origin:[cx,0,cz],buildings:t.stats.counts.building+t.stats.counts.shed,water:info.water.length>0,regions:kit.regionIndex.regions.length});
   progress(++done,total);
@@ -72,6 +62,7 @@ export async function exportTown(id,{seed=1,season='summer',area=null,spawn=null
  const start=spawn??lines.flat().filter(q=>q[0]>=i0*T&&q[0]<(i1+1)*T&&q[1]>=j0*T&&q[1]<(j1+1)*T).sort((a,b)=>Math.hypot(a[0]-mid[0],a[1]-mid[1])-Math.hypot(b[0]-mid[0],b[1]-mid[1]))[0]??[mid[0],mid[1],m.height(...mid)];
  const index={version:1,kind:'mazat-town',id,name:place.name,attribution:TOWN_ATTRIBUTION,seed,season,tile:T,cols:m.cols,rows:m.rows,area:[i0,j0,i1,j1],datum:m.datum,
   spawn:[+start[0].toFixed(2),+(start[2]+1).toFixed(2),+start[1].toFixed(2)],tiles};
+ if(block.length)await write('town/lots.json',encode({version:1,kind:'mazat-town-lots',town:id,seed,lots:block.map(({problems,tile,...l})=>({...l,tile:tileId(...tile)}))}));
  await write('town/town.json',encode(index));
  return index;
 }
