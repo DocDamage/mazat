@@ -2,6 +2,7 @@ import {
   traits,
   enabled,
   earDefaults,
+  hatDefaults,
   wingDefaults,
   wingPoses,
   wingGroups,
@@ -131,7 +132,7 @@ export function resetSection(p, initial, tab) {
     ],
     Hair: ["style", "hair", "locks", "hairTips"],
     Body: ["tone", "build", "wings", "wingColors", "wingPose", "weapon", "offhand", "softTissue"],
-    Clothes: ["earrings", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
+    Clothes: ["hat", "hatColors", "earrings", "toenails", "outfit", "wear", "textures", "tints", "fashion"],
   };
   for (const k of keys[tab])
     if (initial[k] === undefined) delete p[k];
@@ -676,6 +677,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       p[key] || "none",
       (value) =>
         change((q) => {
+          if (key === "hat" && value !== q.hat) delete q.hatColors;
           if (value === "none") delete q[key];
           else q[key] = value;
         }),
@@ -758,7 +760,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     root.append(reset);
   }
   function rack(hair) {
-    const tabs = hair ? styles : { ...clothes, Earrings: "Earrings" },
+    const tabs = hair ? styles : { ...clothes, Hats: "Hats", Earrings: "Earrings" },
       field = hair ? "locks" : "wear",
       defaultSlot = hair ? "AllHair" : "Tops";
     const shaved = hair && p.locks?.AllHair === bald;
@@ -772,6 +774,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     for (const [key, label] of order) {
       if (shaved && key === "Base") continue;
       if (
+        key !== "Hats" &&
         key !== "Earrings" &&
         key !== defaultSlot &&
         !lib.pieces?.some((x) => x.slot === key)
@@ -779,7 +782,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         continue;
       const b = node(
         "button",
-        chosen[key] || (key === "Earrings" && enabled(p.earrings))
+        chosen[key] || (key === "Hats" && enabled(p.hat)) || (key === "Earrings" && enabled(p.earrings))
           ? "filled"
           : "",
         label,
@@ -787,6 +790,8 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       b.setAttribute("aria-pressed", slot === key);
       b.onclick = () => {
         delete root.dataset.material;
+        if (!hair && (key === "Hats" || slot === "Hats"))
+          parts.cameraView?.(key === "Hats" ? "face" : "full");
         root.dataset[field] = key;
         root.scrollTop = 0;
         panel(root, tab, p, lib, parts, change, upload, tissue);
@@ -794,6 +799,13 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       row.append(b);
     }
     root.append(row);
+    if (slot === "Hats") {
+      heading("Hats");
+      traitPicker("hat");
+      root.lastElementChild.classList.add("hat-grid");
+      if (enabled(p.hat)) palette("hatColors", hatDefaults[p.hat], "Hat color", "Custom hat hex color");
+      return;
+    }
     if (slot === "Earrings") {
       heading("Earrings");
       traitPicker("earrings");
@@ -868,7 +880,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
     heading(
       tabs[slot],
       tiles.find((x) => x.value === selected)?.label ||
-        tiles.length + " options",
+        t("{count} options").replace("{count}", tiles.length),
     );
     if (hair) {
       const groups = [...new Set(tiles.map((x) => x.group).filter(Boolean))];
@@ -1229,7 +1241,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
       options(
         brows.map((n) => ({
           value: n,
-          label: "Brow " + n,
+          label: t("Brow") + " " + n,
           img: "features/brow-" + n + ".png",
         })),
         p.brow,
@@ -1414,7 +1426,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
   } else if (tab === "Clothes") {
     if (stock) rack(false);
     const slot = root.dataset.wear;
-    if (slot === "Earrings") return;
+    if (slot === "Earrings" || slot === "Hats") return;
     const selected = stock && lib.pieces?.find((r) => r.id === p.wear?.[slot]);
     const variants = finishes(lib.pieces || [], selected, stock?.body);
     if (variants.length > 1) {
@@ -1530,7 +1542,7 @@ export function panel(root, tab, p, lib, parts, change, upload, tissue) {
         const n = (duplicates.get(label) || 0) + 1;
         duplicates.set(label, n);
         select.add(
-          new Option(n === 1 ? label : label + " · Variant " + n, key),
+          new Option(t(label) + (n === 1 ? "" : " · " + t("Variant") + " " + n), key),
         );
       }
       current =

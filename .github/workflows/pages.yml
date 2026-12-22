@@ -52,9 +52,14 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" Mazat.zip --clobber
           else
+            awk -v version="$version" '
+              /^## / { if (found) exit; found = ($2 == version) }
+              found { print }
+            ' ../../CHANGELOG.md > release-notes.md
+            echo "Download Mazat.zip for Windows and macOS. Extract the full folder and follow START HERE.txt. Includes the editor, templates, character assets and agent tools." >> release-notes.md
             gh release create "$tag" Mazat.zip --target "$GITHUB_SHA" --latest \
               --title "Mazat Studio v$version · ${GITHUB_SHA:0:12}" \
-              --notes "Download Mazat.zip for Windows and macOS. Extract the full folder and follow START HERE.txt. Includes the editor, templates, character assets and agent tools."
+              --notes-file release-notes.md
           fi
   publish:
     needs: build

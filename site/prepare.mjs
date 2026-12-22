@@ -231,6 +231,7 @@ for (const path of [
     "grips",
     "groom",
     "hair",
+    "hats",
     "layers",
     "markings",
     "muscles",

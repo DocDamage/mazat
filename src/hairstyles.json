@@ -1,6 +1,12 @@
 {
   "AllHair": {
     "Crops": {
+      "Caesar crop": ["AllHair-caesar"],
+      "High quiff": ["AllHair-quiff"],
+      "Ivy side part": ["AllHair-ivy"],
+      "Neat side part": ["AllHair-neat"],
+      "Short high top": ["AllHair-high-short"],
+      "Short afro": ["AllHair-afro-short"],
       "Spiked crop": ["AllHair-221"],
       "Taper fade": ["Tio"],
       "Split crop": ["Rimor"],
@@ -13,6 +19,8 @@
       "Bowl cut": ["AllHair-242"]
     },
     "Layers": {
+      "Curtain part": ["AllHair-curtains"],
+      "Windswept spikes": ["AllHair-tempest"],
       "Soft shag": ["AllHair-253"],
       "Tousled shag": ["AllHair-254"],
       "Swept shag": ["AllHair-250"],
@@ -43,6 +51,7 @@
       "Loose waves": ["Ella"]
     },
     "Ponytails": {
+      "Warrior tail": ["AllHair-ronin"],
       "Side pony": ["AllHair-218"],
       "Low pony": ["AllHair-237"],
       "Long bunches": ["AllHair-228"],

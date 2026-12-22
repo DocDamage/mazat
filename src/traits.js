@@ -33,7 +33,25 @@ const held = { sword: "Sword", wand: "Wand", pistol: "Pistol", shield: "Shield" 
 export const heldSlots = { right: "weapon", left: "offhand" };
 export const traitImage = (key, value) =>
   "pieces/" + (key === "offhand" ? "weapon" : key) + "-" + value + ".webp";
+export const hatDefaults = {
+  ranger: { primary: "#ad6340", secondary: "#493044", tertiary: "#ffcb68" },
+  beret: { primary: "#29847e", secondary: "#203452", tertiary: "#f2be58" },
+  officer: { primary: "#35446c", secondary: "#1e2036", tertiary: "#efbd62" },
+  witch: { primary: "#392c50", secondary: "#ad4671", tertiary: "#ffc667" },
+  sun: { primary: "#f3cb86", secondary: "#e7604b", tertiary: "#ffc954" },
+  cap: { primary: "#c43e40", secondary: "#55253b", tertiary: "#fff1d5" },
+  beanie: { primary: "#35496a", secondary: "#536889", tertiary: "#ffbf49" },
+};
 export const traits = {
+  hat: {
+    ranger: "Frontier hat",
+    beret: "Feather beret",
+    officer: "Peaked cap",
+    witch: "Starlight hat",
+    sun: "Straw sun hat",
+    cap: "Baseball cap",
+    beanie: "Cuffed beanie",
+  },
   ears: {
     deer: "Deer",
     rabbit: "Rabbit",
@@ -85,19 +103,24 @@ export function validateTraits(p) {
       (typeof p[k] !== "string" || !Object.hasOwn(choices, p[k]))
     )
       throw Error("Unknown " + k);
-  if (
-    p.earColors !== undefined &&
-    (!p.earColors ||
-      typeof p.earColors !== "object" ||
-      Array.isArray(p.earColors) ||
-      Object.entries(p.earColors).some(
+  for (const field of ["earColors", "hatColors"]) {
+    const colors = p[field];
+    if (colors === undefined) continue;
+    if (
+      !colors ||
+      typeof colors !== "object" ||
+      Array.isArray(colors) ||
+      Object.entries(colors).some(
         ([k, v]) =>
           !Object.hasOwn(earDefaults, k) ||
           typeof v !== "string" ||
           !/^#[\da-f]{6}$/i.test(v),
-      ))
-  )
-    throw Error("Invalid ear colors");
+      )
+    )
+      throw Error(
+        field === "earColors" ? "Invalid ear colors" : "Invalid hat colors",
+      );
+  }
   if (
     p.wingColors !== undefined &&
     (!p.wingColors ||

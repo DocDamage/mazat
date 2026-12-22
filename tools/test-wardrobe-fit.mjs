@@ -10,7 +10,7 @@ import {
 import { bald, defaultScalp, hairRack, normalizeHair } from "../src/hair.js";
 import { selectPiece } from "../src/pieces.js";
 import { brows, sculptStarter, validate } from "../src/catalog.js";
-import { validateTraits } from "../src/traits.js";
+import { traits, validateTraits } from "../src/traits.js";
 import { compose, editableParts, imageAt } from "../src/compose.js";
 import { readAvatar } from "../src/avatar.js";
 import { fitBrows, stream } from "../src/fit.js";
@@ -196,6 +196,43 @@ test("retired robe outfits reopen with separates and without stale fabric edits"
     assert.deepEqual(p.tints, {});
   }
 });
+test("hats, short cuts and shirts survive head binding and VRM export", async () => {
+  assert.throws(() => validateTraits({ hat: "missing" }));
+  assert.throws(() => validateTraits({ hatColors: { primary: "red" } }));
+  assert.throws(() => validateTraits({ hatColors: { unknown: "#112233" } }));
+  const cuts = ["caesar", "quiff", "ivy", "curtains", "tempest", "ronin"];
+  const shirts = ["Combat", "Polo", "Oxford", "Henley"];
+  for (const [i, hat] of Object.keys(traits.hat).entries()) {
+    const p = sculptStarter(i % 2 ? "Yvette-Proto" : "Rimor");
+    p.build = ["Sculpt", "Chibi", "PS2"][i % 3];
+    p.hat = hat;
+    p.hatColors = { primary: "#ba2077" };
+    const id = "Tops-" + shirts[i % shirts.length];
+    selectPiece(p, "Tops", id, catalog);
+    selectPiece(p, "AllHair", i < cuts.length ? "AllHair-" + cuts[i] : bald, catalog);
+    const model = readAvatar(await compose(p, lib, load));
+    const { doc } = model;
+    assert.ok(doc.materials.some(m => m.extras?.mazatFabric?.key?.startsWith(id + ".")), id);
+    const head = doc.extensions.VRMC_vrm.humanoid.humanBones.head.node;
+    const hair = doc.nodes.find(n => n.name === "Hair" && n.mesh != null);
+    const part = doc.meshes[hair.mesh].primitives.find(q =>
+      doc.materials[q.material].name.endsWith(traits.hat[hat]));
+    assert.ok(part, hat);
+    assert.ok(doc.materials[part.material].extensions?.VRMC_materials_mtoon, hat);
+    const tex = decode(imageAt(model, part.material));
+    assert.deepEqual([...tex.data.slice(0, 3)], [186, 32, 119], hat);
+    const a = part.attributes;
+    assert.ok(stream(model, a.POSITION).every(Number.isFinite), hat);
+    const weights = stream(model, a.WEIGHTS_0);
+    const joints = stream(model, a.JOINTS_0);
+    assert.ok(joints.length > 0);
+    for (let j = 0; j < joints.length; j += 4) {
+      assert.equal(doc.skins[hair.skin].joints[joints[j]], head, hat);
+      assert.equal(weights[j], 1, hat);
+    }
+  }
+});
+
 test("ear color overrides are optional and validated by channel", () => {
   validateTraits({ ears: "deer" });
   validateTraits({

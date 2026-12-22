@@ -55,6 +55,14 @@ module.exports = async function testLibrary(page) {
     await btn.click();
     await ready();
   }
+  await page.locator(".slot-tabs").getByRole("button", {name:"Hats"}).click();
+  await page.locator(".hat-grid").getByRole("button", {name:"Feather beret"}).click();
+  await ready();
+  await page.locator(".dye-tabs").getByRole("button", {name:"Secondary"}).click();
+  const trim = page.getByLabel("Custom hat hex color");
+  await trim.fill("#342a65");
+  await trim.press("Enter");
+  await ready();
   await page.click('[data-tab="Face"]');
   const brows = page.locator(".brow-colors");
   const hex = brows.locator("input");
@@ -76,6 +84,8 @@ module.exports = async function testLibrary(page) {
   const [save] = await Promise.all([page.waitForEvent("download"),page.click("#save")]);
   const buffer = fs.readFileSync(await save.path());
   const project = JSON.parse(buffer);
+  assert.equal(project.hat, "beret");
+  assert.equal(project.hatColors.secondary, "#342a65");
   assert.equal(project.browColor, "#a26439");
   assert.notDeepEqual(project.locks,fromTemplate("mika").locks);
   assert.notDeepEqual(project.wear,fromTemplate("mika").wear);
@@ -84,6 +94,10 @@ module.exports = async function testLibrary(page) {
   await ready();
   await page.click('[data-tab="Face"]');
   assert.equal(await hex.inputValue(), "#a26439");
+  await page.click('[data-tab="Clothes"]');
+  await page.locator(".slot-tabs").getByRole("button", {name:"Hats"}).click();
+  await page.locator(".dye-tabs").getByRole("button", {name:"Secondary"}).click();
+  assert.equal(await trim.inputValue(), "#342a65");
   await exportModel("Sculpt");
   await page.click("#home");
   await page.click("#saved .remove-recent");
@@ -117,5 +131,5 @@ module.exports = async function testLibrary(page) {
   await page.click("#discard");
   await page.waitForSelector("#recovery", {state:"hidden"});
   console.log("GLB, turnaround and draft recovery passed");
-  console.log("Hair, wardrobe and brow edits, project reopen and export passed");
+  console.log("Hair, hats, wardrobe and brow edits, project reopen and export passed");
 };

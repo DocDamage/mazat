@@ -1,15 +1,16 @@
 #settings {
   flex: none;
-  margin-left: 10px;
+  margin-inline-start: 10px;
 }
 body:has(#landing:not([hidden])) #settings {
   background: #19191daa;
   border: 1px solid #ffedbe73;
   color: #ffebbf;
-  margin: 0 3.5vw 0 0;
+  margin: 0;
+  margin-inline-end: 3.5vw;
 }
 #home-actions {
-  padding-right: 0;
+  padding-inline-end: 0;
 }
 .themes {
   display: flex;
@@ -191,7 +192,7 @@ h3 small {
   outline-color: #36363a;
 }
 :root[data-theme="light"] input[type="range"] {
-  background: linear-gradient(90deg, #bf501a var(--pct), #dbdbe2 var(--pct));
+  background: linear-gradient(var(--range-angle, 90deg), #bf501a var(--pct), #dbdbe2 var(--pct));
 }
 :root[data-theme="light"] dialog {
   --gold: #a84511;
@@ -220,7 +221,7 @@ h3 small {
 }
 @media (max-width: 760px) {
   #settings {
-    margin-left: 3px;
+    margin-inline-start: 3px;
     width: 33px;
   }
   .bar {
@@ -561,7 +562,8 @@ h3 small {
   display: none;
 }
 .backgrounds {
-  padding: 7px 11px 7px 14px;
+  padding-block: 7px;
+  padding-inline: 14px 11px;
   gap: 10px;
 }
 .backgrounds button:has(svg),
@@ -580,13 +582,13 @@ h3 small {
   filter: drop-shadow(0 1px 1px #0008);
 }
 .backgrounds button[data-bg="day"] {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   position: relative;
 }
 .backgrounds button[data-bg="day"]::before {
   content: "";
   position: absolute;
-  left: -9px;
+  inset-inline-start: -9px;
   top: 4px;
   width: 1px;
   height: 18px;
@@ -613,7 +615,7 @@ h3 small {
 }
 @container (max-width:355px) {
   .backgrounds {
-    left: 5px;
+    inset-inline-start: 5px;
     gap: 5px;
     padding-inline: 6px;
   }
@@ -621,7 +623,7 @@ h3 small {
     width: 20px;
   }
   .tools {
-    right: 5px;
+    inset-inline-end: 5px;
     gap: 0;
   }
 }
@@ -780,7 +782,7 @@ h3 small {
     width: 34px;
   }
   #home-actions {
-    padding-right: 3px;
+    padding-inline-end: 3px;
   }
 }
 
@@ -790,7 +792,7 @@ h3 small {
 .finish-count {
   position: absolute;
   bottom: 4px;
-  right: 4px;
+  inset-inline-end: 4px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -967,6 +969,8 @@ h3 small {
 .trait-grid button.option:has(img){display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px}
 .trait-grid .option img{display:block;width:100%;aspect-ratio:1.22;object-fit:contain;background:radial-gradient(ellipse,#c7c4c7,#aaa8b7);border-radius:7px}
 .trait-grid .option span{position:static;display:block;white-space:normal;padding:6px 3px;line-height:1.3}
+.trait-grid.hat-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.hat-grid .option span {font-size:11px; padding:5px 1px}
 .trait-grid .option:hover {background:color-mix(in srgb,currentColor 15%,transparent)}
 .clothes-search {display:flex;gap:8px;margin:12px 0 0}
 .clothes-search > * {min-width:0;flex:1;padding:7px 10px;font:inherit;font-size:13px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid #8885;border-radius:8px}

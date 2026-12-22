@@ -127,7 +127,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
     ...(shaved ? [] : Object.entries(p.locks || {})),
   ];
   const separates = p.outfit === "none" || Object.keys(p.wear || {}).length > 0;
-  const adorn = [p.ears, p.facialHair, p.earrings].some(enabled);
+  const adorn = [p.ears, p.facialHair, p.earrings, p.hat].some(enabled);
   const winged = enabled(p.wings);
   if (!names.length && !separates && !adorn && !winged && !shaved && (p.base === "import" || !color)) return {};
   if (p.base === "import")
@@ -184,7 +184,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
   const scalp = bounds(model, /_HairBack_/);
   const scale = scalp.max[0] / 0.0961;
   const shift = [0, scalp.max[1] - 1.658 * scale, scalp.min[2] + 0.139 * scale];
-  async function append(mesh, material, { file, n, count }, hair = false, row) {
+  async function append(mesh, material, { file, n, count, coils }, hair = false, row) {
     const data = await get(file);
     const f = (offset, size) =>
       new Float32Array(data.buffer, data.byteOffset + offset, size);
@@ -196,12 +196,19 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       index;
     let j, w;
     if (hair) {
-      ({ pos, normal, uv, index } = buildLocks(
-        pos,
-        uv,
-        p.build === "Chibi",
-        p.build === "PS2",
-      ));
+      if (coils) {
+        // The curls share a continuous surface. Only the guide-based cuts
+        // need strand extrusion. Keep cached source buffers in scalp space.
+        pos = pos.slice();
+        index = u(n * 32, count);
+      } else {
+        ({ pos, normal, uv, index } = buildLocks(
+          pos,
+          uv,
+          p.build === "Chibi",
+          p.build === "PS2",
+        ));
+      }
       n = pos.length / 3;
       const head = doc.skins[node("Hair").skin].joints.findIndex(
         (i) => doc.nodes[i].name === "J_Bip_C_Head",
@@ -275,7 +282,11 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
       if (moves) ({ pos, normal } = shapeGarment(pos, normal, moves, unit));
     }
     mesh.primitives.push({
-      ...(hair && p.build === "PS2" ? { extras: { mazatLock: true } } : {}),
+      ...(coils
+        ? { extras: { mazatCoils: true } }
+        : hair && p.build === "PS2"
+          ? { extras: { mazatLock: true } }
+          : {}),
       material,
       indices: accessor(
         index,
@@ -534,6 +545,7 @@ export async function pieces(model, p, rig, load, fabricMap, color) {
     accessories({
       doc,
       wig: wig.primitives,
+      scalp,
       accessor,
       textures: maps,
       p,

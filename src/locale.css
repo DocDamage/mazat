@@ -1,0 +1,68 @@
+/* Keep the logo and decorative flourishes in their original order. */
+.crest, .subtitle, .fabric-hex, output, #brief, .handoff textarea, .engine-docs {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+:root:is(:lang(ar), :lang(hi)) :is(.subtitle, h2, h3, #name, .hair-caption) {
+  letter-spacing: normal;
+}
+:root:is(:lang(ar), :lang(hi)) .subtitle {
+  font-size: clamp(14px, 1.2vw, 20px);
+}
+:root:is(:lang(ar), :lang(hi)) nav button {
+  font-size: 12px;
+}
+:root[dir="rtl"] {
+  --range-angle: 270deg;
+}
+:root[dir="rtl"] .copy button::before {
+  transform: translateX(120%);
+}
+:root[dir="rtl"] .copy button:hover::before {
+  transform: translateX(-115%);
+}
+:root[dir="rtl"] :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-right, #undo svg, #redo svg) {
+  scale: -1 1;
+}
+:root[dir="rtl"] .card {
+  border-radius: 18px 5px 5px 5px;
+}
+:root[dir="rtl"] :is(.caption strong, .model-item span, .hair-caption, h3 small) {
+  unicode-bidi: plaintext;
+}
+@media (min-width: 761px) {
+  /* The footage leaves space for type on the left. Reflect the backdrop only. */
+  :root[dir="rtl"] .mural { transform-origin: center; }
+  :root[dir="rtl"] .mural,
+  :root[dir="rtl"] .hero::before {
+    scale: -1 1;
+  }
+  :root[dir="rtl"] .cinema .scenes {
+    right: auto;
+    left: var(--gutter);
+  }
+  :root[dir="rtl"] .naming #name {
+    padding: 10px 15px 10px 32px;
+  }
+}
+/* The horizontal category bar scrolls, so each translated label can keep its width. */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
+  #categories button {
+    min-inline-size: max-content;
+    padding-inline: 4px;
+  }
+}
+/* Short landscape panels need room for labels in the first tile. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 800px) {
+  #controls :is(.looks, .irises) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #controls .shade-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #controls .swatches:not(.fabric-colors, .hair-colors, .shade-colors) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #controls .option { overflow-wrap: anywhere; }
+}
+:root[data-theme="light"] #app-version {
+  color: #fff9ed;
+  text-shadow: 0 1px 4px #000;
+  opacity: 1;
+}

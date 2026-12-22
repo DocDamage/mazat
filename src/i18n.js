@@ -1,25 +1,9 @@
-export const languages = {
-  en: "English",
-  ja: "日本語",
-  "zh-Hans": "简体中文",
-  es: "Español",
-  "pt-BR": "Português (Brasil)",
-  ko: "한국어",
-  tr: "Türkçe",
-};
+import { languages, resolveLanguage } from "./languages.js";
+export { languages, resolveLanguage };
 const tables = import.meta.glob("./locales/*.json", {
   eager: true,
   import: "default",
 });
-export function resolveLanguage(locales) {
-  for (const tag of locales) {
-    const code = tag.split("-")[0].toLowerCase();
-    if (code === "pt") return "pt-BR";
-    if (code === "zh" && !/-(Hant|TW|HK|MO)\b/i.test(tag)) return "zh-Hans";
-    if (Object.hasOwn(languages, code)) return code;
-  }
-  return "en";
-}
 let choice = "system";
 try {
   choice = localStorage.getItem("mazat-language") || choice;
@@ -28,23 +12,28 @@ if (!Object.hasOwn(languages, choice)) choice = "system";
 export const languageChoice = () => choice;
 let messages;
 export function t(key) {
-  return Object.hasOwn(messages, key) ? messages[key] : key;
+  if (Object.hasOwn(messages, key)) return messages[key];
+  if (typeof key === "string" && /^Tone \d+$/.test(key))
+    return t("Tone") + key.slice(4);
+  return key;
 }
-function apply() {
-  const lang =
-    choice === "system" ? resolveLanguage(navigator.languages) : choice;
+export function applyLanguage() {
+  const lang = choice === "system"
+    ? resolveLanguage(navigator.languages, navigator.language)
+    : choice;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   messages = tables["./locales/" + lang + ".json"] ?? {};
   document.documentElement.lang = lang;
   document.title = "Mazat · " + t("Character Studio");
 }
-apply();
+applyLanguage();
 export function setLanguage(value) {
   if (value !== "system" && !Object.hasOwn(languages, value)) return;
   choice = value;
   try {
     localStorage.setItem("mazat-language", value);
   } catch {}
-  apply();
+  applyLanguage();
 }
 // Capture only the app's static labels before populating projects and asset names.
 // Reapply these bindings in place so switching languages preserves edits and focus.

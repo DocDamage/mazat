@@ -8,6 +8,7 @@ import { compose, imageAt } from "../src/compose.js";
 import { wardrobeCatalog, normalizeOutfit } from "../src/wardrobe.js";
 import { bald, normalizeHair, hairStyle } from "../src/hair.js";
 import { clothes, styles } from "../src/pieces.js";
+import { traits } from "../src/traits.js";
 import { presets, shadingFor, ranges } from "../src/shading.js";
 import { sculptStarter } from "../src/catalog.js";
 import { templates, fromTemplate } from "../src/templates.js";
@@ -25,6 +26,10 @@ test("app and lockfile versions agree", () => {
   assert.equal(JSON.parse(readFileSync("package.json")).version,
     JSON.parse(readFileSync("package-lock.json")).packages[""].version,
     "Bump the app with npm version so the lockfile agrees");
+});
+
+test("saved hats are still available", () => {
+  assert.deepEqual(Object.keys(traits.hat).sort(), recorded.hats);
 });
 
 test("every released item still resolves in its saved slot or has a migration", () => {
@@ -69,7 +74,11 @@ test("all hair and both body fits have valid buffers, triangles and skin weights
       assert.ok(triangles.every(i => i < n), file);
       const attributes = new Float32Array(bytes.buffer, 0, n * 8);
       assert.ok(attributes.every(Number.isFinite), file);
-      if (row.shape) {
+      if (row.shape?.coils) {
+        for (let i = 3 * n; i < 6 * n; i += 3)
+          assert.ok(Math.abs(Math.hypot(...attributes.subarray(i, i + 3)) - 1) < 0.001, file);
+        assert.ok(attributes.subarray(6 * n).every(x => x >= 0 && x <= 1), file);
+      } else if (row.shape) {
         assert.equal(n % 5, 0, file);
         for (const mode of ["Sculpt", "Chibi", "PS2"]) {
           const mesh = buildLocks(attributes.subarray(0, n * 3), attributes.subarray(n * 6),
@@ -149,6 +158,38 @@ async function roundTrip(project) {
     assert.equal(doc.asset.extras.mazatBuild, project.build);
   return doc;
 }
+
+test("coiled cuts share the strand texture and keep their rig across exports", async () => {
+  const cuts = ["AllHair-high-short", "AllHair-afro-short"];
+  const extra = rows.find(r => r.slot === "Ahoge" && r.shape);
+  const hair = "Medium Brown";
+  for (const build of ["Sculpt", "Chibi", "PS2"]) {
+    // Each build may downsample or tint its atlas. Compare with a strand
+    // cut exported through the same preset and build, not the raw PNG.
+    const reference = readAvatar(await compose({
+      ...fromTemplate("mika"), build, hair, locks: { AllHair: "AllHair-caesar" },
+    }, lib, async file => load(file)));
+    const head = reference.doc.nodes.find(n => n.name === "Hair");
+    const first = reference.doc.meshes[head.mesh].primitives[0];
+    const source = imageAt(reference, first.material);
+    assert.ok(source?.length);
+    for (const AllHair of cuts) {
+      const model = readAvatar(await compose({
+        ...fromTemplate("mika"), build, locks: { AllHair, Ahoge: extra.id }, hair,
+        values: { hairLength: 40, hairVolume: -35 },
+      }, lib, async file => load(file)));
+      const { doc } = model;
+      const node = doc.nodes.find(n => n.name === "Hair");
+      const primitives = doc.meshes[node.mesh].primitives;
+      const coils = primitives.filter(q => q.extras?.mazatCoils);
+      assert.equal(coils.length, 1, build);
+      const [shell] = coils;
+      assert.ok(doc.accessors[shell.attributes.WEIGHTS_0].count > 0);
+      assert.ok(primitives.some(q => q !== shell && q.material === shell.material));
+      assert.deepEqual(imageAt(model, shell.material), source, build + " " + AllHair);
+    }
+  }
+});
 
 test("v1 projects from the original release and current templates export rigged VRMs", async () => {
   const seen = new Set();

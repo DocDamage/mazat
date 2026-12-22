@@ -393,7 +393,7 @@ export function playback(failed = () => {}) {
         if (group) {
           if (!groups.has(group)) {
             const g = document.createElement("optgroup");
-            g.label = group;
+            g.label = t(group);
             groups.set(group, g);
             s.append(g);
           }
